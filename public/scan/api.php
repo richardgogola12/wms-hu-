@@ -665,6 +665,68 @@ switch ($a) {
                  'counted' => $item ? (int)$item['is_counted'] === 1 : false,
                  'system_qty' => ($item && !$blind) ? api_num($item['system_quantity']) : null]);
 
+    /* čo už je v inventúre spočítané – na kontrolu a opravu */
+    case 'inv_counted':
+        $need('INV');
+        $invId = (int)($_GET['inv_id'] ?? 0);
+        $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                          AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId]);
+        if (!$inv) {
+            api_err('Inventúra už nie je otvorená.');
+        }
+        $blind = (int)$inv['is_blind'] === 1;
+        $q = trim((string)($_GET['q'] ?? ''));
+        $w = ['ii.inventory_id = :i', 'ii.is_counted = 1'];
+        $p = ['i' => $invId];
+        if (!empty($_GET['mine'])) {
+            $w[] = 'ii.counted_by = :u';
+            $p['u'] = $uid;
+        }
+        if ($q !== '') {
+            $w[] = '(p.code LIKE :q OR p.name LIKE :q2 OR l.code LIKE :q3 OR p.ean = :q4)';
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $p += ['q' => $like, 'q2' => $like, 'q3' => $like, 'q4' => $q];
+        }
+        $rows = DB::all(
+            'SELECT ii.id, ii.counted_quantity, ii.system_quantity, ii.counted_at, ii.location_id,
+                    p.code, p.name, u.code AS unit, l.code AS loc, us.full_name AS who
+               FROM inventory_items ii
+               JOIN products p ON p.id = ii.product_id
+               JOIN units u ON u.id = p.unit_id
+               LEFT JOIN locations l ON l.id = ii.location_id
+               LEFT JOIN users us ON us.id = ii.counted_by
+              WHERE ' . implode(' AND ', $w) . '
+              ORDER BY ii.counted_at DESC, ii.id DESC LIMIT 300', $p);
+        api_out(['ok' => true, 'rows' => array_map(static fn($r) => [
+            'item_id' => (int)$r['id'], 'code' => (string)$r['code'], 'name' => (string)$r['name'],
+            'unit' => (string)$r['unit'], 'loc' => (string)($r['loc'] ?? ''), 'location_id' => (int)$r['location_id'],
+            'counted_qty' => api_num($r['counted_quantity']),
+            'system_qty' => $blind ? null : api_num($r['system_quantity']),
+            'who' => (string)($r['who'] ?? ''), 'at' => fmt_datetime((string)$r['counted_at']),
+        ], $rows)]);
+
+    /* zrušiť spočítanie (napr. omylom naskenovaný tovar) */
+    case 'inv_uncount':
+        $need('INV');
+        $invId = post_int('inv_id');
+        $item = DB::one("SELECT ii.* FROM inventory_items ii JOIN inventories i ON i.id = ii.inventory_id
+                          WHERE ii.id = :it AND i.id = :i AND i.company_id = :c AND i.warehouse_id = :w
+                            AND i.status IN ('OPEN','COUNTING')",
+                        ['it' => post_int('item_id'), 'i' => $invId, 'c' => $cid, 'w' => $whId]);
+        if (!$item) {
+            api_err('Položka už nie je v otvorenej inventúre.');
+        }
+        if ((float)$item['system_quantity'] == 0.0 && str_contains((string)$item['note'], 'nájdené navyše')) {
+            /* nález pridaný skenerom – riadok sa odstráni celý */
+            DB::q('DELETE FROM inventory_items WHERE id = :i', ['i' => (int)$item['id']]);
+        } else {
+            DB::q("UPDATE inventory_items SET counted_quantity = 0, difference_quantity = 0, difference_value = 0,
+                          is_counted = 0, counted_by = NULL, counted_at = NULL, note = ''
+                    WHERE id = :i", ['i' => (int)$item['id']]);
+        }
+        Audit::log('INVENTORY', $invId, 'UNCOUNT', 'Skener – zrušené spočítanie riadku ' . (int)$item['id']);
+        api_out(['ok' => true, 'message' => 'Spočítanie zrušené.']);
+
     case 'inv_count':
         $need('INV');
         $invId = post_int('inv_id');

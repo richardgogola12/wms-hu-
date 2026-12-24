@@ -32,6 +32,7 @@ public class SettingsActivity extends Activity {
     private EditText actions;
     private EditText extra;
     private Switch screen;
+    private Switch bubbleSw;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -74,6 +75,13 @@ public class SettingsActivity extends Activity {
         screen.setPadding(0, dp(18), 0, dp(10));
         box.addView(screen);
 
+        bubbleSw = new Switch(this);
+        bubbleSw.setText("Kamera v bubline na obrazovkách so skenovaním");
+        bubbleSw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        bubbleSw.setChecked(prefs.bubbleOn());
+        bubbleSw.setPadding(0, dp(10), 0, dp(10));
+        box.addView(bubbleSw);
+
         box.addView(button("Uložiť", true, v -> save()));
         box.addView(button("Skontrolovať aktualizáciu", false, v -> {
             save(false);
@@ -110,6 +118,10 @@ public class SettingsActivity extends Activity {
         prefs.actions(actions.getText().toString());
         prefs.extra(extra.getText().toString());
         prefs.keepScreenOn(screen.isChecked());
+        prefs.bubbleOn(bubbleSw.isChecked());
+        if (bubbleSw.isChecked()) {
+            prefs.bubbleMin(false);
+        }
         if (close) {
             Toast.makeText(this, "Uložené", Toast.LENGTH_SHORT).show();
             finish();

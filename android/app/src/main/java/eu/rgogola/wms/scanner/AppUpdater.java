@@ -34,39 +34,94 @@ final class AppUpdater {
     private AppUpdater() {
     }
 
-    /** @param manual true = hlásiť aj „máte najnovšiu verziu" a chyby */
+    /** GitHub – zdroj vydaní, keď server neodpovedá (napr. ešte nie je aktualizovaný). */
+    private static final String RELEASES = "https://api.github.com/repos/richardgogola12/wms-hu-/releases?per_page=10";
+
+    private static boolean running;
+
+    /**
+     * Zistí najnovšiu verziu (server, inak GitHub). Novšiu rovno stiahne
+     * a potom ponúkne inštaláciu – Android vyžaduje jedno ťuknutie.
+     * @param manual true = hlásiť aj „máte najnovšiu verziu" a chyby
+     */
     static void check(Activity a, String baseUrl, boolean manual) {
+        if (running) {
+            return;
+        }
+        running = true;
         new Thread(() -> {
+            int code = 0;
+            String url = "", ver = "", notes = "";
+            String err = "";
             try {
                 JSONObject j = fetch(baseUrl + "app.php");
-                int code = j.optInt("code", 0);
-                String url = j.optString("url", "");
-                String ver = j.optString("version", "");
-                String notes = j.optString("notes", "");
-                a.runOnUiThread(() -> {
-                    if (a.isFinishing()) {
-                        return;
-                    }
-                    if (code > BuildConfig.VERSION_CODE && url.startsWith("https://")) {
-                        new AlertDialog.Builder(a)
-                                .setTitle("Nová verzia skenera " + ver)
-                                .setMessage((notes.isEmpty() ? "" : notes + "\n\n")
-                                        + "Máte verziu " + BuildConfig.VERSION_NAME + ". Aktualizácia trvá pár sekúnd.")
-                                .setPositiveButton("Aktualizovať", (d, w) -> download(a, url, ver))
-                                .setNegativeButton("Neskôr", null)
-                                .show();
-                    } else if (manual) {
-                        Toast.makeText(a, code == 0 ? "Na serveri zatiaľ nie je žiadna verzia aplikácie."
-                                : "Máte najnovšiu verziu " + BuildConfig.VERSION_NAME + ".", Toast.LENGTH_LONG).show();
-                    }
-                });
+                code = j.optInt("code", 0);
+                url = j.optString("url", "");
+                ver = j.optString("version", "");
+                notes = j.optString("notes", "");
             } catch (Exception e) {
-                if (manual) {
-                    a.runOnUiThread(() -> Toast.makeText(a, "Aktualizáciu sa nepodarilo overiť: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show());
+                err = e.getMessage();
+            }
+            if (code == 0) {
+                try {
+                    org.json.JSONArray list = new org.json.JSONArray(fetchText(RELEASES));
+                    for (int i = 0; i < list.length(); i++) {
+                        JSONObject r = list.getJSONObject(i);
+                        String tag = r.optString("tag_name");
+                        if (r.optBoolean("draft") || !tag.matches("android-v\\d+")) {
+                            continue;
+                        }
+                        int c = Integer.parseInt(tag.substring(9));
+                        org.json.JSONArray as = r.optJSONArray("assets");
+                        for (int k = 0; as != null && k < as.length(); k++) {
+                            JSONObject asset = as.getJSONObject(k);
+                            if (asset.optString("name").endsWith(".apk") && c > code) {
+                                code = c;
+                                url = asset.optString("browser_download_url");
+                                ver = r.optString("name").replaceAll("[^0-9.]", "");
+                                notes = r.optString("body");
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    if (err.isEmpty()) {
+                        err = e.getMessage();
+                    }
                 }
             }
+            final int fc = code;
+            final String fu = url, fv = ver, fn = notes, fe = err;
+            a.runOnUiThread(() -> {
+                running = false;
+                if (a.isFinishing()) {
+                    return;
+                }
+                if (fc > BuildConfig.VERSION_CODE && fu.startsWith("https://")) {
+                    download(a, fu, fv, fn);
+                } else if (manual) {
+                    Toast.makeText(a, fc == 0 ? "Aktualizáciu sa nepodarilo overiť" + (fe.isEmpty() ? "." : ": " + fe)
+                            : "Máte najnovšiu verziu " + BuildConfig.VERSION_NAME + ".", Toast.LENGTH_LONG).show();
+                }
+            });
         }).start();
+    }
+
+    private static String fetchText(String u) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("User-Agent", "RGAWMS-Android");
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) {
+                sb.append(line);
+            }
+            return sb.toString();
+        } finally {
+            c.disconnect();
+        }
     }
 
     private static JSONObject fetch(String u) throws Exception {
@@ -86,7 +141,7 @@ final class AppUpdater {
         }
     }
 
-    private static void download(Activity a, String url, String ver) {
+    private static void download(Activity a, String url, String ver, String notes) {
         /* Android 8+: aplikácia musí mať povolené inštalovať aplikácie. */
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(a)
@@ -110,7 +165,7 @@ final class AppUpdater {
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "rga-wms-skener-" + ver + ".apk");
         long id = dm.enqueue(r);
-        Toast.makeText(a, "Sťahuje sa aktualizácia…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(a, "Sťahuje sa nová verzia skenera " + ver + "…", Toast.LENGTH_SHORT).show();
 
         BroadcastReceiver done = new BroadcastReceiver() {
             @Override
@@ -130,7 +185,18 @@ final class AppUpdater {
                 Intent install = new Intent(Intent.ACTION_VIEW)
                         .setDataAndType(apk, "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(install);
+                if (a.isFinishing()) {
+                    ctx.startActivity(install);
+                    return;
+                }
+                new AlertDialog.Builder(a)
+                        .setTitle("Aktualizácia " + ver + " je pripravená")
+                        .setMessage((notes == null || notes.isEmpty() ? "" : notes + "\n\n")
+                                + "Máte verziu " + BuildConfig.VERSION_NAME + ". Inštalácia trvá pár sekúnd, "
+                                + "prihlásenie zostane.")
+                        .setPositiveButton("Inštalovať", (d, w) -> ctx.startActivity(install))
+                        .setNegativeButton("Neskôr", null)
+                        .show();
             }
         };
         IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);

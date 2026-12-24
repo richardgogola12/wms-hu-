@@ -1,6 +1,5 @@
 package eu.rgogola.wms.scanner;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -31,8 +30,6 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
 import org.json.JSONObject;
 
@@ -44,7 +41,7 @@ import java.util.Set;
  * príjem kódov z čítačky (klávesnica aj systémové správy), kamera,
  * pípanie a vibrovanie, spracovanie chýb zo servera.
  */
-abstract class BaseActivity extends Activity {
+abstract class BaseActivity extends androidx.activity.ComponentActivity {
 
     protected Prefs prefs;
     protected Api api;
@@ -60,6 +57,8 @@ abstract class BaseActivity extends Activity {
     private long lastCodeAt;
     private int running;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private FrameLayout layer;
+    private CameraBubble bubble;
 
     private final BroadcastReceiver hw = new BroadcastReceiver() {
         @Override
@@ -146,7 +145,10 @@ abstract class BaseActivity extends Activity {
         bottom.setPadding(dp(14), 0, dp(14), dp(12));
         root.addView(bottom);
 
-        setContentView(root);
+        /* vrstva nad obrazovkou – sem sa kreslí kamera v bubline */
+        layer = new FrameLayout(this);
+        layer.addView(root, match());
+        setContentView(layer);
     }
 
     protected boolean hasBack() {
@@ -193,10 +195,23 @@ abstract class BaseActivity extends Activity {
         cam.setColorFilter(Color.WHITE);
         cam.setBackground(Ui.press(this, Ui.INK, 14, 0));
         cam.setContentDescription("Kamera");
-        cam.setOnClickListener(v -> camera());
+        cam.setOnClickListener(v -> {
+            if (bubble == null) {
+                prefs.bubbleOn(true);
+                bubble = new CameraBubble(this, prefs, layer, this::deliver);
+                bubble.onResume();
+            }
+            bubble.setMinimized(false);
+        });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(64), dp(64));
         cp.leftMargin = dp(8);
         row.addView(cam, cp);
+        if (prefs.bubbleOn() && bubble == null) {
+            bubble = new CameraBubble(this, prefs, layer, this::deliver);
+            if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                bubble.onResume();
+            }
+        }
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         rp.bottomMargin = dp(12);
@@ -227,22 +242,6 @@ abstract class BaseActivity extends Activity {
         }
         if (scan != null) {
             scan.setShowSoftInputOnFocus(false);
-        }
-    }
-
-    private void camera() {
-        try {
-            GmsBarcodeScanner s = GmsBarcodeScanning.getClient(this);
-            s.startScan()
-                    .addOnSuccessListener(bc -> {
-                        String v = bc.getRawValue();
-                        if (v != null && !v.isEmpty()) {
-                            deliver(v.trim());
-                        }
-                    })
-                    .addOnFailureListener(e -> msgErr("Kamera nie je dostupná: " + e.getMessage()));
-        } catch (Throwable t) {
-            msgErr("Kamera nie je na tomto zariadení dostupná.");
         }
     }
 
@@ -414,11 +413,25 @@ abstract class BaseActivity extends Activity {
             registerReceiver(hw, f);
         }
         ui.postDelayed(this::focusScan, 150);
+        if (bubble != null) {
+            bubble.onResume();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == CameraBubble.REQ_CAMERA && bubble != null) {
+            bubble.onPermission();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        if (bubble != null) {
+            bubble.onPause();
+        }
         try {
             unregisterReceiver(hw);
         } catch (IllegalArgumentException ignored) {
@@ -429,6 +442,9 @@ abstract class BaseActivity extends Activity {
     protected void onDestroy() {
         if (tones != null) {
             tones.release();
+        }
+        if (bubble != null) {
+            bubble.destroy();
         }
         super.onDestroy();
     }

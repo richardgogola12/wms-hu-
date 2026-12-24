@@ -112,6 +112,41 @@ final class Prefs {
         p.edit().putString("wlabel", v == null ? "" : v).apply();
     }
 
+    /* ---------- kamera v bubline ---------- */
+
+    boolean bubbleOn() {
+        return p.getBoolean("bOn", true);
+    }
+
+    void bubbleOn(boolean v) {
+        p.edit().putBoolean("bOn", v).apply();
+    }
+
+    boolean bubbleMin() {
+        return p.getBoolean("bMin", false);
+    }
+
+    void bubbleMin(boolean v) {
+        p.edit().putBoolean("bMin", v).apply();
+    }
+
+    boolean torch() {
+        return p.getBoolean("torch", false);
+    }
+
+    void torch(boolean v) {
+        p.edit().putBoolean("torch", v).apply();
+    }
+
+    /** Poloha a veľkosť bubliny v pixeloch (-1 = predvolené). */
+    int[] bubbleRect() {
+        return new int[]{p.getInt("bX", -1), p.getInt("bY", -1), p.getInt("bW", -1), p.getInt("bH", -1)};
+    }
+
+    void bubbleRect(int x, int y, int w, int h) {
+        p.edit().putInt("bX", x).putInt("bY", y).putInt("bW", w).putInt("bH", h).apply();
+    }
+
     long lastUpdateCheck() {
         return p.getLong("upd", 0);
     }

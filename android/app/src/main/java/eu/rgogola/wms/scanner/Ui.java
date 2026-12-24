@@ -167,6 +167,10 @@ final class Ui {
         return s.replace('.', ',');
     }
 
+    static void toast(Context c, String s) {
+        android.widget.Toast.makeText(c, s, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     static double parse(String s) {
         try {
             return Double.parseDouble(s.trim().replace(',', '.').replace(" ", ""));

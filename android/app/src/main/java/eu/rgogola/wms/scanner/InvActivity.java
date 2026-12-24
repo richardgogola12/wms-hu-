@@ -93,7 +93,10 @@ public class InvActivity extends BaseActivity {
                 setTitles("Inventúra", prefs.warehouseLabel());
                 listInventories();
             });
-            bottom.addView(other);
+            Button fix = Ui.primary(this, "Spočítané – oprava");
+            fix.setOnClickListener(v -> startActivity(new android.content.Intent(this, InvCountedActivity.class)
+                    .putExtra("inv_id", invId).putExtra("name", "Inventúra " + invName)));
+            bottom.addView(pair(fix, other));
             focusScan();
         });
     }
@@ -211,6 +214,14 @@ public class InvActivity extends BaseActivity {
                         refresh();
                     });
                 });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (invId > 0 && locId > 0) {
+            refresh();   /* po oprave v zozname spočítaného */
+        }
     }
 
     /** Znova načíta zoznam na aktuálnom regáli. */

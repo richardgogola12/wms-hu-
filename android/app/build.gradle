@@ -50,6 +50,13 @@ android {
 }
 
 dependencies {
-    /* čítanie kódov kamerou (Google Code Scanner – hotová obrazovka, bez povolenia kamery) */
-    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    /* obrazovky s vlastným životným cyklom (potrebuje kamera) */
+    implementation 'androidx.activity:activity:1.9.3'
+    /* kamera v bubline – CameraX + čítanie kódov ML Kit (model je v aplikácii, funguje aj bez Google služieb) */
+    def camerax = '1.4.1'
+    implementation "androidx.camera:camera-core:${camerax}"
+    implementation "androidx.camera:camera-camera2:${camerax}"
+    implementation "androidx.camera:camera-lifecycle:${camerax}"
+    implementation "androidx.camera:camera-view:${camerax}"
+    implementation 'com.google.mlkit:barcode-scanning:17.3.0'
 }
