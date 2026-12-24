@@ -128,6 +128,7 @@ final class PasswordReset
             DB::q('UPDATE users SET password_hash = :h, failed_logins = 0, locked_until = NULL,
                    updated_at = NOW() WHERE id = :u',
                   ['h' => password_hash($password, PASSWORD_DEFAULT), 'u' => (int)$row['user_id']]);
+            Sessions::revokeAll((int)$row['user_id']);
             DB::q('UPDATE password_resets SET used_at = NOW() WHERE id = :i',
                   ['i' => (int)$row['id']]);
             /* ostatné nevyužité odkazy toho istého používateľa už neplatia */

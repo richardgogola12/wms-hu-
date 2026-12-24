@@ -1,0 +1,103 @@
+package eu.rgogola.wms.scanner;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Prihlásenie obsluhy. */
+public class LoginActivity extends BaseActivity {
+
+    private EditText login;
+    private EditText pass;
+
+    @Override
+    protected boolean hasBack() {
+        return false;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setTitles("RGA WMS Skener", "Prihlásenie");
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(84), dp(84));
+        lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(12);
+        lp.bottomMargin = dp(12);
+        body.addView(logo, lp);
+
+        body.addView(section("Prihlasovacie meno"));
+        login = Ui.field(this, "meno alebo e-mail", false);
+        login.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        login.setText(prefs.lastLogin());
+        body.addView(login, new LinearLayout.LayoutParams(-1, dp(64)));
+
+        body.addView(section("Heslo"));
+        pass = Ui.field(this, "heslo", false);
+        pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pass.setImeOptions(EditorInfo.IME_ACTION_GO);
+        pass.setOnEditorActionListener((v, a, e) -> {
+            doLogin();
+            return true;
+        });
+        body.addView(pass, new LinearLayout.LayoutParams(-1, dp(64)));
+
+        Button go = Ui.primary(this, "Prihlásiť sa");
+        go.setOnClickListener(v -> doLogin());
+        body.addView(go);
+
+        TextView server = Ui.text(this, "Server: " + prefs.url(), 14, Ui.MUTED, false);
+        server.setPadding(dp(2), dp(18), 0, 0);
+        body.addView(server);
+
+        Button set = Ui.secondary(this, "Nastavenia (server, čítačka)");
+        set.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        body.addView(set);
+
+        String msg = getIntent().getStringExtra("msg");
+        if (msg != null && !msg.isEmpty()) {
+            msgWarn(msg);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppUpdater.check(this, prefs.url(), false);
+        if (login.getText().length() > 0) {
+            pass.requestFocus();
+        } else {
+            login.requestFocus();
+        }
+    }
+
+    private void doLogin() {
+        String l = login.getText().toString().trim();
+        String p = pass.getText().toString();
+        if (l.isEmpty() || p.isEmpty()) {
+            msgWarn("Zadajte meno aj heslo.");
+            return;
+        }
+        hideKeyboard();
+        post("login", Api.o("login", l, "password", p), r -> {
+            if (failed(r)) {
+                return;
+            }
+            prefs.lastLogin(l);
+            prefs.token(r.optString("token"));
+            prefs.userName(r.optString("name"));
+            pass.setText("");
+            startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    | Intent.FLAG_ACTIVITY_NEW_TASK));
+            finish();
+        });
+    }
+}

@@ -223,6 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($member) {
             DB::q('UPDATE users SET password_hash = :p, failed_logins = 0 WHERE id = :u',
                   ['p' => password_hash($pass, PASSWORD_DEFAULT), 'u' => $userId]);
+            Sessions::revokeAll($userId);
             Audit::log('USER', $userId, 'RESET_PW', 'Reset hesla administrátorom');
             flash('success', 'Heslo bolo zmenené.');
         }

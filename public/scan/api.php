@@ -1,0 +1,720 @@
+<?php
+declare(strict_types=1);
+/**
+ * ROZHRANIE PRE APLIKÁCIU RGA WMS SKENER (Android)
+ *
+ * Aplikácia má vlastné obrazovky; sem posiela len dáta. Prihlásenie je
+ * tokenom (hlavička Authorization: Bearer …), firma a sklad v hlavičkách
+ * X-Company a X-Warehouse. Token je jeden riadok v „Prihlásených
+ * zariadeniach" – používateľ ho vidí v profile a dá sa odhlásiť.
+ *
+ * Obchodné pravidlá sú tie isté ako v termináli v prehliadači
+ * (pages/scan/task.php, move.php, inv.php): kontrola zásoby pri výdaji,
+ * lokácia pri príjme, delenie riadku na viac lokácií, zámok dokladu,
+ * jednorazový token proti dvojitému započítaniu skenu.
+ *
+ * Odpoveď je vždy JSON: {"ok":true,…} alebo {"ok":false,"error":"…"}.
+ */
+define('WMS_API', true);
+require __DIR__ . '/_boot.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+/** @return never */
+function api_out(array $data, int $http = 200): void
+{
+    http_response_code($http);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/** @return never */
+function api_err(string $msg, string $code = 'error', int $http = 200): void
+{
+    api_out(['ok' => false, 'code' => $code, 'error' => $msg], $http);
+}
+
+/** Text hlásenia bez HTML (hlásenia z jadra systému môžu obsahovať <b>). */
+function api_txt(string $s): string
+{
+    return trim(html_entity_decode(strip_tags($s), ENT_QUOTES, 'UTF-8'));
+}
+
+function api_num($v): float
+{
+    return round((float)$v, 3);
+}
+
+/* -------- vstup: JSON telo + parametre v adrese -------- */
+$raw = (string)file_get_contents('php://input');
+$in  = $raw !== '' ? (json_decode($raw, true) ?: []) : [];
+$_POST = array_merge($_POST, is_array($in) ? $in : []);
+$a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
+
+if (!Sessions::ready() || !Scanners::ready()) {
+    api_err('Server treba aktualizovať (Správa systému → Aktualizácia systému).', 'server');
+}
+
+/* ======================= PRIHLÁSENIE ======================= */
+if ($a === 'login') {
+    $login = post_str('login');
+    $pass  = (string)($_POST['password'] ?? '');
+    if (Auth::ipBlocked()) {
+        api_err('Príliš veľa neúspešných pokusov z tejto siete. Skúste to neskôr.', 'auth');
+    }
+    if ($login === '' || $pass === '' || !Auth::attempt($login, $pass)) {
+        $until = Auth::lockedUntil($login);
+        api_err($until ? 'Účet je dočasne zablokovaný do ' . fmt_datetime($until) . '.'
+                       : 'Nesprávne meno alebo heslo.', 'auth');
+    }
+    if (empty($_SESSION['skey'])) {
+        api_err('Prihlásenie sa nepodarilo uložiť.', 'server');
+    }
+    api_out(['ok' => true, 'token' => (string)$_SESSION['skey'], 'name' => (string)$_SESSION['full_name']]);
+}
+
+/* ======================= OVERENIE TOKENU ======================= */
+$hdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+if ($hdr === '' && function_exists('getallheaders')) {
+    foreach (getallheaders() as $k => $v) {
+        if (strcasecmp($k, 'Authorization') === 0) {
+            $hdr = (string)$v;
+        }
+    }
+}
+/* Niektoré hostingy hlavičku Authorization zahodia – preto aj X-Auth-Token. */
+if ($hdr === '' && !empty($_SERVER['HTTP_X_AUTH_TOKEN'])) {
+    $hdr = 'Bearer ' . (string)$_SERVER['HTTP_X_AUTH_TOKEN'];
+}
+$token = preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($hdr), $m) ? strtolower($m[1]) : '';
+if ($token === '') {
+    api_err('Prihláste sa.', 'auth', 401);
+}
+$sess = DB::one('SELECT s.id, s.user_id, s.revoked_at, s.last_seen_at, u.is_active, u.username, u.full_name
+                   FROM user_sessions s JOIN users u ON u.id = s.user_id
+                  WHERE s.key_hash = :k', ['k' => hash('sha256', $token)]);
+if (!$sess || $sess['revoked_at'] !== null || (int)$sess['is_active'] !== 1) {
+    api_err('Prihlásenie skončilo – prihláste sa znova.', 'auth', 401);
+}
+if (strtotime((string)$sess['last_seen_at']) < time() - 30 * 86400) {
+    api_err('Prihlásenie vypršalo – prihláste sa znova.', 'auth', 401);
+}
+if (strtotime((string)$sess['last_seen_at']) < time() - 60) {
+    DB::q('UPDATE user_sessions SET last_seen_at = NOW(), ip_address = :ip WHERE id = :i',
+          ['i' => (int)$sess['id'], 'ip' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+}
+$_SESSION['uid']       = (int)$sess['user_id'];
+$_SESSION['username']  = (string)$sess['username'];
+$_SESSION['full_name'] = (string)$sess['full_name'];
+$_SESSION['skey']      = $token;
+$uid = Auth::id();
+
+if ($a === 'logout') {
+    DB::q('UPDATE user_sessions SET revoked_at = NOW() WHERE id = :i', ['i' => (int)$sess['id']]);
+    Audit::log('USER', $uid, 'LOGOUT', 'Odhlásenie zo skenera');
+    api_out(['ok' => true]);
+}
+
+/* -------- firma -------- */
+$companies = Auth::companies();
+if (!$companies) {
+    api_err('Účet nie je priradený k žiadnej spoločnosti.', 'auth', 401);
+}
+$wantC = (int)($_SERVER['HTTP_X_COMPANY'] ?? 0);
+$cid = 0;
+foreach ($companies as $c) {
+    if ((int)$c['id'] === $wantC) {
+        $cid = $wantC;
+    }
+}
+if (!$cid) {
+    $cid = (int)$companies[0]['id'];
+}
+if (!Auth::switchCompany($cid)) {
+    api_err('Spoločnosť nie je dostupná.', 'auth', 401);
+}
+
+/* -------- sklad -------- */
+$whList = array_values(array_filter(wh_list(), static fn($w) => Auth::canWarehouse((int)$w['id'])));
+$wantW = (int)($_SERVER['HTTP_X_WAREHOUSE'] ?? 0);
+$whId = 0;
+foreach ($whList as $w) {
+    if ((int)$w['id'] === $wantW) {
+        $whId = $wantW;
+    }
+}
+if (!$whId && $whList) {
+    $whId = (int)$whList[0]['id'];
+}
+if ($whId) {
+    scan_set_wh($whId);
+}
+
+$rights = [];
+foreach (array_keys(Scanners::FUNCTIONS) as $fn) {
+    $rights[$fn] = Scanners::can($fn);
+}
+$invRunning = $whId > 0 && (int)DB::val(
+    "SELECT COUNT(*) FROM inventories WHERE company_id = :c AND warehouse_id = :w AND status IN ('OPEN','COUNTING')",
+    ['c' => $cid, 'w' => $whId], 0) > 0;
+
+/* ======================= KTO SOM, ČO SMIEM ======================= */
+if ($a === 'me') {
+    $admit = $whId ? Scanners::admit($whId) : 'Nemáte pridelený žiadny sklad.';
+    api_out([
+        'ok'          => true,
+        'name'        => (string)$sess['full_name'],
+        'company_id'  => $cid,
+        'companies'   => array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => (string)$c['name']], $companies),
+        'warehouse_id'=> $whId,
+        'warehouses'  => array_map(static fn($w) => ['id' => (int)$w['id'], 'code' => (string)$w['code'],
+                                                    'name' => (string)$w['name']], $whList),
+        'rights'      => $rights,
+        'any_right'   => in_array(true, $rights, true),
+        'inv_running' => $invRunning,
+        'device_error'=> $admit,
+        'system'      => app_name() . ' ' . app_version(),
+    ]);
+}
+
+/* Odtiaľto ďalej treba sklad a povolené zariadenie. */
+if (!$whId) {
+    api_err('Nemáte pridelený žiadny sklad.', 'warehouse');
+}
+$admit = Scanners::admit($whId);
+if ($admit !== '') {
+    api_err($admit, 'device');
+}
+$need = static function (string $fn) use ($rights): void {
+    if (empty($rights[$fn])) {
+        api_err(Scanners::denyText($fn), 'right');
+    }
+};
+
+/** Doklad ako úloha + riadky pre aplikáciu. */
+$taskOut = static function (array $doc) use ($cid): array {
+    $lines = DB::all(
+        'SELECT di.id, di.product_id, di.location_id, di.target_location_id, di.batch_no, di.quantity,
+                di.picked_quantity, p.code AS product_code, p.name AS product_name, p.ean,
+                u.code AS unit_code, l.code AS loc_code, tl.code AS target_code
+           FROM document_items di
+           JOIN products p ON p.id = di.product_id
+           JOIN units u ON u.id = di.unit_id
+           LEFT JOIN locations l ON l.id = di.location_id
+           LEFT JOIN locations tl ON tl.id = di.target_location_id
+          WHERE di.document_id = :d
+          ORDER BY (di.picked_quantity >= di.quantity), l.code, di.line_no',
+        ['d' => (int)$doc['id']]);
+    $plan = 0.0;
+    $done = 0.0;
+    $out = [];
+    foreach ($lines as $l) {
+        $plan += (float)$l['quantity'];
+        $done += min((float)$l['picked_quantity'], (float)$l['quantity']);
+        $out[] = [
+            'id' => (int)$l['id'], 'product_id' => (int)$l['product_id'],
+            'code' => (string)$l['product_code'], 'name' => (string)$l['product_name'],
+            'ean' => (string)($l['ean'] ?? ''), 'unit' => (string)$l['unit_code'],
+            'qty' => api_num($l['quantity']), 'picked' => api_num($l['picked_quantity']),
+            'location_id' => (int)$l['location_id'], 'loc' => (string)($l['loc_code'] ?? ''),
+            'target' => (string)($l['target_code'] ?? ''), 'batch' => (string)$l['batch_no'],
+        ];
+    }
+    return [
+        'id' => (int)$doc['id'], 'type' => (string)$doc['doc_type'],
+        'type_name' => doc_type_name((string)$doc['doc_type']),
+        'dir' => doc_type_dir((string)$doc['doc_type']),
+        'number' => (string)$doc['number'], 'date' => fmt_date((string)$doc['doc_date']),
+        'partner' => (string)($doc['partner_name'] ?? ''), 'note' => (string)($doc['note'] ?? ''),
+        'progress' => $plan > 0 ? (int)floor($done / $plan * 100) : 0,
+        'lines' => $out,
+    ];
+};
+
+/** Otvorí doklad ako úlohu (overí sklad, právo, zámok). */
+$loadTask = static function (int $id, bool $take = true) use ($need): array {
+    $doc = scan_load_task($id);
+    if (!$doc) {
+        api_err('Doklad nie je dostupný na tomto sklade alebo už bol vybavený.', 'task');
+    }
+    $need(Scanners::docFunction((string)$doc['doc_type']));
+    $holder = scan_lock_holder($doc);
+    if ($holder && empty($_POST['force']) && empty($_GET['force'])) {
+        api_out(['ok' => false, 'code' => 'busy', 'error' => 'Doklad práve vybavuje ' . $holder['name']
+            . ' (od ' . fmt_datetime($holder['at']) . '). Prevziať ho?']);
+    }
+    if ($take) {
+        scan_lock_take($id);
+    }
+    return $doc;
+};
+
+switch ($a) {
+
+    /* ======================= ÚLOHY (PRÍJEM / VÝDAJ / PRESUN) ======================= */
+    case 'tasks':
+        $t = (string)($_GET['t'] ?? 'PR');
+        if (!in_array($t, doc_type_manual(), true) || !Auth::canDoc($t, 'view')) {
+            api_err('Na tento typ dokladu nemáte oprávnenie.', 'right');
+        }
+        $need(Scanners::docFunction($t));
+        $rows = DB::all(
+            "SELECT d.id, d.number, d.doc_date, d.item_count, d.locked_by, d.locked_at, d.reference,
+                    pa.name AS partner, lu.full_name AS locker,
+                    COALESCE((SELECT SUM(di.picked_quantity) FROM document_items di WHERE di.document_id = d.id),0) AS picked,
+                    COALESCE((SELECT SUM(di.quantity) FROM document_items di WHERE di.document_id = d.id),0) AS planned
+               FROM documents d
+               LEFT JOIN partners pa ON pa.id = d.partner_id
+               LEFT JOIN users lu ON lu.id = d.locked_by
+              WHERE d.company_id = :c AND d.warehouse_id = :w AND d.doc_type = :t
+                AND d.status IN ('DRAFT','CONFIRMED')
+              ORDER BY d.doc_date, d.id LIMIT 100",
+            ['c' => $cid, 'w' => $whId, 't' => $t]);
+        api_out(['ok' => true, 'type_name' => doc_type_name($t), 'tasks' => array_map(static fn($r) => [
+            'id' => (int)$r['id'], 'number' => (string)$r['number'], 'date' => fmt_date((string)$r['doc_date']),
+            'partner' => (string)($r['partner'] ?? ''), 'items' => (int)$r['item_count'],
+            'progress' => (float)$r['planned'] > 0 ? (int)floor((float)$r['picked'] / (float)$r['planned'] * 100) : 0,
+            'busy' => ($r['locked_by'] && (int)$r['locked_by'] !== $uid
+                       && strtotime((string)$r['locked_at']) > time() - SCAN_LOCK_MINUTES * 60) ? (string)$r['locker'] : '',
+        ], $rows)]);
+
+    case 'task':
+        $doc = $loadTask((int)($_GET['id'] ?? 0));
+        api_out(['ok' => true, 'task' => $taskOut($doc)]);
+
+    case 'task_leave':
+        scan_lock_release((int)($_POST['id'] ?? 0));
+        api_out(['ok' => true]);
+
+    /* naskenovaný kód v úlohe: tovar, lokácia alebo iný doklad */
+    case 'task_scan':
+        $doc  = $loadTask(post_int('id'));
+        $code = trim(post_str('code'));
+        $docId = (int)$doc['id'];
+        $type = (string)$doc['doc_type'];
+        $other = scan_find_document($code);
+        if ($other && (int)$other['id'] !== $docId) {
+            api_out(['ok' => true, 'kind' => 'document', 'id' => (int)$other['id'], 'number' => (string)$other['number']]);
+        }
+        $loc = scan_find_location($code);
+        if ($loc) {
+            $atLoc = (int)DB::val('SELECT COUNT(*) FROM document_items WHERE document_id = :d AND location_id = :l
+                                     AND picked_quantity < quantity', ['d' => $docId, 'l' => (int)$loc['id']], 0);
+            api_out(['ok' => true, 'kind' => 'location', 'location_id' => (int)$loc['id'], 'loc' => (string)$loc['code'],
+                     'message' => $atLoc > 0 ? $atLoc . ' položiek na vybavenie' : 'Na doklade tu nič nezostáva']);
+        }
+        $prod = scan_find_product($code);
+        if (!$prod) {
+            api_err('Kód ' . $code . ' nebol nájdený.', 'notfound');
+        }
+        $open = DB::all('SELECT id FROM document_items WHERE document_id = :d AND product_id = :p
+                           AND picked_quantity < quantity ORDER BY line_no', ['d' => $docId, 'p' => (int)$prod['id']]);
+        $any = (int)DB::val('SELECT COUNT(*) FROM document_items WHERE document_id = :d AND product_id = :p',
+                            ['d' => $docId, 'p' => (int)$prod['id']], 0);
+        if (!$any) {
+            api_err((string)$prod['code'] . ' – ' . (string)$prod['name'] . ' nie je na tomto doklade.', 'notondoc');
+        }
+        if (!$open) {
+            api_err((string)$prod['code'] . ' je už na doklade kompletne vybavený.', 'done');
+        }
+        api_out(['ok' => true, 'kind' => 'product', 'product_id' => (int)$prod['id'], 'code' => (string)$prod['code'],
+                 'pack' => (float)($prod['scanned_factor'] ?? 0), 'pack_unit' => (string)($prod['scanned_unit'] ?? ''),
+                 'item_ids' => array_map(static fn($r) => (int)$r['id'], $open),
+                 'task' => $taskOut($doc)]);
+
+    /* zápis množstva na riadok (pridať / nastaviť), voliteľne s lokáciou */
+    case 'task_pick':
+        $doc   = $loadTask(post_int('id'));
+        $docId = (int)$doc['id'];
+        $type  = (string)$doc['doc_type'];
+        if (!scan_token_consume(post_str('token'))) {
+            api_out(['ok' => true, 'message' => 'Už zapísané.', 'task' => $taskOut($doc)]);
+        }
+        $itemId = post_int('item_id');
+        $qty    = post_num('qty');
+        $item = DB::one('SELECT di.*, p.code AS product_code, u.code AS unit_code FROM document_items di
+                           JOIN products p ON p.id = di.product_id JOIN units u ON u.id = di.unit_id
+                          WHERE di.id = :i AND di.document_id = :d', ['i' => $itemId, 'd' => $docId]);
+        if (!$item) {
+            api_err('Riadok dokladu neexistuje.');
+        }
+        if ($qty < 0) {
+            api_err('Množstvo nesmie byť záporné.');
+        }
+        $mode = post_str('mode', 'add') === 'set' ? 'set' : 'add';
+        $new  = round(max(0, $mode === 'set' ? $qty : (float)$item['picked_quantity'] + $qty), 3);
+        $dir  = doc_type_dir($type);
+        if ($dir !== 'in') {
+            $onHand = scan_on_hand((int)$item['product_id']);
+            $otherPicked = (float)DB::val('SELECT COALESCE(SUM(picked_quantity),0) FROM document_items
+                                            WHERE document_id = :d AND product_id = :p AND id <> :i',
+                                          ['d' => $docId, 'p' => (int)$item['product_id'], 'i' => $itemId], 0.0);
+            if ($new + $otherPicked > $onHand + 0.0000001) {
+                api_err('Na sklade je len ' . fmt_qty($onHand) . ' ' . $item['unit_code'] . ' – toľko sa vydať nedá.', 'stock');
+            }
+        }
+        $newLoc = array_key_exists('location_id', $_POST) ? post_int('location_id') : (int)$item['location_id'];
+        if (post_str('loc') !== '') {
+            $l = scan_find_location(post_str('loc'));
+            if (!$l) {
+                api_err('Lokácia ' . post_str('loc') . ' na tomto sklade neexistuje.', 'location');
+            }
+            $newLoc = (int)$l['id'];
+        }
+        if ($dir === 'in') {
+            $lc = $newLoc > 0 ? (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $newLoc], '') : '';
+            if ($newLoc <= 0 || $lc === '' || $lc === '-') {
+                api_err('Pri príjme naskenujte lokáciu, kam tovar ukladáte.', 'needloc');
+            }
+        }
+        if ($newLoc > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w',
+                                          ['i' => $newLoc, 'w' => $whId])) {
+            api_err('Lokácia nepatrí tomuto skladu.', 'location');
+        }
+        $planned   = (float)$item['quantity'];
+        $remaining = max(0, $planned - (float)$item['picked_quantity']);
+        $addQty    = $mode === 'set' ? max(0, $new - (float)$item['picked_quantity']) : $qty;
+        /* časť na inú lokáciu = nový riadok, zvyšok zostane */
+        if ($addQty > 0 && $addQty < $remaining - 0.0000001 && $newLoc !== (int)$item['location_id']) {
+            DB::begin();
+            try {
+                $lineNo = (int)DB::val('SELECT COALESCE(MAX(line_no),0)+1 FROM document_items WHERE document_id = :d',
+                                       ['d' => $docId], 1);
+                DB::insert('document_items', [
+                    'document_id' => $docId, 'line_no' => $lineNo, 'product_id' => (int)$item['product_id'],
+                    'location_id' => $newLoc, 'target_location_id' => (int)$item['target_location_id'],
+                    'batch_no' => (string)$item['batch_no'], 'expiry_date' => $item['expiry_date'],
+                    'serial_no' => (string)$item['serial_no'], 'quantity' => round($addQty, 3),
+                    'unit_id' => (int)$item['unit_id'], 'unit_price' => (float)$item['unit_price'],
+                    'vat_rate' => (float)$item['vat_rate'], 'line_total' => round($addQty * (float)$item['unit_price'], 2),
+                    'note' => 'Rozdelené v termináli', 'picked_quantity' => round($addQty, 3),
+                    'picked_by' => $uid, 'picked_at' => date('Y-m-d H:i:s'),
+                ]);
+                $rest = round($planned - $addQty, 3);
+                DB::q('UPDATE document_items SET quantity = :q, line_total = :t WHERE id = :i',
+                      ['q' => $rest, 't' => round($rest * (float)$item['unit_price'], 2), 'i' => $itemId]);
+                DB::commit();
+            } catch (Throwable $e) {
+                DB::rollback();
+                api_err('Rozdelenie sa nepodarilo: ' . $e->getMessage());
+            }
+            Stock::recalcDocument($docId);
+            api_out(['ok' => true, 'message' => fmt_qty($addQty, 0) . ' uložené, zvyšok čaká na ďalšiu lokáciu.',
+                     'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
+        }
+        if ($newLoc !== (int)$item['location_id']) {
+            DB::q('UPDATE document_items SET location_id = :l WHERE id = :i', ['l' => $newLoc, 'i' => $itemId]);
+        }
+        DB::q('UPDATE document_items SET picked_quantity = :q, picked_by = :u, picked_at = NOW() WHERE id = :i',
+              ['q' => $new, 'u' => $uid, 'i' => $itemId]);
+        $msg = $new > $planned + 0.0000001
+            ? $item['product_code'] . ': o ' . fmt_qty($new - $planned) . ' viac, než je na doklade.'
+            : (abs($new - $planned) < 0.0000001 ? $item['product_code'] . ' vybavené.'
+                : $item['product_code'] . ': ' . fmt_qty($new) . ' z ' . fmt_qty($planned));
+        api_out(['ok' => true, 'message' => $msg, 'warn' => $new > $planned + 0.0000001,
+                 'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
+
+    case 'task_reset':
+        $doc = $loadTask(post_int('id'));
+        DB::q('UPDATE document_items SET picked_quantity = 0, picked_by = NULL, picked_at = NULL
+                WHERE id = :i AND document_id = :d', ['i' => post_int('item_id'), 'd' => (int)$doc['id']]);
+        api_out(['ok' => true, 'task' => $taskOut($doc)]);
+
+    case 'task_finish':
+        $doc   = $loadTask(post_int('id'));
+        $docId = (int)$doc['id'];
+        $type  = (string)$doc['doc_type'];
+        $lines = DB::all('SELECT * FROM document_items WHERE document_id = :d', ['d' => $docId]);
+        if (!$lines) {
+            api_err('Doklad neobsahuje položky.');
+        }
+        $short = 0;
+        foreach ($lines as $l) {
+            if ((float)$l['picked_quantity'] < (float)$l['quantity'] - 0.0000001) {
+                $short++;
+            }
+        }
+        $adjust = !empty($_POST['adjust']);
+        if ($short > 0 && !$adjust) {
+            api_out(['ok' => false, 'code' => 'short', 'short' => $short,
+                     'error' => $short . ' položiek nie je vybavených v plnom množstve. Ukončiť so skutočne '
+                              . 'naskenovaným množstvom?']);
+        }
+        DB::begin();
+        try {
+            if ($adjust) {
+                $removed = 0;
+                foreach ($lines as $l) {
+                    $picked = (float)$l['picked_quantity'];
+                    if ($picked <= 0) {
+                        Stock::releaseItem($doc, $l);
+                        DB::q('DELETE FROM document_items WHERE id = :i', ['i' => (int)$l['id']]);
+                        $removed++;
+                        continue;
+                    }
+                    if (abs($picked - (float)$l['quantity']) > 0.0000001) {
+                        DB::q('UPDATE document_items SET quantity = :q, line_total = :t WHERE id = :i',
+                              ['q' => $picked, 't' => round($picked * (float)$l['unit_price'], 2), 'i' => (int)$l['id']]);
+                    }
+                }
+                $n = 1;
+                foreach (DB::all('SELECT id FROM document_items WHERE document_id = :d ORDER BY line_no, id',
+                                 ['d' => $docId]) as $row) {
+                    DB::q('UPDATE document_items SET line_no = :n WHERE id = :i', ['n' => $n++, 'i' => $row['id']]);
+                }
+                Stock::recalcDocument($docId);
+                Audit::log('DOCUMENT', $docId, 'PICK_ADJUST', 'Skener – prevzatie skutočných množstiev, odstránených riadkov: ' . $removed);
+            }
+            DB::commit();
+        } catch (Throwable $e) {
+            DB::rollback();
+            api_err('Chyba pri úprave dokladu: ' . $e->getMessage());
+        }
+        if (!(int)DB::val('SELECT COUNT(*) FROM document_items WHERE document_id = :d', ['d' => $docId], 0)) {
+            api_err('Doklad zostal bez položiek – nebolo naskenované nič. Vráťte ho kancelárii.');
+        }
+        if (!Auth::canDoc($type, 'post')) {
+            DB::q("UPDATE documents SET status = 'CONFIRMED', updated_by = :u, updated_at = NOW(),
+                          locked_by = NULL, locked_at = NULL WHERE id = :i AND status = 'DRAFT'",
+                  ['u' => $uid, 'i' => $docId]);
+            $warn = '';
+            try {
+                Stock::reserveDocument($docId);
+            } catch (Throwable $e) {
+                $warn = ' Zásobu sa nepodarilo odložiť: ' . $e->getMessage();
+            }
+            Audit::log('DOCUMENT', $docId, 'PICKED', 'Skener – doklad vybavený a odovzdaný na realizáciu');
+            api_out(['ok' => true, 'message' => 'Doklad ' . $doc['number'] . ' je vybavený a odovzdaný vedúcemu.' . $warn]);
+        }
+        $res = Stock::postDocument($docId, $uid);
+        if (!$res['ok']) {
+            api_err(api_txt((string)$res['message']));
+        }
+        scan_lock_release($docId);
+        Audit::log('DOCUMENT', $docId, 'PICKED', 'Skener – vybavenie a realizácia dokladu');
+        api_out(['ok' => true, 'message' => 'Hotovo – doklad ' . $doc['number'] . ' je zrealizovaný.']);
+
+    /* ======================= KONTROLA ======================= */
+    case 'check':
+        $need('KO');
+        $code = trim((string)($_GET['code'] ?? ''));
+        $loc = scan_find_location($code);
+        if ($loc) {
+            $rows = DB::all(
+                'SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no,
+                        p.code, p.name, u.code AS unit
+                   FROM stock_items si JOIN products p ON p.id = si.product_id JOIN units u ON u.id = p.unit_id
+                  WHERE si.company_id = :c AND si.warehouse_id = :w AND si.location_id = :l AND si.quantity <> 0
+                  ORDER BY p.code', ['c' => $cid, 'w' => $whId, 'l' => (int)$loc['id']]);
+            api_out(['ok' => true, 'kind' => 'location', 'title' => 'Lokácia ' . $loc['code'],
+                     'rows' => array_map(static fn($r) => [
+                         'si' => (int)$r['id'], 'title' => $r['code'] . ' – ' . $r['name'],
+                         'sub' => ($r['batch_no'] !== '' ? 'šarža ' . $r['batch_no'] . ' · ' : '')
+                                . ((float)$r['reserved_quantity'] > 0 ? 'odložené ' . fmt_qty($r['reserved_quantity']) . ' · ' : '')
+                                . ((float)$r['blocked_quantity'] > 0 ? 'blokované ' . fmt_qty($r['blocked_quantity']) : ''),
+                         'qty' => fmt_qty($r['quantity']) . ' ' . $r['unit']], $rows)]);
+        }
+        $prod = scan_find_product($code);
+        if ($prod) {
+            $rows = DB::all(
+                'SELECT si.id, si.quantity, si.reserved_quantity, si.batch_no, l.code AS loc
+                   FROM stock_items si LEFT JOIN locations l ON l.id = si.location_id
+                  WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p AND si.quantity <> 0
+                  ORDER BY l.code', ['c' => $cid, 'w' => $whId, 'p' => (int)$prod['id']]);
+            api_out(['ok' => true, 'kind' => 'product', 'title' => $prod['code'] . ' – ' . $prod['name'],
+                     'total' => fmt_qty(scan_total_qty((int)$prod['id'])) . ' ' . $prod['unit_code']
+                              . ' · voľné ' . fmt_qty(scan_on_hand((int)$prod['id'])),
+                     'rows' => array_map(static fn($r) => [
+                         'si' => (int)$r['id'], 'title' => (string)($r['loc'] ?: 'bez lokácie'),
+                         'sub' => ($r['batch_no'] !== '' ? 'šarža ' . $r['batch_no'] : '')
+                                . ((float)$r['reserved_quantity'] > 0 ? ' odložené ' . fmt_qty($r['reserved_quantity']) : ''),
+                         'qty' => fmt_qty($r['quantity']) . ' ' . $prod['unit_code']], $rows)]);
+        }
+        api_err('Kód ' . $code . ' nie je tovar ani lokácia na tomto sklade.', 'notfound');
+
+    /* ======================= ZMENA UMIESTNENIA ======================= */
+    case 'move_find':
+        $need('PP');
+        $code = trim((string)($_GET['code'] ?? ''));
+        $prod = scan_find_product($code);
+        $loc  = $prod ? null : scan_find_location($code);
+        if (!$prod && !$loc) {
+            api_err('Kód ' . $code . ' nie je tovar ani lokácia.', 'notfound');
+        }
+        $rows = DB::all(
+            'SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, l.code AS loc,
+                    p.code, p.name, u.code AS unit
+               FROM stock_items si JOIN products p ON p.id = si.product_id JOIN units u ON u.id = p.unit_id
+               LEFT JOIN locations l ON l.id = si.location_id
+              WHERE si.company_id = :c AND si.warehouse_id = :w AND si.quantity > 0 AND '
+              . ($prod ? 'si.product_id = :x' : 'si.location_id = :x') . '
+              ORDER BY l.code, p.code', ['c' => $cid, 'w' => $whId, 'x' => $prod ? (int)$prod['id'] : (int)$loc['id']]);
+        if (!$rows) {
+            api_err(($prod ? $prod['code'] . ' nie je na tomto sklade.' : 'Lokácia ' . $loc['code'] . ' je prázdna.'), 'empty');
+        }
+        api_out(['ok' => true, 'title' => $prod ? $prod['code'] . ' – ' . $prod['name'] : 'Lokácia ' . $loc['code'],
+                 'rows' => array_map(static fn($r) => [
+                     'si' => (int)$r['id'], 'loc' => (string)($r['loc'] ?: '—'), 'code' => (string)$r['code'],
+                     'name' => (string)$r['name'], 'batch' => (string)$r['batch_no'], 'unit' => (string)$r['unit'],
+                     'free' => api_num(max(0, (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity'])),
+                     'qty' => api_num($r['quantity'])], $rows)]);
+
+    case 'move':
+        $need('PP');
+        $si = DB::one('SELECT * FROM stock_items WHERE id = :i AND company_id = :c AND warehouse_id = :w',
+                      ['i' => post_int('si'), 'c' => $cid, 'w' => $whId]);
+        if (!$si) {
+            api_err('Zdrojová zásoba už neexistuje.');
+        }
+        $to = scan_find_location(post_str('to'));
+        if (!$to) {
+            api_err('Cieľová lokácia ' . post_str('to') . ' na tomto sklade neexistuje.', 'location');
+        }
+        $res = Stock::relocate($cid, $whId, (int)$si['product_id'], (int)$si['location_id'], (int)$to['id'],
+                               (string)$si['batch_no'], post_num('qty'), $uid, 'Skener');
+        if (!$res['ok']) {
+            api_err(api_txt((string)$res['message']));
+        }
+        api_out(['ok' => true, 'message' => api_txt((string)$res['message'])]);
+
+    /* ======================= INVENTÚRA ======================= */
+    case 'inv_list':
+        $need('INV');
+        $rows = DB::all("SELECT id, number, name, is_blind, status FROM inventories
+                          WHERE company_id = :c AND warehouse_id = :w AND status IN ('OPEN','COUNTING')
+                          ORDER BY id DESC", ['c' => $cid, 'w' => $whId]);
+        api_out(['ok' => true, 'inventories' => array_map(static fn($r) => [
+            'id' => (int)$r['id'], 'number' => (string)$r['number'], 'name' => (string)$r['name'],
+            'blind' => (int)$r['is_blind'] === 1], $rows)]);
+
+    case 'inv_open':
+        $need('INV');
+        $id = post_int('inv_id');
+        $row = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                          AND status IN ('OPEN','COUNTING')", ['i' => $id, 'c' => $cid, 'w' => $whId]);
+        if (!$row) {
+            api_err('Inventúra nie je dostupná.');
+        }
+        if (!(int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i', ['i' => $id], 0)) {
+            try {
+                Inventory::generateItems($id);
+            } catch (Throwable $e) {
+                api_err('Nepodarilo sa pripraviť inventúru: ' . $e->getMessage());
+            }
+        }
+        $tot = DB::one('SELECT COUNT(*) AS n, COALESCE(SUM(is_counted),0) AS c FROM inventory_items WHERE inventory_id = :i',
+                       ['i' => $id]);
+        api_out(['ok' => true, 'inv' => ['id' => $id, 'number' => (string)$row['number'], 'name' => (string)$row['name'],
+                 'blind' => (int)$row['is_blind'] === 1, 'items' => (int)$tot['n'], 'counted' => (int)$tot['c']]]);
+
+    /* naskenovaný kód v inventúre: lokácia (zoznam na nej) alebo tovar */
+    case 'inv_scan':
+        $need('INV');
+        $invId = post_int('inv_id');
+        $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                          AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId]);
+        if (!$inv) {
+            api_err('Inventúra už nie je otvorená.');
+        }
+        $blind = (int)$inv['is_blind'] === 1;
+        $code = trim(post_str('code'));
+        $locId = post_int('location_id');
+        $loc = scan_find_location($code);
+        if ($loc) {
+            $locId = (int)$loc['id'];
+        }
+        $items = static function (int $locId) use ($invId, $blind): array {
+            return array_map(static fn($r) => [
+                'item_id' => (int)$r['id'], 'code' => (string)$r['code'], 'name' => (string)$r['name'],
+                'unit' => (string)$r['unit'], 'counted' => (int)$r['is_counted'] === 1,
+                'counted_qty' => api_num($r['counted_quantity']),
+                'system_qty' => $blind ? null : api_num($r['system_quantity'])],
+                DB::all('SELECT ii.*, p.code, p.name, u.code AS unit FROM inventory_items ii
+                           JOIN products p ON p.id = ii.product_id JOIN units u ON u.id = p.unit_id
+                          WHERE ii.inventory_id = :i AND ii.location_id = :l ORDER BY p.code',
+                        ['i' => $invId, 'l' => $locId]));
+        };
+        if ($loc) {
+            api_out(['ok' => true, 'kind' => 'location', 'location_id' => $locId, 'loc' => (string)$loc['code'],
+                     'items' => $items($locId)]);
+        }
+        if ($locId <= 0) {
+            api_err('Najprv naskenujte lokáciu (regál).', 'needloc');
+        }
+        $prod = scan_find_product($code);
+        if (!$prod) {
+            api_err('Kód ' . $code . ' nebol nájdený.', 'notfound');
+        }
+        $item = DB::one('SELECT ii.*, u.code AS unit FROM inventory_items ii JOIN products p ON p.id = ii.product_id
+                           JOIN units u ON u.id = p.unit_id
+                          WHERE ii.inventory_id = :i AND ii.product_id = :p AND ii.location_id = :l LIMIT 1',
+                        ['i' => $invId, 'p' => (int)$prod['id'], 'l' => $locId]);
+        $pack = (float)($prod['scanned_factor'] ?? 0);
+        if ($item && $pack > 0) {
+            DB::q('UPDATE inventory_items SET counted_quantity = counted_quantity + :q, is_counted = 1,
+                          counted_by = :u, counted_at = NOW() WHERE id = :i',
+                  ['q' => $pack, 'u' => $uid, 'i' => (int)$item['id']]);
+            api_out(['ok' => true, 'kind' => 'packed', 'message' => $prod['code'] . ' +' . fmt_qty($pack, 0)
+                     . ' (1× ' . ($prod['scanned_unit'] ?? 'balenie') . ')', 'items' => $items($locId)]);
+        }
+        api_out(['ok' => true, 'kind' => $item ? 'item' : 'extra',
+                 'item_id' => $item ? (int)$item['id'] : 0, 'product_id' => (int)$prod['id'],
+                 'code' => (string)$prod['code'], 'name' => (string)$prod['name'], 'unit' => (string)$prod['unit_code'],
+                 'counted_qty' => $item ? api_num($item['counted_quantity']) : 0,
+                 'counted' => $item ? (int)$item['is_counted'] === 1 : false,
+                 'system_qty' => ($item && !$blind) ? api_num($item['system_quantity']) : null]);
+
+    case 'inv_count':
+        $need('INV');
+        $invId = post_int('inv_id');
+        $ok = (int)DB::val("SELECT COUNT(*) FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                              AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId], 0);
+        if (!$ok) {
+            api_err('Inventúra už nie je otvorená.');
+        }
+        if (!scan_token_consume(post_str('token'))) {
+            api_out(['ok' => true, 'message' => 'Už zapísané.']);
+        }
+        $qty = post_num('qty');
+        if ($qty < 0) {
+            api_err('Množstvo nesmie byť záporné.');
+        }
+        $itemId = post_int('item_id');
+        if ($itemId > 0) {
+            if (!(int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE id = :i AND inventory_id = :inv',
+                              ['i' => $itemId, 'inv' => $invId], 0)) {
+                api_err('Položka nepatrí tejto inventúre.');
+            }
+            try {
+                Inventory::saveCount($itemId, $qty, $uid, 'Skener');
+            } catch (Throwable $e) {
+                api_err(api_txt($e->getMessage()));
+            }
+            api_out(['ok' => true, 'message' => 'Zapísané: ' . fmt_qty($qty, 0)]);
+        }
+        /* tovar navyše – nový riadok inventúry na lokácii */
+        $pid = post_int('product_id');
+        $locId = post_int('location_id');
+        $prod = DB::one('SELECT * FROM products WHERE id = :i AND company_id = :c', ['i' => $pid, 'c' => $cid]);
+        if (!$prod || $qty <= 0 || !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :l AND warehouse_id = :w',
+                                                  ['l' => $locId, 'w' => $whId], 0)) {
+            api_err('Neplatný tovar, lokácia alebo množstvo.');
+        }
+        $sys = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM stock_items WHERE company_id = :c
+                                 AND warehouse_id = :w AND product_id = :p AND location_id = :l',
+                              ['c' => $cid, 'w' => $whId, 'p' => $pid, 'l' => $locId], 0.0);
+        try {
+            $newId = DB::insert('inventory_items', [
+                'inventory_id' => $invId, 'product_id' => $pid, 'location_id' => $locId, 'batch_no' => '',
+                'system_quantity' => $sys, 'counted_quantity' => 0, 'difference_quantity' => 0,
+                'unit_price' => (float)$prod['purchase_price'], 'difference_value' => 0, 'is_counted' => 0,
+            ]);
+            Inventory::saveCount($newId, $qty, $uid, 'Skener – nájdené navyše');
+        } catch (Throwable $e) {
+            api_err('Nepodarilo sa doplniť: ' . api_txt($e->getMessage()));
+        }
+        api_out(['ok' => true, 'message' => $prod['code'] . ' zapísané ako nález: ' . fmt_qty($qty, 0)]);
+}
+
+api_err('Neznáma požiadavka.', 'request', 400);

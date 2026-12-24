@@ -10,8 +10,6 @@ import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.webkit.CookieManager;
-import android.webkit.WebStorage;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -51,7 +49,7 @@ public class SettingsActivity extends Activity {
         TextView h = text("Nastavenia skenera", 26, INK, true);
         box.addView(h);
 
-        box.addView(label("Adresa terminálu"));
+        box.addView(label("Adresa servera (terminál)"));
         url = field(prefs.url(), InputType.TYPE_TEXT_VARIATION_URI);
         box.addView(url);
         box.addView(hint("Napríklad https://rgogola-wms.eu/wms/scan/"));
@@ -81,14 +79,16 @@ public class SettingsActivity extends Activity {
             save(false);
             AppUpdater.check(this, prefs.url(), true);
         }));
-        box.addView(button("Odhlásiť a vymazať údaje prihlásenia", false, v ->
+        box.addView(button("Odhlásiť sa", false, v ->
                 new AlertDialog.Builder(this)
                         .setMessage("Vymazať prihlásenie v tomto zariadení?")
                         .setPositiveButton("Vymazať", (d, w) -> {
-                            CookieManager.getInstance().removeAllCookies(null);
-                            CookieManager.getInstance().flush();
-                            WebStorage.getInstance().deleteAllData();
-                            Toast.makeText(this, "Údaje prihlásenia boli vymazané.", Toast.LENGTH_SHORT).show();
+                            prefs.token("");
+                            Toast.makeText(this, "Ste odhlásený.", Toast.LENGTH_SHORT).show();
+                            startActivity(new android.content.Intent(this, LoginActivity.class).addFlags(
+                                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                    | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                            finish();
                         })
                         .setNegativeButton("Zrušiť", null)
                         .show()));

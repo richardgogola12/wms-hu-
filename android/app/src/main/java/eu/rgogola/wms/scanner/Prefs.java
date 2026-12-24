@@ -62,6 +62,56 @@ final class Prefs {
         p.edit().putBoolean("screen", v).apply();
     }
 
+    /* ---------- prihlásenie a pracovný kontext ---------- */
+
+    String token() {
+        return p.getString("token", "");
+    }
+
+    void token(String v) {
+        p.edit().putString("token", v == null ? "" : v).apply();
+    }
+
+    String userName() {
+        return p.getString("uname", "");
+    }
+
+    void userName(String v) {
+        p.edit().putString("uname", v == null ? "" : v).apply();
+    }
+
+    String lastLogin() {
+        return p.getString("login", "");
+    }
+
+    void lastLogin(String v) {
+        p.edit().putString("login", v == null ? "" : v).apply();
+    }
+
+    int companyId() {
+        return p.getInt("cid", 0);
+    }
+
+    void companyId(int v) {
+        p.edit().putInt("cid", v).apply();
+    }
+
+    int warehouseId() {
+        return p.getInt("wid", 0);
+    }
+
+    void warehouseId(int v) {
+        p.edit().putInt("wid", v).apply();
+    }
+
+    String warehouseLabel() {
+        return p.getString("wlabel", "");
+    }
+
+    void warehouseLabel(String v) {
+        p.edit().putString("wlabel", v == null ? "" : v).apply();
+    }
+
     long lastUpdateCheck() {
         return p.getLong("upd", 0);
     }

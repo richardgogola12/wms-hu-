@@ -1,0 +1,179 @@
+package eu.rgogola.wms.scanner;
+
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.GridLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Hlavné menu – veľké dlaždice. Ukážu sa len činnosti, ktoré obsluha
+ * smie (nastavuje správca v systéme), Inventúra len keď nejaká beží.
+ * Číslo na dlaždici je zároveň klávesová skratka na čítačke.
+ */
+public class MenuActivity extends BaseActivity {
+
+    private GridLayout grid;
+    private final List<Runnable> actions = new ArrayList<>();
+    private TextView note;
+    private long lastUpdCheck;
+
+    @Override
+    protected boolean hasBack() {
+        return false;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (prefs.token().isEmpty()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+        setTitles("RGA WMS", prefs.userName());
+        note = Ui.text(this, "", 16, Ui.MUTED, false);
+        body.addView(note);
+        grid = new GridLayout(this);
+        grid.setColumnCount(2);
+        body.addView(grid);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (prefs.token().isEmpty()) {
+            return;
+        }
+        load();
+        if (System.currentTimeMillis() - lastUpdCheck > 60 * 60 * 1000L) {
+            lastUpdCheck = System.currentTimeMillis();
+            AppUpdater.check(this, prefs.url(), false);
+        }
+    }
+
+    private void load() {
+        get("me", null, r -> {
+            if (failed(r)) {
+                build(null);
+                return;
+            }
+            prefs.companyId(r.optInt("company_id"));
+            prefs.warehouseId(r.optInt("warehouse_id"));
+            String wh = "";
+            org.json.JSONArray ws = r.optJSONArray("warehouses");
+            if (ws != null) {
+                for (int i = 0; i < ws.length(); i++) {
+                    JSONObject w = ws.optJSONObject(i);
+                    if (w != null && w.optInt("id") == r.optInt("warehouse_id")) {
+                        wh = w.optString("code") + " " + w.optString("name");
+                    }
+                }
+            }
+            prefs.warehouseLabel(wh);
+            prefs.userName(r.optString("name"));
+            setTitles("RGA WMS", r.optString("name") + (wh.isEmpty() ? "" : " · sklad " + wh));
+            String dev = r.optString("device_error", "");
+            if (!dev.isEmpty()) {
+                msgErr(dev);
+            } else if (!r.optBoolean("any_right")) {
+                msgErr("Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu "
+                        + "(Používatelia → Skener).");
+            } else {
+                msgClear();
+            }
+            build(dev.isEmpty() ? r : null);
+        });
+    }
+
+    private void build(JSONObject me) {
+        grid.removeAllViews();
+        actions.clear();
+        JSONObject rt = me == null ? new JSONObject() : me.optJSONObject("rights");
+        if (rt == null) {
+            rt = new JSONObject();
+        }
+        if (rt.optBoolean("PR")) {
+            add("Príjem", "kontrola príjmu", false, () -> open(TasksActivity.class, "PR"));
+        }
+        if (rt.optBoolean("VY")) {
+            add("Výdaj", "vychystávanie", false, () -> open(TasksActivity.class, "VY"));
+        }
+        if (rt.optBoolean("PP")) {
+            add("Zmena umiestnenia", "presun tovaru", false, () -> open(MoveActivity.class, null));
+        }
+        if (rt.optBoolean("KO")) {
+            add("Kontrola", "čo je kde", false, () -> open(CheckActivity.class, null));
+        }
+        if (rt.optBoolean("INV") && me != null && me.optBoolean("inv_running")) {
+            add("Inventúra", "počítanie", false, () -> open(InvActivity.class, null));
+        }
+        add("Zmena skladu", prefs.warehouseLabel(), false, () -> open(WarehouseActivity.class, null));
+        add("Odhlásenie", null, true, this::logout);
+        int n = grid.getChildCount();
+        note.setText(n <= 2 ? "" : "Vyberte činnosť – ťuknutím alebo číslom na čítačke.");
+        note.setPadding(dp(2), 0, 0, dp(10));
+    }
+
+    private void add(String label, String sub, boolean accent, Runnable r) {
+        int num = actions.size() + 1;
+        actions.add(r);
+        View t = Ui.tile(this, num, label, sub, accent);
+        t.setOnClickListener(v -> r.run());
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+        lp.width = 0;
+        lp.height = dp(150);
+        lp.setMargins(dp(5), dp(5), dp(5), dp(5));
+        grid.addView(t, lp);
+    }
+
+    private void open(Class<?> c, String type) {
+        Intent i = new Intent(this, c);
+        if (type != null) {
+            i.putExtra("type", type);
+        }
+        startActivity(i);
+    }
+
+    private void logout() {
+        confirm("Odhlásiť sa zo skenera?", "Odhlásiť", () ->
+                post("logout", new JSONObject(), r -> {
+                    prefs.token("");
+                    startActivity(new Intent(this, LoginActivity.class).addFlags(
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK));
+                    finish();
+                }));
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode >= KeyEvent.KEYCODE_1 && keyCode <= KeyEvent.KEYCODE_9) {
+            int i = keyCode - KeyEvent.KEYCODE_1;
+            if (i < actions.size()) {
+                actions.get(i).run();
+                return true;
+            }
+        }
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            new AlertDialog.Builder(this)
+                    .setMessage("Zavrieť skener?")
+                    .setPositiveButton("Zavrieť", (d, w) -> finish())
+                    .setNegativeButton("Zostať", null)
+                    .show();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+}

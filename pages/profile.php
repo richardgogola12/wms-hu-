@@ -62,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             DB::q('UPDATE users SET password_hash = :p, updated_at = NOW() WHERE id = :i',
                   ['p' => password_hash($new, PASSWORD_DEFAULT), 'i' => $uid]);
+            Sessions::revokeOthers($uid);   /* aj skenery a ostatné zariadenia */
             /* Po zmene hesla nové id relácie – keby sa niekto k starej
                relácii dostal, zmenou hesla sa od nej odstrihne. */
             session_regenerate_id(true);

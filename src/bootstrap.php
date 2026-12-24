@@ -152,7 +152,12 @@ if (PHP_SAPI !== 'cli' && cfg('app.force_https', true)) {
     }
 }
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
+/* Rozhranie pre aplikáciu skenera (scan/api.php) sa prihlasuje tokenom,
+   nie cookie – relácia PHP sa preň nezakladá a bezpečnostný token
+   formulárov nepotrebuje (útok cez podvrhnutý formulár nemá čo zneužiť). */
+if (defined('WMS_API')) {
+    $_SESSION = [];
+} elseif (session_status() !== PHP_SESSION_ACTIVE) {
     session_name($CONFIG['app']['session_name']);
     session_set_cookie_params([
         'lifetime' => 0,
@@ -184,12 +189,12 @@ if (PHP_SAPI !== 'cli' && is_dir(dirname(__DIR__) . '/storage')) {
 /* Každý odoslaný formulár musí niesť bezpečnostný token – overuje sa tu,
    pre celý systém naraz. Jednotlivé stránky ho overujú ešte samy; toto je
    poistka pre prípad, že by to niektorá nová obrazovka zabudla. */
-if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+if (PHP_SAPI !== 'cli' && !defined('WMS_API') && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     csrf_verify();
 }
 
 // automatické odhlásenie po nečinnosti
-if (!empty($_SESSION['uid'])) {
+if (!defined('WMS_API') && !empty($_SESSION['uid'])) {
     $timeout = (int)$CONFIG['app']['session_timeout'];
     if (isset($_SESSION['last_seen']) && (time() - (int)$_SESSION['last_seen']) > $timeout) {
         Auth::logout();
@@ -214,6 +219,12 @@ if (PHP_SAPI !== 'cli' && Updater::inMaintenance()
     && !Auth::isSuperadmin()) {
     http_response_code(503);
     header('Retry-After: 120');
+    if (defined('WMS_API')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => 'maintenance',
+                          'error' => 'Prebieha aktualizácia systému. Skúste to o dve minúty.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     echo '<!DOCTYPE html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<title>Prebieha aktualizácia</title><meta http-equiv="refresh" content="30">'
        . '<body style="font-family:system-ui,sans-serif;background:#f2f4f6;color:#16324f;display:flex;'

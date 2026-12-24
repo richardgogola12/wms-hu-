@@ -101,7 +101,7 @@ if ($p === 'task' && get_int('id') > 0) {
     }
 }
 if ($needFn !== null && !Scanners::can($needFn)) {
-    flash('danger', 'Na ' . mb_strtolower(Scanners::FUNCTIONS[$needFn][0]) . ' v skeneri nemáte povolenie.');
+    flash('danger', Scanners::denyText($needFn));
     header('Location: ' . surl('menu'));
     exit;
 }

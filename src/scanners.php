@@ -60,6 +60,14 @@ final class Scanners
         return array_values(array_intersect(array_keys(self::FUNCTIONS), explode(',', (string)$r)));
     }
 
+    /** „Na príjem v skeneri nemáte povolenie." – so správnym pádom. */
+    public static function denyText(string $fn): string
+    {
+        $acc = ['PR' => 'príjem', 'VY' => 'výdaj', 'PP' => 'zmenu umiestnenia',
+                'KO' => 'kontrolu', 'INV' => 'inventúru'][$fn] ?? 'túto činnosť';
+        return 'Na ' . $acc . ' v skeneri nemáte povolenie.';
+    }
+
     /** Je nastavenie „podľa roly" (NULL)? */
     public static function byRole(int $userId, int $companyId): bool
     {

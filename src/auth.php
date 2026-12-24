@@ -173,7 +173,9 @@ final class Auth
                   ['p' => password_hash($password, PASSWORD_DEFAULT), 'i' => (int)$u['id']]);
         }
 
-        session_regenerate_id(true);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
         $_SESSION['uid']        = (int)$u['id'];
         $_SESSION['username']   = $u['username'];
         $_SESSION['full_name']  = $u['full_name'];
