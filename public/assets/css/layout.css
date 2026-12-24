@@ -350,3 +350,88 @@ body.hx-doc-body{margin:0;background:var(--paper);color:#22303d;font-family:"Bar
 .hx-brand{display:inline-flex;align-items:center;gap:9px}
 .hx-auth-brand{display:flex;align-items:center;gap:12px}
 .hx-auth-brand img{border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+
+/* ------------------------------ RÝCHLE HĽADANIE (Ctrl+K) ------------------------------ */
+.hx-find-btn{display:flex;align-items:center;gap:10px;height:36px;min-width:300px;margin-left:14px;padding:0 8px 0 12px;
+  border:1px solid rgba(255,255,255,.18);border-radius:6px;background:rgba(255,255,255,.08);color:#b9c7d6;
+  font:inherit;font-size:14px;cursor:text;text-align:left}
+.hx-find-btn:hover{background:rgba(255,255,255,.14);color:#fff}
+.hx-find-btn:focus-visible{outline:3px solid var(--mark);outline-offset:1px}
+.hx-find-ph{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-find-btn kbd,.hx-find kbd{font:600 11px/1 "Barlow",sans-serif;padding:4px 6px;border-radius:4px;
+  background:rgba(255,255,255,.14);color:inherit;box-shadow:none}
+.hx-find{position:fixed;inset:0;z-index:1900;background:rgba(14,30,48,.45);display:flex;justify-content:center;
+  align-items:flex-start;padding:10vh 16px 16px}
+.hx-find[hidden]{display:none}
+.hx-find-dlg{width:min(680px,100%);background:#fff;border-radius:10px;box-shadow:0 24px 60px rgba(10,25,40,.4);
+  overflow:hidden;display:flex;flex-direction:column;max-height:76vh}
+.hx-find-in{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line)}
+.hx-find-in i{color:var(--muted);font-size:17px}
+.hx-find-in input{flex:1;height:58px;border:0;outline:0;font:inherit;font-size:18px;color:var(--ink);background:transparent}
+.hx-find-in input::-webkit-search-cancel-button{display:none}
+.hx-find-in kbd{background:var(--paper);color:var(--muted)}
+.hx-find-list{overflow:auto;padding:6px 0 8px}
+.hx-find-group{padding:10px 18px 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.hx-find-item{display:grid;grid-template-columns:22px 1fr;column-gap:12px;align-items:center;padding:8px 18px;
+  color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+.hx-find-item i{color:var(--muted);text-align:center;grid-row:span 2}
+.hx-find-item.on{background:#eef2f6;border-left-color:var(--mark)}
+.hx-find-item.on i{color:var(--ink)}
+.hx-find-t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-find-s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-find-item mark{background:#fde98a;color:inherit;padding:0;border-radius:2px}
+.hx-find-empty{padding:22px 20px;color:var(--muted);line-height:1.5}
+.hx-find-foot{display:flex;gap:18px;padding:9px 16px;border-top:1px solid var(--line);background:var(--paper);
+  font-size:12.5px;color:var(--muted)}
+.hx-find-foot kbd{background:#fff;border:1px solid var(--line);margin-right:2px}
+body.hx-find-open{overflow:hidden}
+@media (max-width:1100px){.hx-find-btn{min-width:0}.hx-find-ph,.hx-find-btn kbd{display:none}}
+@media (max-width:560px){.hx-find{padding-top:8px}.hx-find-foot{display:none}}
+@media print{.hx-find,.hx-find-btn{display:none!important}}
+.hx-fltnote{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;border-radius:6px;
+  background:#fff8d6;border:1px solid #f0dc8a;font-size:14px;color:#4a3b00}
+.hx-fltnote a{margin-left:auto;color:var(--ink-2);font-weight:500}
+
+/* ------------------------------ NÁSTENKA – ČO DNES ČAKÁ ------------------------------ */
+.hx-today{margin-bottom:14px}
+.hx-today-head{display:flex;align-items:baseline;gap:12px;margin:2px 0 10px}
+.hx-today-head h2{font-family:"Barlow Semi Condensed","Barlow",sans-serif;font-weight:600;font-size:22px;margin:0;color:var(--ink)}
+.hx-today-head span{color:var(--muted);font-size:14px}
+.hx-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.hx-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px 12px;border-radius:8px;background:#fff;
+  border:1px solid var(--line);color:var(--ink);text-decoration:none;position:relative;min-height:104px}
+.hx-tile:hover{border-color:#9fb2c4;box-shadow:0 4px 14px rgba(22,50,79,.1);color:var(--ink)}
+.hx-tile:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.hx-tile-top{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.hx-tile-top i{width:16px;text-align:center}
+.hx-tile-n{font-family:"Barlow Semi Condensed","Barlow",sans-serif;font-weight:600;font-size:34px;line-height:1.05;margin-top:4px}
+.hx-tile-sub{font-size:13px;color:var(--muted)}
+.hx-tile.has{box-shadow:inset 4px 0 0 var(--ink)}
+.hx-tile.has .hx-tile-top{color:var(--ink)}
+.hx-tile.warn{box-shadow:inset 4px 0 0 var(--bad);background:#fff7f6;border-color:#f1c9c4}
+.hx-tile.warn .hx-tile-top,.hx-tile.warn .hx-tile-n{color:var(--bad)}
+.hx-tile.none .hx-tile-n{color:#a9b4bf}
+.hx-stockline{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px;padding:10px 14px;border-radius:8px;
+  background:#e9eef3;color:var(--muted);font-size:14px}
+.hx-stockline b{color:var(--ink);font-weight:600}
+
+/* Prihlásené zariadenia (profil) */
+.hx-btn-sm{height:30px;padding:0 10px;font-size:13px}
+.hx-btn-danger{color:var(--bad)!important;border-color:#e3b3ad!important}
+.hx-btn-danger:hover{background:#fff1ef}
+.hx-sess-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
+.hx-sess-row:first-child{border-top:0}
+.hx-sess-row > i{width:22px;text-align:center;color:var(--muted);font-size:17px}
+.hx-sess-row.me{background:#f4f8f1}
+.hx-sess-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.hx-sess-main b{font-weight:600;color:var(--ink)}
+.hx-sess-main span{font-size:13px;color:var(--muted)}
+.hx-sess-me{font-size:13px;font-weight:600;color:var(--ok);white-space:nowrap}
+
+/* Osobné údaje (GDPR) */
+.hx-gd-row{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hx-gd-row > div{flex:1;display:flex;flex-direction:column}
+.hx-gd-row span,.hx-gd-danger span{font-size:13px;color:var(--muted);line-height:1.45}
+.hx-gd-danger{margin-top:14px;padding:12px;border:1px solid #f1c9c4;border-radius:6px;background:#fff7f6;
+  display:flex;flex-direction:column;gap:2px}
+.hx-gd-danger > b{color:var(--bad)}

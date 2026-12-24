@@ -501,6 +501,30 @@ CREATE TABLE `login_attempts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
+-- 5a. PRIHLÁSENÉ ZARIADENIA
+-- ---------------------------------------------------------------------
+-- Jeden riadok = jedno prihlásenie (prehliadač, terminál). Používateľ
+-- ich vidí v profile a môže ich odhlásiť. V relácii je náhodný kľúč,
+-- tu len jeho odtlačok – z tabuľky sa reláciou prihlásiť nedá.
+-- Záznamy staršie ako 30 dní sa mažú samy (ochrana osobných údajov).
+CREATE TABLE `user_sessions` (
+  `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`      INT UNSIGNED NOT NULL,
+  `key_hash`     CHAR(64)     NOT NULL,
+  `kind`         VARCHAR(10)  NOT NULL DEFAULT 'PC',      -- PC / TERMINAL
+  `ip_address`   VARCHAR(45)  NOT NULL DEFAULT '',
+  `user_agent`   VARCHAR(255) NOT NULL DEFAULT '',
+  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `revoked_at`   DATETIME         NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_usess_key` (`key_hash`),
+  KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
+  KEY `idx_usess_seen` (`last_seen_at`),
+  CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
 -- 5b. PRÍSTUP POUŽÍVATEĽA NA KONKRÉTNE SKLADY
 -- ---------------------------------------------------------------------
 -- Ak používateľ nemá v tejto tabuľke pre danú spoločnosť ani jeden riadok,

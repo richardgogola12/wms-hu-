@@ -33,6 +33,9 @@ if (in_array($status, ['DRAFT', 'SENT', 'PARTIAL', 'COMPLETED', 'CANCELLED'], tr
     $params['st'] = $status;
 } elseif ($status === 'OPEN') {
     $where[] = "o.status IN ('DRAFT','SENT','PARTIAL')";
+} elseif ($status === 'LATE') {
+    /* Po termíne: odoslané, ale tovar mal už prísť (z nástenky). */
+    $where[] = "o.status IN ('SENT','PARTIAL') AND o.expected_date < CURDATE()";
 }
 if ($whId > 0) {
     $where[] = 'o.warehouse_id = :w';
@@ -107,6 +110,8 @@ $RIBBON['export'] = Export::url('orders', $flt);
 $RIBBON['actions'] = [['Zobraziť', [
     ['folder-open', "Otvorené\n($openCount)", url('orders', ['status' => $status === 'OPEN' ? '' : 'OPEN']), 'big', null,
      'on' => $status === 'OPEN'],
+    ['clock', 'Po termíne', url('orders', ['status' => $status === 'LATE' ? '' : 'LATE']), 'small', null,
+     'on' => $status === 'LATE'],
     ['list', 'Všetky', url('orders'), 'small', null],
 ]]];
 include __DIR__ . '/../views/header.php';

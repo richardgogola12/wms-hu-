@@ -84,6 +84,9 @@ if ($q !== '') {
 if ($status !== '' && in_array($status, ['DRAFT', 'CONFIRMED', 'POSTED', 'CANCELLED'], true)) {
     $where[] = 'd.status = :st';
     $params['st'] = $status;
+} elseif ($status === 'OPEN') {
+    /* Čaká na vybavenie – rozpracované a potvrdené (z nástenky). */
+    $where[] = "d.status IN ('DRAFT','CONFIRMED')";
 }
 /* Sklad z pätičky. Prevodka sa počíta do oboch skladov, preto OR. */
 $whId = Context::warehouseId();
@@ -177,6 +180,21 @@ $RIBBON['type']    = $type;
 $RIBBON['export2'] = Export::url('documents', $flt + ['detail' => 1]);
 include __DIR__ . '/../views/header.php';
 ?>
+<?php
+/* Filter príde z nástenky odkazom – musí byť vidieť, že je zapnutý,
+   a jedným klikom sa musí dať zrušiť. */
+$fltNote = [];
+if ($status !== '') {
+    $fltNote[] = $status === 'OPEN' ? 'čaká na vybavenie' : 'stav ' . mb_strtolower(status_name($status));
+}
+if ($from !== '' || $to !== '') {
+    $fltNote[] = $from === $to ? 'dátum ' . fmt_date($from) : 'od ' . ($from !== '' ? fmt_date($from) : '…') . ' do ' . ($to !== '' ? fmt_date($to) : '…');
+}
+?>
+<?php if ($fltNote): ?>
+  <div class="hx-fltnote"><i class="fa-solid fa-filter"></i> Zobrazené: <b><?= h(implode(', ', $fltNote)) ?></b>
+    <a href="<?= url('documents', array_filter(['type' => $type])) ?>">Zrušiť filter</a></div>
+<?php endif; ?>
 
 
 <div class="hx-grid-wrap">

@@ -571,6 +571,23 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   KEY `idx_la_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `user_sessions` (
+  `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`      INT UNSIGNED NOT NULL,
+  `key_hash`     CHAR(64)     NOT NULL,
+  `kind`         VARCHAR(10)  NOT NULL DEFAULT 'PC',      -- PC / TERMINAL
+  `ip_address`   VARCHAR(45)  NOT NULL DEFAULT '',
+  `user_agent`   VARCHAR(255) NOT NULL DEFAULT '',
+  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `revoked_at`   DATETIME         NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_usess_key` (`key_hash`),
+  KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
+  KEY `idx_usess_seen` (`last_seen_at`),
+  CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `user_warehouses` (
   `user_id`      INT UNSIGNED NOT NULL,
   `company_id`   INT UNSIGNED NOT NULL,
@@ -1738,6 +1755,24 @@ CALL wms_add_column('login_attempts', 'success', '`success` TINYINT(1)   NOT NUL
 CALL wms_add_column('login_attempts', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `success`');
 CALL wms_add_index('login_attempts', 'idx_la_ip', 'KEY `idx_la_ip` (`ip_address`,`created_at`)');
 CALL wms_add_index('login_attempts', 'idx_la_created', 'KEY `idx_la_created` (`created_at`)');
+
+-- user_sessions
+CALL wms_add_column('user_sessions', 'id', '`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT FIRST');
+CALL wms_add_column('user_sessions', 'user_id', '`user_id` INT UNSIGNED NOT NULL AFTER `id`');
+CALL wms_add_column('user_sessions', 'key_hash', '`key_hash` CHAR(64)     NOT NULL AFTER `user_id`');
+CALL wms_add_column('user_sessions', 'kind', '`kind` VARCHAR(10)  NOT NULL DEFAULT ''PC'' AFTER `key_hash`');
+CALL wms_set_column('user_sessions', 'kind', 'VARCHAR(10)', 'VARCHAR(10)  NOT NULL DEFAULT ''PC''');
+CALL wms_add_column('user_sessions', 'ip_address', '`ip_address` VARCHAR(45)  NOT NULL DEFAULT '''' AFTER `kind`');
+CALL wms_set_column('user_sessions', 'ip_address', 'VARCHAR(45)', 'VARCHAR(45)  NOT NULL DEFAULT ''''');
+CALL wms_add_column('user_sessions', 'user_agent', '`user_agent` VARCHAR(255) NOT NULL DEFAULT '''' AFTER `ip_address`');
+CALL wms_set_column('user_sessions', 'user_agent', 'VARCHAR(255)', 'VARCHAR(255) NOT NULL DEFAULT ''''');
+CALL wms_add_column('user_sessions', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `user_agent`');
+CALL wms_add_column('user_sessions', 'last_seen_at', '`last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `created_at`');
+CALL wms_add_column('user_sessions', 'revoked_at', '`revoked_at` DATETIME         NULL DEFAULT NULL AFTER `last_seen_at`');
+CALL wms_add_index('user_sessions', 'uq_usess_key', 'UNIQUE KEY `uq_usess_key` (`key_hash`)');
+CALL wms_add_index('user_sessions', 'idx_usess_user', 'KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`)');
+CALL wms_add_index('user_sessions', 'idx_usess_seen', 'KEY `idx_usess_seen` (`last_seen_at`)');
+CALL wms_add_fk('user_sessions', 'fk_usess_user', 'FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE');
 
 -- user_warehouses
 CALL wms_add_column('user_warehouses', 'user_id', '`user_id` INT UNSIGNED NOT NULL FIRST');

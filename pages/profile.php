@@ -8,6 +8,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $act = post_str('act');
 
+    /* Prihlásené zariadenia */
+    if ($act === 'sess_revoke') {
+        if (Sessions::revoke($uid, post_int('sid'))) {
+            Audit::log('USER', $uid, 'SESSION_REVOKE', 'Odhlásené jedno zariadenie');
+            flash('success', 'Zariadenie bolo odhlásené.');
+        }
+        redirect(url('profile') . '#zariadenia');
+    }
+    if ($act === 'my_export') {
+        Audit::log('USER', $uid, 'GDPR_EXPORT', 'Používateľ si stiahol svoje osobné údaje');
+        Privacy::download('moje-udaje-' . date('Y-m-d') . '.json', Privacy::userExport($uid));
+    }
+    if ($act === 'sess_others') {
+        $n = Sessions::revokeOthers($uid);
+        Audit::log('USER', $uid, 'SESSION_REVOKE', 'Odhlásené všetky ostatné zariadenia (' . $n . ')');
+        flash('success', $n > 0 ? 'Odhlásené ostatné zariadenia: ' . $n . '.' : 'Iné prihlásené zariadenia nie sú.');
+        redirect(url('profile') . '#zariadenia');
+    }
+
     if ($act === 'profile') {
         $fullName = post_str('full_name');
         $email    = post_str('email');
@@ -76,6 +95,8 @@ $myMovs = (int)DB::val('SELECT COUNT(*) FROM stock_movements WHERE company_id = 
                        ['c' => $cid, 'u' => $uid], 0);
 
 $myCompanies = Auth::companies();
+$mySessions  = Sessions::list($uid);
+$mySessId    = Sessions::currentId();
 
 $PAGE_TITLE = 'Môj profil';
 $PAGE_ICON  = 'user';
@@ -128,6 +149,61 @@ include __DIR__ . '/../views/header.php';
   </div>
 
   <div class="col-lg-7">
+    <div class="hx-panel" id="zariadenia">
+      <div class="hx-panel-head d-flex align-items-center">
+        <span><i class="fa-solid fa-display"></i> Prihlásené zariadenia</span>
+        <?php if (count($mySessions) > 1): ?>
+          <form method="post" class="ms-auto" onsubmit="return confirm('Odhlásiť všetky ostatné zariadenia? Toto zostane prihlásené.');">
+            <?= csrf_field() ?><input type="hidden" name="act" value="sess_others">
+            <button class="hx-btn hx-btn-line hx-btn-sm hx-btn-danger"><i class="fa-solid fa-right-from-bracket"></i> Odhlásiť všade inde</button>
+          </form>
+        <?php endif; ?>
+      </div>
+      <?php if (!Sessions::ready()): ?>
+        <div class="hx-panel-body text-muted">Zoznam sa zobrazí po dorovnaní databázy (Aktualizácia systému alebo install/wms.sql).</div>
+      <?php else: ?>
+      <div class="hx-sess">
+        <?php foreach ($mySessions as $se): $me = (int)$se['id'] === $mySessId; ?>
+          <div class="hx-sess-row<?= $me ? ' me' : '' ?>">
+            <i class="fa-solid fa-<?= $se['kind'] === 'TERMINAL' ? 'barcode' : (preg_match('/Android|iPhone|iPad/', (string)$se['user_agent']) ? 'mobile-screen' : 'desktop') ?>"></i>
+            <div class="hx-sess-main">
+              <b><?= h(Sessions::describe((string)$se['user_agent'])) ?><?= $se['kind'] === 'TERMINAL' ? ' · terminál' : '' ?></b>
+              <span>IP <?= h((string)$se['ip_address']) ?> · prihlásené <?= h(fmt_datetime((string)$se['created_at'])) ?>
+                · naposledy <?= h(fmt_datetime((string)$se['last_seen_at'])) ?></span>
+            </div>
+            <?php if ($me): ?>
+              <span class="hx-sess-me">toto zariadenie</span>
+            <?php else: ?>
+              <form method="post">
+                <?= csrf_field() ?><input type="hidden" name="act" value="sess_revoke">
+                <input type="hidden" name="sid" value="<?= (int)$se['id'] ?>">
+                <button class="hx-btn hx-btn-line hx-btn-sm">Odhlásiť</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+        <?php if (!$mySessions): ?>
+          <div class="hx-panel-body text-muted">Žiadne iné prihlásenia.</div>
+        <?php endif; ?>
+      </div>
+      <div class="hx-panel-body text-muted small pt-0">
+        Nepoznáte niektoré zariadenie? Odhláste ho a zmeňte si heslo – zmena hesla odhlási všetky zariadenia okrem tohto.
+      </div>
+      <?php endif; ?>
+    </div>
+
+    <div class="hx-panel">
+      <div class="hx-panel-head"><i class="fa-solid fa-user-shield"></i> Moje osobné údaje</div>
+      <div class="hx-panel-body d-flex align-items-center gap-3">
+        <div class="flex-grow-1 text-muted" style="font-size:14px">
+          Stiahnite si všetko, čo o vás systém vie – účet, firmy, prihlásenia a záznamy o vašej práci.
+          Ako s údajmi zaobchádzame, popisuje stránka <a href="legal.php?d=privacy">Ochrana osobných údajov</a>.
+        </div>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="my_export">
+          <button class="hx-btn hx-btn-line hx-btn-sm"><i class="fa-solid fa-download"></i> Stiahnuť moje údaje</button></form>
+      </div>
+    </div>
+
     <div class="hx-panel">
       <div class="hx-panel-head"><i class="fa-solid fa-city"></i> Prístup do spoločností</div>
       <div class="hx-grid-wrap">

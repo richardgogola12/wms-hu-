@@ -230,6 +230,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* ---------- odobratie zo spoločnosti ---------- */
+    /* ---------- osobné údaje (GDPR) a prihlásenia ---------- */
+    if (in_array($act, ['gdpr_export', 'gdpr_anon', 'sess_all'], true)) {
+        $userId = post_int('user_id');
+        $deny = Privacy::userDenied($userId);
+        if ($deny !== '') {
+            flash('danger', h($deny));
+            redirect(url('users'));
+        }
+        if ($act === 'gdpr_export') {
+            Audit::log('USER', $userId, 'GDPR_EXPORT', 'Export osobných údajov používateľa');
+            Privacy::download('osobne-udaje-pouzivatel-' . $userId . '-' . date('Y-m-d') . '.json',
+                              Privacy::userExport($userId));
+        }
+        if ($act === 'sess_all') {
+            $n = Sessions::revokeAll($userId);
+            Audit::log('USER', $userId, 'SESSION_REVOKE', 'Správca odhlásil všetky zariadenia (' . $n . ')');
+            flash('success', 'Používateľ bol odhlásený zo všetkých zariadení (' . $n . ').');
+            redirect(url('users'));
+        }
+        /* anonymizácia – treba opísať prihlasovacie meno, aby sa to nestalo omylom */
+        $uname = (string)DB::val('SELECT username FROM users WHERE id = :u', ['u' => $userId], '');
+        if (post_str('confirm_name') !== $uname) {
+            flash('danger', 'Prihlasovacie meno na potvrdenie nesedí – nič sa nezmenilo.');
+        } else {
+            try {
+                Privacy::userAnonymize($userId);
+                flash('success', 'Osobné údaje používateľa boli anonymizované. Doklady a záznamy o práci zostali.');
+            } catch (RuntimeException $e) {
+                flash('danger', h($e->getMessage()));
+            }
+        }
+        redirect(url('users'));
+    }
+
     if ($act === 'detach') {
         $userId = post_int('user_id');
         if ($userId === $uid) {
@@ -326,6 +360,9 @@ include __DIR__ . '/../views/header.php';
             <button type="submit" form="unl<?= (int)$r['id'] ?>" class="btn btn-sm btn-outline-success py-0 px-1"
                     title="Odblokovať účet"><i class="fa-solid fa-lock-open"></i></button>
           <?php endif; ?>
+          <button class="btn btn-sm btn-outline-secondary py-0 px-1" data-bs-toggle="modal"
+                  data-bs-target="#gdModal<?= (int)$r['id'] ?>" title="Osobné údaje a prihlásenia">
+            <i class="fa-solid fa-user-shield"></i></button>
           <?php if ((int)$r['id'] !== $uid): ?>
             <button type="submit" form="det<?= (int)$r['id'] ?>" class="btn btn-sm btn-outline-danger py-0 px-1"
                     data-confirm="Odobrať prístup používateľovi <?= h($r['username']) ?>?" title="Odobrať zo spoločnosti">
@@ -394,6 +431,47 @@ include __DIR__ . '/../views/header.php';
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Späť</button>
         <button class="btn btn-sm btn-primary"><i class="fa-solid fa-floppy-disk"></i> Uložiť</button></div>
     </form></div></div>
+
+  <?php $gdDeny = Privacy::userDenied((int)$r['id']); ?>
+  <div class="modal fade" id="gdModal<?= (int)$r['id'] ?>" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content hx-form">
+      <div class="modal-header py-2"><h6 class="modal-title">Osobné údaje – <?= h($r['full_name']) ?></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <?php if ($gdDeny !== ''): ?>
+          <div class="alert alert-secondary mb-0"><?= h($gdDeny) ?></div>
+        <?php else: ?>
+          <div class="hx-gd-row">
+            <div><b>Export údajov</b><span>Všetko, čo o používateľovi systém vie (účet, firmy, prihlásenia,
+              auditný denník) v súbore JSON – na žiadosť dotknutej osoby.</span></div>
+            <form method="post"><?= csrf_field() ?>
+              <input type="hidden" name="act" value="gdpr_export"><input type="hidden" name="user_id" value="<?= (int)$r['id'] ?>">
+              <button class="hx-btn hx-btn-line hx-btn-sm"><i class="fa-solid fa-download"></i> Stiahnuť</button></form>
+          </div>
+          <div class="hx-gd-row">
+            <div><b>Odhlásiť zo všetkých zariadení</b><span>Napríklad pri stratenom termináli alebo telefóne.</span></div>
+            <form method="post"><?= csrf_field() ?>
+              <input type="hidden" name="act" value="sess_all"><input type="hidden" name="user_id" value="<?= (int)$r['id'] ?>">
+              <button class="hx-btn hx-btn-line hx-btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Odhlásiť</button></form>
+          </div>
+          <?php if ((int)$r['id'] !== $uid): ?>
+          <form method="post" class="hx-gd-danger">
+            <?= csrf_field() ?>
+            <input type="hidden" name="act" value="gdpr_anon"><input type="hidden" name="user_id" value="<?= (int)$r['id'] ?>">
+            <b>Anonymizovať používateľa</b>
+            <span>Meno, e-mail a telefón sa nahradia, IP adresy zmiznú, účet sa zablokuje. Doklady a záznamy
+              o práci zostanú pod menom „Anonymizovaný používateľ". <b>Nedá sa vrátiť.</b></span>
+            <label class="mt-2">Na potvrdenie opíšte prihlasovacie meno <code><?= h($r['username']) ?></code></label>
+            <div class="d-flex gap-2">
+              <input type="text" name="confirm_name" class="form-control form-control-sm" autocomplete="off" required>
+              <button class="hx-btn hx-btn-line hx-btn-sm hx-btn-danger">Anonymizovať</button>
+            </div>
+          </form>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
+    </div></div>
+  </div>
 
   <div class="modal fade" id="pwModal<?= (int)$r['id'] ?>" tabindex="-1">
     <div class="modal-dialog"><form method="post" class="modal-content hx-form">

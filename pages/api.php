@@ -137,6 +137,153 @@ switch ($act) {
     /* ---------------- pracovný sklad ----------------
        Zoznam do okna v pätičke a jeho prepnutie. Prepnutie musí byť
        POST s tokenom – je to zmena stavu, nie čítanie. */
+    /* ---------------- rýchle hľadanie (Ctrl+K) ----------------
+       Jedno políčko pre celý systém. Hľadá len v prihlásenej firme
+       a len v tom, na čo má používateľ právo; doklady a objednávky len
+       na skladoch, ktoré má pridelené. Z každej skupiny najviac 6. */
+    case 'search':
+        $q = trim(get_str('q'));
+        if (mb_strlen($q) < 2) {
+            $send(['groups' => []]);
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $pre  = addcslashes($q, '%_\\') . '%';
+        $whs  = Auth::warehouseIds();
+        $whIn = static function (string $col) use ($whs): string {
+            if ($whs === null) {
+                return '';
+            }
+            return $whs ? " AND $col IN (" . implode(',', array_map('intval', $whs)) . ')' : ' AND 1 = 0';
+        };
+        $groups = [];
+        $add = static function (string $title, string $icon, array $items) use (&$groups): void {
+            if ($items) {
+                $groups[] = ['title' => $title, 'icon' => $icon, 'items' => $items];
+            }
+        };
+
+        if (Auth::can('product.view')) {
+            $rows = DB::all(
+                "SELECT id, code, name, ean FROM products
+                  WHERE company_id = :c AND (code LIKE :l OR name LIKE :l2 OR ean LIKE :p)
+                  ORDER BY (code = :q) DESC, (code LIKE :p2) DESC, is_active DESC, code LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like, 'p' => $pre, 'q' => $q, 'p2' => $pre]);
+            $add('Tovar', 'box', array_map(static fn($r) => [
+                'label' => $r['code'] . ' – ' . $r['name'],
+                'sub'   => $r['ean'] !== null && $r['ean'] !== '' ? 'EAN ' . $r['ean'] : '',
+                'url'   => url('product_card', ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        $types = array_values(array_filter(array_keys(doc_types()), static fn($t) => Auth::canDoc($t, 'view')));
+        if ($types) {
+            $in = implode(',', array_map(static fn($t) => "'" . preg_replace('/[^A-Z]/', '', (string)$t) . "'", $types));
+            $rows = DB::all(
+                "SELECT d.id, d.doc_type, d.number, d.doc_date, d.status, p.name AS partner
+                   FROM documents d LEFT JOIN partners p ON p.id = d.partner_id
+                  WHERE d.company_id = :c AND d.doc_type IN ($in)
+                    AND (d.number LIKE :l OR d.external_number LIKE :l2 OR d.reference LIKE :l3)" . $whIn('d.warehouse_id') . "
+                  ORDER BY (d.number = :q) DESC, d.doc_date DESC, d.id DESC LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like, 'l3' => $like, 'q' => $q]);
+            $dt = doc_types();
+            $add('Doklady', 'file-lines', array_map(static fn($r) => [
+                'label' => ($dt[$r['doc_type']]['name'] ?? $r['doc_type']) . ' ' . $r['number'],
+                'sub'   => fmt_date((string)$r['doc_date']) . ($r['partner'] ? ' · ' . $r['partner'] : '')
+                         . ' · ' . status_name((string)$r['status']),
+                'url'   => url('document_view', ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        foreach ([['PURCHASE', 'order.view', 'Objednávky u dodávateľov', 'order_view', 'cart-shopping'],
+                  ['SALES', 'sales.view', 'Objednávky odberateľov', 'sales_view', 'cart-arrow-down']] as [$ot, $perm, $title, $view, $ico]) {
+            if (!Auth::can($perm)) {
+                continue;
+            }
+            $rows = DB::all(
+                "SELECT o.id, o.number, o.order_date, o.status, p.name AS partner
+                   FROM orders o LEFT JOIN partners p ON p.id = o.partner_id
+                  WHERE o.company_id = :c AND o.order_type = :t
+                    AND (o.number LIKE :l OR o.reference LIKE :l2)" . $whIn('o.warehouse_id') . "
+                  ORDER BY (o.number = :q) DESC, o.order_date DESC, o.id DESC LIMIT 6",
+                ['c' => $cid, 't' => $ot, 'l' => $like, 'l2' => $like, 'q' => $q]);
+            $add($title, $ico, array_map(static fn($r) => [
+                'label' => (string)$r['number'],
+                'sub'   => fmt_date((string)$r['order_date']) . ($r['partner'] ? ' · ' . $r['partner'] : '')
+                         . ' · ' . status_name((string)$r['status']),
+                'url'   => url($view, ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        if (Auth::can('partner.view')) {
+            $rows = DB::all(
+                "SELECT id, code, name, ico, city FROM partners
+                  WHERE company_id = :c AND (name LIKE :l OR code LIKE :l2 OR ico LIKE :p)
+                  ORDER BY is_active DESC, (name LIKE :p2) DESC, name LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like, 'p' => $pre, 'p2' => $pre]);
+            $add('Partneri', 'handshake', array_map(static fn($r) => [
+                'label' => (string)$r['name'],
+                'sub'   => trim(($r['ico'] ? 'IČO ' . $r['ico'] : '') . ($r['city'] ? ' · ' . $r['city'] : ''), ' ·'),
+                'url'   => url('partners', ['a' => 'edit', 'id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        $wh = Context::warehouseId();
+        if ($wh && Auth::can('stock.view') && Auth::canWarehouse($wh)) {
+            $rows = DB::all(
+                "SELECT l.code, l.name FROM locations l
+                  WHERE l.warehouse_id = :w AND l.code LIKE :p AND l.is_active = 1
+                  ORDER BY l.code LIMIT 6",
+                ['w' => $wh, 'p' => $pre]);
+            $add('Lokácie v pracovnom sklade', 'location-dot', array_map(static fn($r) => [
+                'label' => (string)$r['code'],
+                'sub'   => (string)($r['name'] ?? '') !== '' ? (string)$r['name'] . ' · zásoba na lokácii' : 'zásoba na lokácii',
+                'url'   => url('stock', ['q' => (string)$r['code']]),
+            ], $rows));
+        }
+
+        if (Auth::can('inventory.view')) {
+            $rows = DB::all(
+                "SELECT id, number, name, status FROM inventories
+                  WHERE company_id = :c AND (number LIKE :l OR name LIKE :l2)" . $whIn('warehouse_id') . "
+                  ORDER BY id DESC LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like]);
+            $add('Inventúry', 'clipboard-check', array_map(static fn($r) => [
+                'label' => $r['number'] . ' – ' . $r['name'],
+                'sub'   => status_name((string)$r['status']),
+                'url'   => url('inventory_form', ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        if (Auth::can('shipment.view')) {
+            $rows = DB::all(
+                "SELECT s.id, s.number, s.tracking_no, s.status, p.name AS partner
+                   FROM shipments s LEFT JOIN partners p ON p.id = s.partner_id
+                  WHERE s.company_id = :c AND (s.number LIKE :l OR s.tracking_no LIKE :l2)" . $whIn('s.warehouse_id') . "
+                  ORDER BY s.id DESC LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like]);
+            $add('Zásielky', 'truck-fast', array_map(static fn($r) => [
+                'label' => (string)$r['number'],
+                'sub'   => trim(($r['partner'] ?? '') . ($r['tracking_no'] ? ' · ' . $r['tracking_no'] : ''), ' ·'),
+                'url'   => url('shipment_view', ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        if (Auth::can('claim.view')) {
+            $rows = DB::all(
+                "SELECT c.id, c.number, c.status, p.name AS partner
+                   FROM claims c LEFT JOIN partners p ON p.id = c.partner_id
+                  WHERE c.company_id = :c AND (c.number LIKE :l OR c.ext_number LIKE :l2)" . $whIn('c.warehouse_id') . "
+                  ORDER BY c.id DESC LIMIT 6",
+                ['c' => $cid, 'l' => $like, 'l2' => $like]);
+            $add('Reklamácie', 'triangle-exclamation', array_map(static fn($r) => [
+                'label' => (string)$r['number'],
+                'sub'   => trim(($r['partner'] ?? '') . ' · ' . status_name((string)$r['status']), ' ·'),
+                'url'   => url('claim_view', ['id' => (int)$r['id']]),
+            ], $rows));
+        }
+
+        $send(['groups' => $groups]);
+
     case 'warehouses':
         $send([
             'current'    => Context::warehouseId(),

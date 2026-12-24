@@ -28,16 +28,37 @@ $kpiQty      = (float)DB::val(
       WHERE si.company_id = :c' . $whc('si.warehouse_id'),
     ['c' => $cid], 0
 );
-$kpiDraft    = (int)DB::val(
-    "SELECT COUNT(*) FROM documents d
-      WHERE d.company_id = :c AND d.status IN ('DRAFT','CONFIRMED')" . $whc('d.warehouse_id'),
-    ['c' => $cid], 0
-);
-$kpiToday    = (int)DB::val(
-    'SELECT COUNT(*) FROM stock_movements m
-      WHERE m.company_id = :c AND m.movement_date = CURDATE()' . $whc('m.warehouse_id'),
-    ['c' => $cid], 0
-);
+/* ---------------- ČO DNES ČAKÁ ----------------
+   Dlaždice hore odpovedajú na otázku „čo mám dnes urobiť". Každá vedie
+   na zoznam, ktorý ukáže presne tie isté záznamy. */
+$today = date('Y-m-d');
+$docCnt = static function (array $types, string $statusSql, string $extra = '') use ($cid, $whc): int {
+    $types = array_values(array_filter($types, static fn($t) => Auth::canDoc($t, 'view')));
+    if (!$types) {
+        return -1;   /* bez práva – dlaždica sa neukáže */
+    }
+    $in = implode(',', array_map(static fn($t) => "'" . preg_replace('/[^A-Z]/', '', (string)$t) . "'", $types));
+    return (int)DB::val(
+        "SELECT COUNT(*) FROM documents d WHERE d.company_id = :c AND d.doc_type IN ($in) AND $statusSql $extra"
+        . $whc('d.warehouse_id'), ['c' => $cid], 0);
+};
+$tInToday  = $docCnt(['PR'], "d.status = 'POSTED'", "AND d.doc_date = CURDATE()");
+$tOutToday = $docCnt(['VY'], "d.status = 'POSTED'", "AND d.doc_date = CURDATE()");
+$tToPick   = $docCnt(['VY'], "d.status IN ('DRAFT','CONFIRMED')");
+$tToRecv   = $docCnt(['PR'], "d.status IN ('DRAFT','CONFIRMED')");
+$tPoLate   = Auth::can('order.view') ? (int)DB::val(
+    "SELECT COUNT(*) FROM orders o WHERE o.company_id = :c AND o.order_type = 'PURCHASE'
+        AND o.status IN ('SENT','PARTIAL') AND o.expected_date < CURDATE()" . $whc('o.warehouse_id'),
+    ['c' => $cid], 0) : -1;
+$tSoLate   = Auth::can('sales.view') ? (int)DB::val(
+    "SELECT COUNT(*) FROM orders o WHERE o.company_id = :c AND o.order_type = 'SALES'
+        AND o.status IN ('CONFIRMED','PARTIAL') AND o.required_date < CURDATE()" . $whc('o.warehouse_id'),
+    ['c' => $cid], 0) : -1;
+$tInvOpen  = Auth::can('inventory.view') ? (int)DB::val(
+    "SELECT COUNT(*) FROM inventories i WHERE i.company_id = :c AND i.status IN ('OPEN','COUNTING')"
+    . $whc('i.warehouse_id'), ['c' => $cid], 0) : -1;
+$tShips    = Auth::can('shipment.view') ? Shipments::openCount($cid, Context::warehouseId()) : -1;
+$tClaims   = Auth::can('claim.view') ? Claims::openCount($cid, Context::warehouseId()) : -1;
 
 /* Zásoba karty na zvolenom sklade (alebo povolených skladoch). */
 $onHand = 'COALESCE((SELECT SUM(si.quantity) FROM stock_items si
@@ -118,7 +139,7 @@ $firstRun = (int)DB::val("SELECT COUNT(*) FROM documents WHERE company_id = :c A
 ?>
 <?php if ($firstRun): ?>
   <div class="gd-invite" style="display:flex;align-items:center;gap:18px;
-       background:linear-gradient(135deg,#1b4f72,#2874a6);color:#fff;
+       background:var(--ink);color:#fff;
        border-radius:6px;padding:18px 22px;margin-bottom:12px">
     <i class="fa-solid fa-compass" style="font-size:34px;opacity:.9"></i>
     <div style="flex:1;min-width:0">
@@ -139,34 +160,6 @@ $firstRun = (int)DB::val("SELECT COUNT(*) FROM documents WHERE company_id = :c A
    prihlásení, nie až keď niekto zavolá, že „systém nefunguje". */
 $dashErrors = Auth::can('admin.errors') ? AppErrors::recentCount(24) : 0;
 ?>
-<?php
-/* Čo na sklade čaká – reklamácie a zásielky sa inak dajú prehliadnuť,
-   lebo nie sú vidieť v stavoch ani v dokladoch. */
-$dashClaims = Auth::can('claim.view') ? Claims::openCount($cid, Context::warehouseId()) : 0;
-$dashShips  = Auth::can('shipment.view') ? Shipments::openCount($cid, Context::warehouseId()) : 0;
-?>
-<?php if ($dashClaims > 0 || $dashShips > 0): ?>
-  <div class="alert alert-info d-flex align-items-center gap-2 mb-2" style="font-size:12.5px">
-    <i class="fa-solid fa-circle-info"></i>
-    <div>
-      <?php if ($dashClaims > 0): ?>
-        Otvorené reklamácie: <strong><?= $dashClaims ?></strong>.
-      <?php endif; ?>
-      <?php if ($dashShips > 0): ?>
-        Zásielky na zabalenie alebo odvoz: <strong><?= $dashShips ?></strong>.
-      <?php endif; ?>
-    </div>
-    <span class="ms-auto d-flex gap-1">
-      <?php if ($dashClaims > 0): ?>
-        <a class="btn btn-sm btn-outline-primary" href="<?= url('claims') ?>">Reklamácie</a>
-      <?php endif; ?>
-      <?php if ($dashShips > 0): ?>
-        <a class="btn btn-sm btn-outline-primary" href="<?= url('shipments') ?>">Expedícia</a>
-      <?php endif; ?>
-    </span>
-  </div>
-<?php endif; ?>
-
 <?php if ($dashErrors > 0): ?>
   <div class="alert alert-warning d-flex align-items-center gap-2 mb-2">
     <i class="fa-solid fa-triangle-exclamation"></i>
@@ -179,13 +172,45 @@ $dashShips  = Auth::can('shipment.view') ? Shipments::openCount($cid, Context::w
   </div>
 <?php endif; ?>
 
-<div class="row g-2 mb-2">
-  <div class="col-6 col-md-2"><div class="hx-kpi"><span class="k-label">Skladové karty</span><span class="k-value"><?= number_format($kpiProducts, 0, ',', ' ') ?></span><span class="k-sub">aktívnych položiek</span></div></div>
-  <div class="col-6 col-md-2"><div class="hx-kpi k-green"><span class="k-label">Hodnota zásob</span><span class="k-value"><?= fmt_cost($kpiValue) ?></span><span class="k-sub">EUR v ocenení</span></div></div>
-  <div class="col-6 col-md-2"><div class="hx-kpi"><span class="k-label">Množstvo</span><span class="k-value"><?= fmt_qty($kpiQty, 0) ?></span><span class="k-sub">MJ na sklade</span></div></div>
-  <div class="col-6 col-md-2"><div class="hx-kpi k-amber"><span class="k-label">Nerealizované</span><span class="k-value"><?= $kpiDraft ?></span><span class="k-sub">rozpracované doklady</span></div></div>
-  <div class="col-6 col-md-2"><div class="hx-kpi k-red"><span class="k-label">Podlimitné</span><span class="k-value"><?= $kpiLow ?></span><span class="k-sub">pod minimálnou zásobou</span></div></div>
-  <div class="col-6 col-md-2"><div class="hx-kpi"><span class="k-label">Pohyby dnes</span><span class="k-value"><?= $kpiToday ?></span><span class="k-sub">na <?= $kpiWh ?> skladoch</span></div></div>
+<?php
+/* Dlaždica: [počet, popis, pod textom, odkaz, ikona, naliehavá?]
+   Počet -1 = používateľ na to nemá právo, dlaždica sa vynechá. */
+$tiles = [
+    [$tInToday,  'Prijaté dnes',        'zrealizované príjemky',       url('documents', ['type' => 'PR', 'status' => 'POSTED', 'from' => $today, 'to' => $today]), 'inbox', false],
+    [$tOutToday, 'Vydané dnes',         'zrealizované výdajky',        url('documents', ['type' => 'VY', 'status' => 'POSTED', 'from' => $today, 'to' => $today]), 'arrow-up-from-bracket', false],
+    [$tToPick,   'Čaká na vychystanie', 'výdajky na vybavenie',        url('documents', ['type' => 'VY', 'status' => 'OPEN']), 'dolly', false],
+    [$tToRecv,   'Čaká na príjem',      'rozpracované príjemky',       url('documents', ['type' => 'PR', 'status' => 'OPEN']), 'truck-ramp-box', false],
+    [$tPoLate,   'Dodávky po termíne',  'objednávky u dodávateľov',    url('orders', ['status' => 'LATE']), 'clock', true],
+    [$tSoLate,   'Expedícia po termíne', 'objednávky odberateľov',  url('sales', ['status' => 'LATE']), 'hourglass-end', true],
+    [$kpiLow,    'Pod minimom',         'skladové karty na doobjednanie', url('products', ['stockf' => 'low']), 'arrow-trend-down', true],
+    [$tInvOpen,  'Otvorené inventúry',  'počítanie prebieha',          url('inventory'), 'clipboard-check', false],
+    [$tShips,    'Zásielky',            'na zabalenie alebo odvoz',    url('shipments'), 'truck-fast', false],
+    [$tClaims,   'Reklamácie',          'otvorené',                    url('claims'), 'triangle-exclamation', true],
+];
+$tiles = array_values(array_filter($tiles, static fn($t) => $t[0] >= 0));
+?>
+<div class="hx-today">
+  <div class="hx-today-head">
+    <h2>Čo dnes čaká</h2>
+    <span><?= h(['nedeľa','pondelok','utorok','streda','štvrtok','piatok','sobota'][(int)date('w')]) ?>, <?= h(fmt_date($today)) ?></span>
+  </div>
+  <div class="hx-tiles">
+    <?php foreach ($tiles as [$n, $label, $sub, $href, $ico, $urgent]):
+        $cls = $n > 0 ? ($urgent ? ' warn' : ' has') : ' none'; ?>
+      <a class="hx-tile<?= $cls ?>" href="<?= h($href) ?>">
+        <span class="hx-tile-top"><i class="fa-solid fa-<?= h($ico) ?>"></i><?= h($label) ?></span>
+        <span class="hx-tile-n"><?= number_format($n, 0, ',', ' ') ?></span>
+        <span class="hx-tile-sub"><?= $n > 0 ? h($sub) : ($urgent ? 'všetko v poriadku' : h($sub)) ?></span>
+      </a>
+    <?php endforeach; ?>
+  </div>
+</div>
+
+<div class="hx-stockline">
+  <span><b><?= number_format($kpiProducts, 0, ',', ' ') ?></b> aktívnych kariet</span>
+  <span><b><?= fmt_qty($kpiQty, 0) ?></b> MJ na sklade</span>
+  <span>hodnota zásob <b><?= fmt_cost($kpiValue) ?> EUR</b></span>
+  <span><?= $kpiWh === 1 ? '1 sklad' : $kpiWh . ($kpiWh < 5 ? ' sklady' : ' skladov') ?></span>
 </div>
 
 <div class="row g-2">

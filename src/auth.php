@@ -70,6 +70,7 @@ final class Auth
             ]);
             if (random_int(1, 100) === 1) {
                 DB::q('DELETE FROM login_attempts WHERE created_at < DATE_SUB(NOW(), INTERVAL 7 DAY)');
+                Sessions::cleanup();
                 /* Ochrana osobných údajov: IP adresa a prehliadač v auditnom
                    denníku slúžia na dohľadanie zneužitia účtu. Po roku sa
                    z neho vymažú – záznam o tom, kto čo zmenil, zostáva. */
@@ -178,6 +179,7 @@ final class Auth
         $_SESSION['full_name']  = $u['full_name'];
         $_SESSION['last_seen']  = time();
         $_SESSION['pw_sig']     = self::pwSig((int)$u['id']);
+        Sessions::start((int)$u['id']);
 
         DB::q('UPDATE users SET last_login_at = NOW(), failed_logins = 0, locked_until = NULL WHERE id = :id',
               ['id' => $u['id']]);
@@ -202,6 +204,7 @@ final class Auth
     {
         if (self::check()) {
             Audit::log('USER', self::id(), 'LOGOUT', 'Odhlásenie používateľa');
+            Sessions::end();
         }
         $_SESSION = [];
         session_destroy();
@@ -440,6 +443,15 @@ final class Auth
             }
             flash('warning', 'Boli ste odhlásený – účet bol zablokovaný alebo sa zmenilo heslo.');
             redirect('login.php');   /* relatívne – platí pre kanceláriu aj terminál */
+        }
+        /* Toto zariadenie mohol používateľ odhlásiť z iného (Profil →
+           Prihlásené zariadenia). */
+        if (!Sessions::check(self::id())) {
+            $_SESSION = [];
+            session_destroy();
+            session_start();
+            flash('warning', 'Boli ste odhlásený – toto prihlásenie bolo ukončené z iného zariadenia.');
+            redirect('login.php');
         }
         if (!self::companyId()) {
             return;

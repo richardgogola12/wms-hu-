@@ -35,6 +35,7 @@
 <script src="<?= asset('assets/js/modal.js') ?>"></script>
 <script src="<?= asset('assets/js/gridfilter.js') ?>"></script>
 <script src="<?= asset('assets/js/grid.js') ?>"></script>
+<script src="<?= asset('assets/js/search.js') ?>"></script>
 <?= Legal::banner() ?>
 </body>
 </html>

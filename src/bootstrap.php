@@ -65,6 +65,8 @@ require __DIR__ . '/mailer.php';
 require __DIR__ . '/passwordreset.php';
 require __DIR__ . '/updater.php';
 require __DIR__ . '/legal.php';
+require __DIR__ . '/sessions.php';
+require __DIR__ . '/privacy.php';
 
 DB::init($CONFIG['db']);
 

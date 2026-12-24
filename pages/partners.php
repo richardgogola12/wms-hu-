@@ -4,6 +4,37 @@ defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid = Auth::companyId();
 $a   = get_str('a', 'list');
 
+/* Osobné údaje partnera – export a anonymizácia (žiadosť dotknutej osoby). */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(post_str('act'), ['gdpr_export', 'gdpr_anon'], true)) {
+    csrf_verify();
+    Auth::require('partner.edit');
+    $id = post_int('id');
+    if (post_str('act') === 'gdpr_export') {
+        $data = Privacy::partnerExport($id);
+        if ($data) {
+            Audit::log('PARTNER', $id, 'GDPR_EXPORT', 'Export osobných údajov partnera');
+            Privacy::download('osobne-udaje-partner-' . $id . '-' . date('Y-m-d') . '.json', $data);
+        }
+        flash('danger', 'Partner sa nenašiel.');
+        redirect(url('partners'));
+    }
+    $pname = (string)DB::val('SELECT name FROM partners WHERE id = :i AND company_id = :c', ['i' => $id, 'c' => $cid], '');
+    if ($pname === '' || mb_strtoupper(trim(post_str('confirm'))) !== 'ANONYMIZOVAŤ') {
+        flash('danger', 'Na potvrdenie napíšte ANONYMIZOVAŤ – nič sa nezmenilo.');
+    } else {
+        try {
+            $how = Privacy::partnerAnonymize($id);
+            flash('success', $how === 'full'
+                ? 'Údaje partnera boli anonymizované.'
+                : 'Kontaktné údaje boli vymazané. Názov, adresa a IČO zostali – partner má doklady z posledných '
+                  . Privacy::RETENTION_YEARS . ' rokov, ktoré treba podľa zákona o účtovníctve uchovať.');
+        } catch (RuntimeException $e) {
+            flash('danger', h($e->getMessage()));
+        }
+    }
+    redirect(url('partners', ['a' => 'edit', 'id' => $id]));
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     Auth::require('partner.edit');
@@ -146,6 +177,37 @@ if ($a === 'new' || $a === 'edit') {
       </div></div>
       <?= modal_save_button() ?>
     </form>
+    <?php if ((int)$p['id'] > 0): $keepDocs = Privacy::partnerHasRetainedDocs((int)$p['id']); ?>
+    <div class="hx-panel mt-3">
+      <div class="hx-panel-head"><i class="fa-solid fa-user-shield"></i> Osobné údaje (žiadosť partnera)</div>
+      <div class="hx-panel-body">
+        <div class="hx-gd-row">
+          <div><b>Export údajov</b><span>Údaje partnera, jeho doklady a objednávky v súbore JSON.</span></div>
+          <form method="post" action="<?= url('partners') ?>"><?= csrf_field() ?>
+            <input type="hidden" name="act" value="gdpr_export"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
+            <button class="hx-btn hx-btn-line hx-btn-sm"><i class="fa-solid fa-download"></i> Stiahnuť</button></form>
+        </div>
+        <form method="post" action="<?= url('partners') ?>" class="hx-gd-danger">
+          <?= csrf_field() ?>
+          <input type="hidden" name="act" value="gdpr_anon"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
+          <b>Anonymizovať</b>
+          <?php if ($keepDocs): ?>
+            <span>Partner má doklady z posledných <?= Privacy::RETENTION_YEARS ?> rokov, ktoré treba uchovať.
+              Vymaže sa len kontaktná osoba, e-mail, telefón, poznámka a dodacie adresy na objednávkach.
+              Názov, adresa a IČO zostanú. <b>Nedá sa vrátiť.</b></span>
+          <?php else: ?>
+            <span>Vymaže sa názov, adresa, IČO, DIČ, kontakty a dodacie adresy; partner sa zneaktívni.
+              Staré doklady zostanú pod názvom „Anonymizovaný partner“. <b>Nedá sa vrátiť.</b></span>
+          <?php endif; ?>
+          <label class="mt-2">Na potvrdenie napíšte <code>ANONYMIZOVAŤ</code></label>
+          <div class="d-flex gap-2" style="max-width:420px">
+            <input type="text" name="confirm" class="form-control form-control-sm" autocomplete="off" required>
+            <button class="hx-btn hx-btn-line hx-btn-sm hx-btn-danger">Anonymizovať</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <?php endif; ?>
     <?php
     include __DIR__ . '/../views/footer.php';
     return;

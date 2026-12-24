@@ -35,6 +35,9 @@ $arg = ['c' => $cid];
 
 if ($status === 'OPEN') {
     $w[] = "o.status IN ('DRAFT','CONFIRMED','PARTIAL')";
+} elseif ($status === 'LATE') {
+    /* Po termíne: zákazník mal tovar už dostať (z nástenky). */
+    $w[] = "o.status IN ('CONFIRMED','PARTIAL') AND o.required_date < CURDATE()";
 } elseif ($status !== '') {
     $w[] = 'o.status = :st';
     $arg['st'] = $status;
@@ -91,6 +94,8 @@ $RIBBON['export'] = Export::url('sales', $flt);
 $RIBBON['actions'] = [['Zobraziť', [
     ['folder-open', "Otvorené\n($openCount)", url('sales', ['status' => $status === 'OPEN' ? '' : 'OPEN']), 'big', null,
      'on' => $status === 'OPEN'],
+    ['clock', 'Po termíne', url('sales', ['status' => $status === 'LATE' ? '' : 'LATE']), 'small', null,
+     'on' => $status === 'LATE'],
     ['list', 'Všetky', url('sales'), 'small', null],
 ]]];
 include __DIR__ . '/../views/header.php';

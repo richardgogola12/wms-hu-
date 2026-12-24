@@ -62,6 +62,14 @@ if (is_fragment()) {
     <i class="fa-solid fa-chevron-down hx-wh-caret"></i>
   </button>
 
+  <?php /* Rýchle hľadanie – jedno políčko pre celý systém (Ctrl+K). */ ?>
+  <button type="button" class="hx-find-btn" id="hxFindOpen" title="Hľadať v celom systéme (Ctrl+K)"
+          aria-haspopup="dialog" aria-keyshortcuts="Control+K">
+    <i class="fa-solid fa-magnifying-glass"></i>
+    <span class="hx-find-ph">Hľadať tovar, doklad, partnera…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+
   <div class="hx-tb-right">
     <?php if (count($hdrCompanies) > 1): ?>
     <div class="dropdown">

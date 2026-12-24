@@ -82,7 +82,8 @@ $updated = '24. 12. 2026';
                 z ktorého sa pôvodné heslo nedá zistiť.</td>
             <td>Bezpečnosť (čl. 32 GDPR)</td></tr>
         <tr><td>IP adresa, prehliadač, čas prihlásenia a zmien</td>
-            <td>Ochrana pred zneužitím účtu, dohľadanie, kto čo v systéme zmenil (auditný denník)</td>
+            <td>Ochrana pred zneužitím účtu, prehľad prihlásených zariadení (Môj profil), dohľadanie,
+                kto čo v systéme zmenil (auditný denník)</td>
             <td>Oprávnený záujem na bezpečnosti (čl. 6 ods. 1 písm. f) GDPR)</td></tr>
         <tr><td>Obchodní partneri: názov, IČO, DIČ, adresa, kontaktná osoba, e-mail, telefón</td>
             <td>Objednávky, príjem a výdaj tovaru, zásielky, reklamácie</td>
@@ -98,6 +99,8 @@ $updated = '24. 12. 2026';
     <ul>
       <li>Záznamy o pokusoch o prihlásenie: <b>7 dní</b>, potom sa zmažú samy.</li>
       <li>IP adresa a prehliadač v auditnom denníku: <b>1 rok</b>, potom sa vymažú; záznam o zmene zostáva.</li>
+      <li>Zoznam prihlásených zariadení (prehliadač, IP adresa, čas): <b>30 dní</b> od poslednej aktivity,
+        odhlásené zariadenie do 1 dňa.</li>
       <li>Odkaz na obnovu hesla: platí <?= (int)cfg('reset.ttl_minutes', 60) ?> minút a dá sa použiť raz.</li>
       <li>Účet používateľa: kým trvá spolupráca; po jej skončení sa účet zablokuje alebo zmaže.</li>
       <li>Doklady (príjemky, výdajky, objednávky) s údajmi partnerov: <b>10 rokov</b> podľa zákona
