@@ -183,6 +183,15 @@ final class Prefs {
         p.edit().putInt("invMode", v).apply();
     }
 
+    /** Posledný text v ručnom hľadaní – zvlášť pre Tovar, Regál a Všetko. */
+    String manualText(String kind) {
+        return p.getString("manTxt_" + kind, "");
+    }
+
+    void manualText(String kind, String text) {
+        p.edit().putString("manTxt_" + kind, text).apply();
+    }
+
     /* stiahnutá aktualizácia, ktorá čaká na inštaláciu */
     long updId() {
         return p.getLong("updId", 0);

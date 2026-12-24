@@ -30,6 +30,7 @@ final class ManualDialog {
         final String[] kind = {expect == null ? "any" : expect};
         final Handler h = new Handler(Looper.getMainLooper());
         final Runnable[] pending = {null};
+        final boolean[] loading = {false};
 
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -129,7 +130,15 @@ final class ManualDialog {
         for (int i = 0; i < 3; i++) {
             final String k = opts[i][0];
             tb[i].setOnClickListener(v -> {
+                if (k.equals(kind[0])) {
+                    return;
+                }
                 kind[0] = k;
+                loading[0] = true;
+                String t = a.prefs.manualText(k);
+                q.setText(t);
+                q.setSelection(t.length());
+                loading[0] = false;
                 paintTabs.run();
                 search.run();
             });
@@ -145,6 +154,10 @@ final class ManualDialog {
 
             @Override
             public void afterTextChanged(Editable e) {
+                if (loading[0]) {
+                    return;
+                }
+                a.prefs.manualText(kind[0], e.toString());
                 if (pending[0] != null) {
                     h.removeCallbacks(pending[0]);
                 }
@@ -159,6 +172,14 @@ final class ManualDialog {
 
         d.setOnShowListener(x -> {
             paintTabs.run();
+            String t0 = a.prefs.manualText(kind[0]);
+            if (!t0.isEmpty()) {
+                loading[0] = true;
+                q.setText(t0);
+                q.setSelection(t0.length());
+                loading[0] = false;
+                search.run();
+            }
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 String code = q.getText().toString().trim();
                 if (code.isEmpty()) {
