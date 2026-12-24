@@ -102,8 +102,7 @@
       openPop = close;
       build();
       pop.hidden = false;
-      var r = btn.getBoundingClientRect();
-      pop.classList.toggle('up', r.bottom + 300 > window.innerHeight && r.top > 300);
+      fl.place();   // pripnuté k oknu – hlavička mriežky s posúvaním ponuku neoreže
     }
 
     function close() {
@@ -139,8 +138,9 @@
     });
 
     document.addEventListener('click', function (e) {
-      if (!pop.hidden && !sel.parentNode.contains(e.target)) { close(); }
+      if (!pop.hidden && !sel.parentNode.contains(e.target) && !pop.contains(e.target)) { close(); }
     });
+    var fl = window.hxFloat(pop, btn, { gap: 1, minBelow: 300, matchWidth: false, maxHeight: 420, onAway: close });
 
     icon();
   }

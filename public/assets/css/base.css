@@ -281,6 +281,11 @@ table.hx-grid tfoot td{
 .hx-quickadd{background:#fffbe8;border:1px solid #e8d89a;padding:6px 8px;margin-bottom:0}
 
 /* autocomplete */
+/* Plávajúce zoznamy (hxFloat v app.js) sú pripnuté k oknu a ležia priamo
+   v <body> – žiadny panel ani tabuľka ich neoreže.
+   Vrstvy: lišty 20–40 · okná 400–450 · plávajúce zoznamy a ponuky 1500
+   · hláška 1600 · hľadanie Ctrl+K 1900 · cookies 2000. */
+.hx-float{position:fixed !important;z-index:1500 !important;max-width:calc(100vw - 8px)}
 .hx-ac{position:relative}
 .hx-ac-list{
   position:absolute;z-index:60;background:#fff;border:1px solid var(--hx-border);
@@ -306,7 +311,7 @@ table.hx-grid tfoot td{
 
   .hx-topbar,.hx-ribbon,.hx-sidebar,.hx-statusbar,.hx-toolbar,.hx-pagetitle,
   .no-print,.hx-gx,.hx-gx-count,.hx-gx-menu,.hx-gx-hint,.hx-gx-dlg-back,
-  .hx-modal,.hx-sel-pop,.hx-grid-filter-form,.hx-pager,.hx-alert,
+  .hx-modal,.hx-sel-pop,.hx-float,.hx-ac-list,.hx-op-pop,.hx-grid-filter-form,.hx-pager,.hx-alert,
   tr.hx-gx-filters,tr.hx-gx-ops,.hx-tree-foot{display:none!important}
 
   html,body{height:auto;overflow:visible}
@@ -507,7 +512,7 @@ tr.hx-gx-grp:hover td{background:#c9dced}
 }
 
 .hx-gx-menu{
-  position:fixed;z-index:200;background:#fff;border:1px solid var(--hx-border);
+  position:fixed;z-index:1500;background:#fff;border:1px solid var(--hx-border);
   box-shadow:0 4px 14px rgba(11,60,102,.22);border-radius:3px;
   padding:4px 0;min-width:190px;max-height:70vh;overflow:auto;font-size:12px;
 }
@@ -615,7 +620,7 @@ tr.hx-gx-row{cursor:default}
 .hx-gx-hint{
   position:fixed;left:50%;bottom:34px;transform:translate(-50%,10px);
   background:var(--hx-blue-dark);color:#fff;padding:6px 14px;border-radius:3px;
-  font-size:12px;box-shadow:0 4px 14px rgba(11,60,102,.3);z-index:300;
+  font-size:12px;box-shadow:0 4px 14px rgba(11,60,102,.3);z-index:1600;
   opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;
 }
 .hx-gx-hint.on{opacity:1;transform:translate(-50%,0)}
@@ -665,7 +670,7 @@ body:not(.hx-noside) .hx-rb-btn[data-grid-act="tree"]{
 
 .hx-gx-panel{
   position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:min(900px,94vw);max-height:86vh;overflow:auto;z-index:320;
+  width:min(900px,94vw);max-height:86vh;overflow:auto;z-index:450;
   background:#fff;border:1px solid var(--hx-border);
   box-shadow:0 10px 40px rgba(0,0,0,.28);border-radius:3px;
 }

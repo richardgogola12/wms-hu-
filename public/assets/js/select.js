@@ -99,7 +99,7 @@
     var foot = pop.querySelector('.hx-sel-foot');
     var at = -1;
     var shown = [];
-    var inTable = !!wrap.closest('td, .hx-grid-wrap, .table-responsive');
+    var fl = null;   // plávajúci zoznam – nastaví sa, keď je pole v stránke
 
     function label() {
       var o = sel.options[sel.selectedIndex];
@@ -182,23 +182,10 @@
       /* Zoznam sa roztiahne na to, čo je na obrazovke voľné, a keď je dole
          málo miesta, vyskočí nahor. Pevná výška by ho na nízkom okne
          odrezala a používateľ by o spodných položkách nevedel. */
-      var r = wrap.getBoundingClientRect();
-      var below = window.innerHeight - r.bottom - 12;
-      var above = r.top - 12;
-      var up = below < 220 && above > below;
-      pop.classList.toggle('up', up);
-      list.style.maxHeight =
-        Math.max(132, Math.min(380, (up ? above : below) - 76)) + 'px';
-      /* V tabuľke (zoznam používateľov, riadky dokladu) má obal tabuľky
-         vlastné posúvanie a zoznam by sa v ňom orezal. Tam sa zoznam
-         pripne k oknu – presne pod pole – a pri posunutí sa zavrie. */
-      if (inTable) {
-        pop.style.position = 'fixed';
-        pop.style.left = r.left + 'px';
-        pop.style.minWidth = r.width + 'px';
-        if (up) { pop.style.top = 'auto'; pop.style.bottom = (window.innerHeight - r.top + 3) + 'px'; }
-        else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 3) + 'px'; }
-      }
+      /* Zoznam je pripnutý k oknu (hxFloat) – panel, tabuľka ani okno
+         s posúvaním ho neorežú. Výška sa prispôsobí voľnému miestu
+         a keď je dole málo miesta, vyskočí nahor. */
+      fl.place();
     }
 
     function close() {
@@ -266,15 +253,9 @@
     });
 
     document.addEventListener('click', function (e) {
-      if (!pop.hidden && !wrap.contains(e.target)) { close(); }
+      if (!pop.hidden && !wrap.contains(e.target) && !pop.contains(e.target)) { close(); }
     });
-    if (inTable) {
-      /* Pripnutý zoznam by po posunutí stránky visel mimo poľa. */
-      window.addEventListener('scroll', function (e) {
-        if (!pop.hidden && !pop.contains(e.target)) { close(); }
-      }, true);
-      window.addEventListener('resize', function () { if (!pop.hidden) { close(); } });
-    }
+    fl = window.hxFloat(pop, btn, { scrollEl: list, chrome: 76, minBelow: 220, onAway: close });
 
     /* Keď stránka zmení výber skriptom (napr. doplní jednotky po výbere
        tovaru), tlačidlo to musí ukázať. */

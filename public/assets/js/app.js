@@ -17,6 +17,64 @@
   }
   window.hxEscHtml = escHtml;
 
+  /**
+   * Plávajúci zoznam (našepkávač, výber, ponuka filtra).
+   *
+   * Zoznam sa presunie priamo pod <body> a pripne k oknu pod svoje pole.
+   * Panel, tabuľka ani okno s vlastným posúvaním ho tak nikdy neorežú
+   * (predtým sa zoznam tovaru v paneli „Pridanie položky" zmestil len
+   * na jeden riadok) a je vždy nad ostatným obsahom – vrstvy:
+   *   lišty 20–40 · plávajúce zoznamy 1500 · hľadanie Ctrl+K 1900 · cookies 2000
+   * Pri posune alebo zmene okna sa zoznam posunie s poľom; keď pole
+   * odíde z obrazovky, zoznam sa zavrie.
+   */
+  /* Ponuky Bootstrapu (Prejsť na, Ďalšie, Tlač, ponuky v riadkoch) sa tiež
+     pripnú k oknu, aby ich neorezal panel ani tabuľka s posúvaním. */
+  try {
+    if (window.bootstrap && bootstrap.Dropdown && bootstrap.Dropdown.Default) {
+      bootstrap.Dropdown.Default.popperConfig = function (cfg) {
+        cfg.strategy = 'fixed';
+        return cfg;
+      };
+    }
+  } catch (e) { /* ponuky fungujú aj bez toho */ }
+
+  window.hxFloat = function (pop, anchor, o) {
+    o = o || {};
+    pop.classList.add('hx-float');
+    document.body.appendChild(pop);
+    function shown() { return !pop.hidden && pop.style.display !== 'none'; }
+    function place() {
+      if (!shown()) { return; }
+      var r = anchor.getBoundingClientRect();
+      var vh = window.innerHeight, vw = document.documentElement.clientWidth;
+      if (r.bottom < 0 || r.top > vh || (r.width === 0 && r.height === 0)) {
+        if (o.onAway) { o.onAway(); } else { pop.hidden = true; }
+        return;
+      }
+      var gap = o.gap || 3;
+      var below = vh - r.bottom - gap - 8;
+      var above = r.top - gap - 8;
+      var up = below < (o.minBelow || 200) && above > below;
+      pop.classList.toggle('up', up);
+      if (o.matchWidth !== false) { pop.style.minWidth = r.width + 'px'; }
+      var room = Math.max(120, up ? above : below);
+      var sc = o.scrollEl || pop;
+      sc.style.maxHeight = Math.min(o.maxHeight || 380, room - (o.chrome || 0)) + 'px';
+      if (up) { pop.style.top = 'auto'; pop.style.bottom = (vh - r.top + gap) + 'px'; }
+      else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + gap) + 'px'; }
+      var w = pop.offsetWidth;
+      var left = Math.max(4, Math.min(r.left, vw - w - 4));
+      pop.style.left = left + 'px';
+      pop.style.right = 'auto';
+    }
+    window.addEventListener('scroll', function (e) {
+      if (shown() && !pop.contains(e.target)) { place(); }
+    }, true);
+    window.addEventListener('resize', place);
+    return { place: place };
+  };
+
   /* ---------- hodiny v hornom paneli ---------- */
   const clock = document.getElementById('hxClock');
   if (clock) {
@@ -147,7 +205,8 @@
     const box = document.createElement('div');
     box.className = 'hx-ac-list';
     input.parentNode.classList.add('hx-ac');
-    input.parentNode.appendChild(box);
+    const fl = window.hxFloat(box, input, { maxHeight: 340,
+      onAway: function () { box.style.display = 'none'; } });
     let timer = null, idx = -1, rows = [];
 
     const render = function () {
@@ -158,6 +217,9 @@
         '<span class="ac-stock">sklad: ' + escHtml(r.stock) + ' '
         + escHtml(r.unit) + '</span></div>').join('');
       box.style.display = 'block';
+      fl.place();
+      const at = box.querySelector('.sel');
+      if (at) { at.scrollIntoView({ block: 'nearest' }); }
     };
 
     const pick = function (r) {
@@ -199,7 +261,7 @@
     });
 
     document.addEventListener('click', function (e) {
-      if (!input.parentNode.contains(e.target)) box.style.display = 'none';
+      if (!input.parentNode.contains(e.target) && !box.contains(e.target)) box.style.display = 'none';
     });
   });
 
