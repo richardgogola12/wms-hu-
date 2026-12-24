@@ -20,27 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = $res['error'] ?? 'Neznáma chyba.';
 }
 $v = static fn(string $k): string => h((string)($_POST[$k] ?? ''));
-?><!DOCTYPE html>
-<html lang="sk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Registrácia – <?= h(cfg('app.name')) ?></title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/css/helios.css" rel="stylesheet">
-</head>
-<body>
-<div class="hx-login-wrap">
-  <div class="hx-login-card" style="width:600px">
-    <div class="hx-login-head">
-      <i class="bi bi-building-add"></i>
-      <h1>Registrácia spoločnosti</h1>
-      <p>Vytvorí sa spoločnosť, hlavný sklad, číselné rady a účet administrátora</p>
-    </div>
-    <div class="hx-login-body hx-form">
+require __DIR__ . '/../views/auth_shell.php';
+auth_open('Registrácia', 'Registrácia spoločnosti', 'Vytvorí sa spoločnosť, hlavný sklad, číselné rady a účet administrátora.', true);
+?>
       <?php if ($error): ?>
-        <div class="alert alert-danger py-2 px-3" style="font-size:12.5px"><i class="bi bi-exclamation-triangle"></i> <?= h($error) ?></div>
+        <div class="alert alert-danger hx-auth-alert"><i class="bi bi-exclamation-triangle"></i> <?= h($error) ?></div>
       <?php endif; ?>
 
       <form method="post">
@@ -90,14 +74,9 @@ $v = static fn(string $k): string => h((string)($_POST[$k] ?? ''));
           </div>
         </fieldset>
 
-        <button class="btn btn-primary w-100" style="background:#12557f;border-color:#0b3c66">
+        <button class="hx-auth-submit">
           <i class="bi bi-check2-circle"></i> Zaregistrovať
         </button>
       </form>
-      <hr>
-      <div class="text-center" style="font-size:12.5px">Už máte účet? <a href="login.php">Prihlásiť sa</a></div>
-    </div>
-  </div>
-</div>
-</body>
-</html>
+            <div class="hx-auth-foot">Už máte účet? <a href="login.php">Prihlásiť sa</a></div>
+<?php auth_close();

@@ -24,31 +24,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 PasswordReset::cleanup();
-?><!DOCTYPE html>
-<html lang="sk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zabudnuté heslo – <?= h(cfg('app.name', 'WMS')) ?></title>
-<link href="assets/css/bootstrap.min.css" rel="stylesheet">
-<link href="assets/css/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/css/helios.css" rel="stylesheet">
-</head>
-<body class="hx-login">
-
-<div class="hx-login-wrap">
-  <div class="hx-login-card">
-    <div class="hx-login-head">
-      <i class="bi bi-key"></i>
-      <div>
-        <div class="t"><?= h(cfg('app.name', 'WMS')) ?></div>
-        <div class="s">Obnova zabudnutého hesla</div>
-      </div>
-    </div>
-    <div class="hx-login-body hx-form">
+require __DIR__ . '/../views/auth_shell.php';
+auth_open('Zabudnuté heslo', 'Zabudnuté heslo');
+?>
 
       <?php if ($done): ?>
-        <div class="alert alert-success py-2 px-3" style="font-size:12.5px">
+        <div class="alert alert-success hx-auth-alert">
           <i class="bi bi-envelope-check"></i> <?= h($msg) ?>
         </div>
         <div class="text-muted" style="font-size:12px;line-height:1.6">
@@ -56,12 +37,11 @@ PasswordReset::cleanup();
           Ak e-mail nepríde do niekoľkých minút, skontrolujte, či máte v systéme uloženú
           správnu adresu – prípadne požiadajte správcu.
         </div>
-        <a class="btn btn-primary w-100 mt-3" href="login.php"
-           style="background:#12557f;border-color:#0b3c66">Späť na prihlásenie</a>
+        <a class="hx-auth-submit mt-3" href="login.php">Späť na prihlásenie</a>
       <?php else: ?>
 
         <?php if ($error): ?>
-          <div class="alert alert-danger py-2 px-3" style="font-size:12.5px">
+          <div class="alert alert-danger hx-auth-alert">
             <i class="bi bi-exclamation-triangle"></i> <?= h($error) ?>
           </div>
         <?php endif; ?>
@@ -81,7 +61,7 @@ PasswordReset::cleanup();
                      value="<?= h((string)($_POST['login'] ?? '')) ?>">
             </div>
           </div>
-          <button class="btn btn-primary w-100" style="background:#12557f;border-color:#0b3c66">
+          <button class="hx-auth-submit">
             <i class="bi bi-send"></i> Poslať odkaz
           </button>
         </form>
@@ -91,8 +71,4 @@ PasswordReset::cleanup();
         </div>
       <?php endif; ?>
 
-    </div>
-  </div>
-</div>
-</body>
-</html>
+<?php auth_close();

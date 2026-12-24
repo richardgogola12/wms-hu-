@@ -19,51 +19,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $row) {
         $row = PasswordReset::check($token);   // mohol medzitým vypršať
     }
 }
-?><!DOCTYPE html>
-<html lang="sk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nové heslo – <?= h(cfg('app.name', 'WMS')) ?></title>
-<link href="assets/css/bootstrap.min.css" rel="stylesheet">
-<link href="assets/css/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/css/helios.css" rel="stylesheet">
-</head>
-<body class="hx-login">
-
-<div class="hx-login-wrap">
-  <div class="hx-login-card">
-    <div class="hx-login-head">
-      <i class="bi bi-shield-lock"></i>
-      <div>
-        <div class="t"><?= h(cfg('app.name', 'WMS')) ?></div>
-        <div class="s">Nastavenie nového hesla</div>
-      </div>
-    </div>
-    <div class="hx-login-body hx-form">
+require __DIR__ . '/../views/auth_shell.php';
+auth_open('Nové heslo', 'Nastavenie nového hesla', '');
+?>
 
       <?php if ($done): ?>
-        <div class="alert alert-success py-2 px-3" style="font-size:12.5px">
+        <div class="alert alert-success hx-auth-alert">
           <i class="bi bi-check-circle"></i> Heslo bolo zmenené.
         </div>
         <p class="text-muted" style="font-size:12.5px">
           Prihláste sa menom <strong><?= h($username) ?></strong> a novým heslom.
         </p>
-        <a class="btn btn-primary w-100" href="login.php"
-           style="background:#12557f;border-color:#0b3c66">
+        <a class="hx-auth-submit" href="login.php">
           <i class="bi bi-box-arrow-in-right"></i> Prejsť na prihlásenie</a>
 
       <?php elseif (!$row): ?>
-        <div class="alert alert-danger py-2 px-3" style="font-size:12.5px">
+        <div class="alert alert-danger hx-auth-alert">
           <i class="bi bi-exclamation-triangle"></i>
           Odkaz je neplatný, už bol použitý alebo mu vypršala platnosť.
         </div>
-        <a class="btn btn-primary w-100" href="forgot.php"
-           style="background:#12557f;border-color:#0b3c66">Vyžiadať nový odkaz</a>
+        <a class="hx-auth-submit" href="forgot.php">Vyžiadať nový odkaz</a>
 
       <?php else: ?>
         <?php if ($error): ?>
-          <div class="alert alert-danger py-2 px-3" style="font-size:12.5px">
+          <div class="alert alert-danger hx-auth-alert">
             <i class="bi bi-exclamation-triangle"></i> <?= h($error) ?>
           </div>
         <?php endif; ?>
@@ -95,14 +74,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $row) {
                      autocomplete="new-password">
             </div>
           </div>
-          <button class="btn btn-primary w-100" style="background:#12557f;border-color:#0b3c66">
+          <button class="hx-auth-submit">
             <i class="bi bi-check-lg"></i> Nastaviť heslo
           </button>
         </form>
       <?php endif; ?>
 
-    </div>
-  </div>
-</div>
-</body>
-</html>
+<?php auth_close();
