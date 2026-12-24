@@ -147,6 +147,15 @@ final class Prefs {
         p.edit().putInt("bX", x).putInt("bY", y).putInt("bW", w).putInt("bH", h).apply();
     }
 
+    /** Postup inventúry: 0 = regál → tovar, 1 = tovar → množstvo → regál. */
+    int invMode() {
+        return p.getInt("invMode", 0);
+    }
+
+    void invMode(int v) {
+        p.edit().putInt("invMode", v).apply();
+    }
+
     long lastUpdateCheck() {
         return p.getLong("upd", 0);
     }

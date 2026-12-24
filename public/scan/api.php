@@ -665,6 +665,68 @@ switch ($a) {
                  'counted' => $item ? (int)$item['is_counted'] === 1 : false,
                  'system_qty' => ($item && !$blind) ? api_num($item['system_quantity']) : null]);
 
+    /* postup Tovar → množstvo → regál: 1) tovar */
+    case 'inv_product':
+        $need('INV');
+        $prod = scan_find_product(trim(post_str('code')));
+        if (!$prod) {
+            if (scan_find_location(trim(post_str('code')))) {
+                api_err('To je regál – najprv naskenujte tovar.', 'needprod');
+            }
+            api_err('Kód ' . post_str('code') . ' nebol nájdený.', 'notfound');
+        }
+        api_out(['ok' => true, 'product_id' => (int)$prod['id'], 'code' => (string)$prod['code'],
+                 'name' => (string)$prod['name'], 'unit' => (string)$prod['unit_code'],
+                 'pack' => (float)($prod['scanned_factor'] ?? 0)]);
+
+    /* postup Tovar → množstvo → regál: 3) regál – pripočíta k spočítanému na regáli */
+    case 'inv_put':
+        $need('INV');
+        $invId = post_int('inv_id');
+        $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                          AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId]);
+        if (!$inv) {
+            api_err('Inventúra už nie je otvorená.');
+        }
+        $loc = scan_find_location(trim(post_str('loc')));
+        if (!$loc) {
+            api_err('Regál ' . post_str('loc') . ' na tomto sklade neexistuje.', 'location');
+        }
+        $pid = post_int('product_id');
+        $prod = DB::one('SELECT p.*, u.code AS unit_code FROM products p JOIN units u ON u.id = p.unit_id
+                          WHERE p.id = :i AND p.company_id = :c', ['i' => $pid, 'c' => $cid]);
+        $qty = post_num('qty');
+        if (!$prod || $qty <= 0) {
+            api_err('Neplatný tovar alebo množstvo.');
+        }
+        if (!scan_token_consume(post_str('token'))) {
+            api_out(['ok' => true, 'message' => 'Už zapísané.']);
+        }
+        $item = DB::one('SELECT * FROM inventory_items WHERE inventory_id = :i AND product_id = :p AND location_id = :l
+                          ORDER BY (batch_no = \'\') DESC, id LIMIT 1',
+                        ['i' => $invId, 'p' => $pid, 'l' => (int)$loc['id']]);
+        try {
+            if ($item) {
+                $total = ((int)$item['is_counted'] === 1 ? (float)$item['counted_quantity'] : 0.0) + $qty;
+                Inventory::saveCount((int)$item['id'], $total, $uid, 'Skener');
+            } else {
+                $sys = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM stock_items WHERE company_id = :c
+                                         AND warehouse_id = :w AND product_id = :p AND location_id = :l',
+                                      ['c' => $cid, 'w' => $whId, 'p' => $pid, 'l' => (int)$loc['id']], 0.0);
+                $newId = DB::insert('inventory_items', [
+                    'inventory_id' => $invId, 'product_id' => $pid, 'location_id' => (int)$loc['id'], 'batch_no' => '',
+                    'system_quantity' => $sys, 'counted_quantity' => 0, 'difference_quantity' => 0,
+                    'unit_price' => (float)$prod['purchase_price'], 'difference_value' => 0, 'is_counted' => 0,
+                ]);
+                $total = $qty;
+                Inventory::saveCount($newId, $qty, $uid, $sys > 0 ? 'Skener' : 'Skener – nájdené navyše');
+            }
+        } catch (Throwable $e) {
+            api_err(api_txt($e->getMessage()));
+        }
+        api_out(['ok' => true, 'message' => $prod['code'] . ' → regál ' . $loc['code'] . ': +' . fmt_qty($qty)
+                 . ' (spolu ' . fmt_qty($total) . ' ' . $prod['unit_code'] . ')']);
+
     /* čo už je v inventúre spočítané – na kontrolu a opravu */
     case 'inv_counted':
         $need('INV');

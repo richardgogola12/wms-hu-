@@ -281,6 +281,55 @@ final class Inventory
                     . '. Najprv v Sklad → Blokovaná zásoba blokovanie uvoľnite alebo odpíšte, potom inventúru uzavrite.');
             }
 
+            /* TOVAR NA SPRÁVNE MIESTO
+               Keď tovar chýba na jednom regáli a ten istý (aj šarža) je
+               navyše na inom regáli toho istého skladu, nejde o manko
+               a prebytok, ale o tovar položený inde. Systém ho presunie
+               tam, kde naozaj leží (pohyb „presun“), a len zvyšok rozdielu
+               ide do inventúrneho manka/prebytku. Hodnota zásoby sa tým
+               nemení a súpis ukazuje skutočnú stratu, nie presuny. */
+            $moved = 0;
+            $short = [];
+            $plus  = [];
+            foreach ($diffs as $k => $d) {
+                $key = (int)$d['product_id'] . '|' . (string)$d['batch_no'];
+                if ((float)$d['difference_quantity'] < 0) {
+                    $short[$key][] = $k;
+                } else {
+                    $plus[$key][] = $k;
+                }
+            }
+            foreach ($short as $key => $sIdx) {
+                foreach ($sIdx as $si) {
+                    foreach ($plus[$key] ?? [] as $pi) {
+                        $need = -(float)$diffs[$si]['difference_quantity'];
+                        $have = (float)$diffs[$pi]['difference_quantity'];
+                        $m = round(min($need, $have), 3);
+                        if ($m <= 0 || (int)$diffs[$si]['location_id'] === (int)$diffs[$pi]['location_id']) {
+                            continue;
+                        }
+                        $res = Stock::relocate($companyId, $whId, (int)$diffs[$si]['product_id'],
+                            (int)$diffs[$si]['location_id'], (int)$diffs[$pi]['location_id'],
+                            (string)$diffs[$si]['batch_no'], $m, $userId, 'Inventúra ' . $inv['number']);
+                        if (!$res['ok']) {
+                            continue;   /* napr. odložený tovar – rozdiel zostane ako manko/prebytok */
+                        }
+                        $moved++;
+                        foreach ([[$si, $m], [$pi, -$m]] as [$i, $delta]) {
+                            $diffs[$i]['difference_quantity'] = round((float)$diffs[$i]['difference_quantity'] + $delta, 3);
+                            DB::q('UPDATE inventory_items SET difference_quantity = :dq,
+                                          difference_value = :dq2 * unit_price,
+                                          note = LEFT(CONCAT(note, IF(note = \'\', \'\', \' · \'), :n), 255)
+                                    WHERE id = :i',
+                                  ['dq' => $diffs[$i]['difference_quantity'], 'dq2' => $diffs[$i]['difference_quantity'],
+                                   'n' => ($delta > 0 ? 'presunuté odtiaľto ' : 'presunuté sem ') . fmt_qty($m),
+                                   'i' => (int)$diffs[$i]['id']]);
+                        }
+                    }
+                }
+            }
+            $diffs = array_values(array_filter($diffs, static fn($d) => abs((float)$d['difference_quantity']) > 0.0000001));
+
             $createdDocs = [];
             foreach (['IP' => 1, 'IM' => -1] as $type => $sign) {
                 $rows = array_filter($diffs, static fn($d) => $sign > 0 ? (float)$d['difference_quantity'] > 0 : (float)$d['difference_quantity'] < 0);
@@ -346,6 +395,9 @@ final class Inventory
 
             Audit::log('INVENTORY', $inventoryId, 'CLOSE', 'Uzavretie inventúry ' . $inv['number']);
             DB::commit();
+            if ($moved > 0) {
+                $msgs[] = 'na správne miesto presunutých položiek: ' . $moved;
+            }
             return ['ok' => true, 'message' => 'Inventúra uzavretá. ' . ($msgs ? implode('; ', $msgs) : 'Bez rozdielov.')];
         } catch (Throwable $e) {
             DB::rollback();

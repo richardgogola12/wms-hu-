@@ -25,6 +25,12 @@ public class InvActivity extends BaseActivity {
     private String loc = "";
     private LinearLayout out;
     private TextView locBar;
+    private Button modeBtn;
+    /* postup tovar → množstvo → regál */
+    private int pProd;
+    private String pCode = "";
+    private String pUnit = "";
+    private double pQty;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -79,7 +85,17 @@ public class InvActivity extends BaseActivity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(10);
             body.addView(locBar, lp);
-            addScanField(body, "Naskenujte regál, potom tovar");
+            modeBtn = Ui.secondary(this, "");
+            modeBtn.setTextSize(16);
+            modeBtn.setOnClickListener(v -> {
+                prefs.invMode(prefs.invMode() == 0 ? 1 : 0);
+                pProd = 0;
+                paintLoc();
+            });
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(56));
+            mp.bottomMargin = dp(10);
+            body.addView(modeBtn, mp);
+            addScanField(body, "Naskenujte kód");
             out.removeAllViews();
             body.addView(out);
             paintLoc();
@@ -102,6 +118,27 @@ public class InvActivity extends BaseActivity {
     }
 
     private void paintLoc() {
+        boolean flow = prefs.invMode() == 1;
+        if (modeBtn != null) {
+            modeBtn.setText(flow ? "Postup: tovar → počet → regál  ·  zmeniť" : "Postup: regál → tovar  ·  zmeniť");
+        }
+        if (flow) {
+            if (pProd == 0) {
+                locBar.setText("1 · Naskenujte tovar");
+                locBar.setBackground(Ui.round(this, Ui.INK, 12, 0));
+                locBar.setTextColor(Color.WHITE);
+            } else {
+                locBar.setText("2 · Naskenujte regál pre " + Ui.qty(pQty) + " " + pUnit + " × " + pCode + "   ✕");
+                locBar.setBackground(Ui.round(this, Ui.BACK, 12, 0));
+                locBar.setTextColor(Color.WHITE);
+            }
+            locBar.setOnClickListener(v -> {
+                pProd = 0;
+                paintLoc();
+            });
+            return;
+        }
+        locBar.setOnClickListener(null);
         if (locId == 0) {
             locBar.setText("1 · Naskenujte regál");
             locBar.setBackground(Ui.round(this, Ui.BACK, 12, 0));
@@ -113,10 +150,52 @@ public class InvActivity extends BaseActivity {
         }
     }
 
+    /** Postup tovar → množstvo → regál. */
+    private void flowScan(String code) {
+        if (pProd == 0) {
+            post("inv_product", Api.o("code", code), r -> {
+                if (failed(r)) {
+                    return;
+                }
+                beep("ok");
+                int pid = r.optInt("product_id");
+                String c = r.optString("code"), unit = r.optString("unit");
+                double pack = r.optDouble("pack", 0);
+                QtyDialog.show(this, c + " – koľko kusov?", r.optString("name"), pack > 0 ? pack : 1, 0, null, q -> {
+                    if (q <= 0) {
+                        msgWarn("Zadajte množstvo väčšie ako 0.");
+                        return;
+                    }
+                    pProd = pid;
+                    pCode = c;
+                    pUnit = unit;
+                    pQty = q;
+                    paintLoc();
+                    focusScan();
+                    msgInfo("Teraz naskenujte regál, kde tovar leží.");
+                });
+            });
+            return;
+        }
+        post("inv_put", Api.o("inv_id", invId, "product_id", pProd, "loc", code, "qty", pQty,
+                "token", Api.scanToken()), r -> {
+            if (failed(r)) {
+                return;
+            }
+            msgOk(r.optString("message"));
+            pProd = 0;
+            paintLoc();
+        });
+    }
+
     @Override
     protected void onScan(String code) {
         if (invId == 0) {
             msgWarn("Najprv vyberte inventúru.");
+            return;
+        }
+        if (prefs.invMode() == 1) {
+            flowScan(code);
             return;
         }
         post("inv_scan", Api.o("inv_id", invId, "location_id", locId, "code", code), this::handle);
