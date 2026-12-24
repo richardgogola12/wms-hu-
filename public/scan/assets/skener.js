@@ -1204,7 +1204,7 @@
       var where = (l.loc || '') + (l.target ? ' → ' + l.target : '');
       card.appendChild(s.row([el('div', 't20', l.code), el('div', 't16', l.name),
         where.trim() ? el('div', 't16 b mut', 'Regál ' + where.trim()) : null,
-        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest) : null],
+        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest + (l.suggest_why ? ' · ' + l.suggest_why : '')) : null],
         qty(p) + ' / ' + qty(q), 't22' + (done ? ' okc' : '')));
       var u = el('div', 't14 mut', l.unit);
       u.style.textAlign = 'right';

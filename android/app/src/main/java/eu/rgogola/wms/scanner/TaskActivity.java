@@ -155,7 +155,8 @@ public class TaskActivity extends BaseActivity {
             if (!where.trim().isEmpty()) {
                 left.addView(Ui.text(this, "Regál " + where.trim(), 16, Ui.MUTED, true));
             } else if (!l.optString("suggest").isEmpty()) {
-                left.addView(Ui.text(this, "Návrh: regál " + l.optString("suggest"), 16, Ui.BACK, true));
+                left.addView(Ui.text(this, "Návrh: regál " + l.optString("suggest")
+                        + (l.optString("suggest_why").isEmpty() ? "" : " · " + l.optString("suggest_why")), 16, Ui.BACK, true));
             }
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
             TextView n = Ui.text(this, Ui.qty(p) + " / " + Ui.qty(q), 22, done ? Ui.OK : Ui.INK, true);

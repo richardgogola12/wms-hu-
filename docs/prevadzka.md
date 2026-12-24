@@ -8,51 +8,62 @@ systém spravuje.
 
 ## 1. Nasadenie novej verzie
 
-Systém nemá Composer ani build – nasadenie je rozbalenie archívu.
+### Z prehliadača (odporúčané)
+
+*meno vpravo hore → Aktualizácia systému* (len účet s `is_superadmin`).
+Obrazovka ukáže nainštalovanú a najnovšiu verziu a zmeny. *Aktualizovať*
+urobí všetko samo:
+
+```
+1. stiahne verziu z GitHubu a overí ju
+2. zálohuje súbory aj databázu    (na tej istej obrazovke na stiahnutie)
+3. zapne údržbu                   (skenery a ostatní počkajú)
+4. prepíše súbory                 (config.php, storage/ a android/ nechá)
+5. zmaže súbory, ktoré už nie sú
+6. spustí install/wms.sql         (dorovná databázu, nič nemaže)
+7. vypne údržbu
+```
+
+Keď sa pokazí kopírovanie súborov, vráti pôvodné zo zálohy. Priebeh krok
+po kroku zostane na obrazovke.
+
+### Ručne
 
 ```
 1. záloha databázy        php tools/backup.php
 2. rozbalenie archívu     (prepíše src/, pages/, public/, views/, tools/, install/)
-3. config.php             NEPREPISOVAŤ – je v ňom heslo k databáze
-4. migrácie               mysql -u root -p wms < install/migrate_0NN_*.sql
-5. kontrola               otvoriť úvodnú obrazovku
+3. config.php, storage/   NEPREPISOVAŤ – v config.php je heslo k databáze
+4. databáza               mysql -u root -p rga_wms < install/wms.sql
+5. kontrola               otvoriť úvodnú obrazovku a skener
 ```
 
 **Poradie 1 a 2 sa nedá vymeniť.** Záloha pred rozbalením je jediná
-cesta späť, keď sa migrácia nepodarí.
+cesta späť.
 
-**`config.php` sa z archívu nepreberá.** Keď sa prepíše, systém sa
-prestane pripájať k databáze. Pri rozbaľovaní ho vylúčte alebo si ho
-najprv odložte.
+**`config.php` sa z archívu nepreberá** – archív ho ani neobsahuje, je
+v ňom len `config.sample.php`. Keď sa prepíše, systém sa prestane
+pripájať k databáze.
 
-### Ktoré migrácie treba spustiť
+### Databáza
 
-Systém to povie sám. Keď je kód novší než databáza, namiesto bielej
-stránky sa zobrazí obrazovka so zoznamom chýbajúcich migrácií. Rovnaký
-zoznam dá:
+`install/wms.sql` je jediný inštalačný súbor. Na prázdnej databáze
+vytvorí všetko, na existujúcej dorovná chýbajúce tabuľky, stĺpce, indexy,
+cudzie kľúče a zmenené typy. Dá sa spúšťať opakovane – druhé spustenie
+neurobí nič. Očíslované migrácie sa už nespúšťajú.
 
 ```
 php tools/fix_schema.php            # porovná databázu so schémou
 ```
 
-Migrácie sú napísané tak, že sa dajú spustiť opakovane – druhé
-spustenie nič nepokazí. Keď si nie ste istí, či už prebehla, spustite ju.
+Keď kód predbehne databázu, systém namiesto bielej stránky povie, že
+databázu treba dorovnať, a skener hlási *Server treba aktualizovať*.
 
-### Keď migrácia spadne
+### Aplikácia pre Android
 
-Chybu si prečítajte celú. Najčastejšie:
-
-| Hláška | Čo to znamená | Čo urobiť |
-|---|---|---|
-| `Duplicate column name 'x'` | stĺpec už existuje | migrácia už prebehla, pokračujte ďalšou |
-| `Duplicate key name` | index už existuje | to isté |
-| `Cannot add foreign key constraint` | chýba nadriadená tabuľka alebo nesedí typ | spustite migrácie v poradí od najnižšieho čísla |
-| `Data truncated for column 'status'` | chýba hodnota v `ENUM` | chýba migrácia, ktorá ju pridáva (013, 016) |
-
-**Pozor na jednu vec:** keď `ALTER TABLE` pridáva viac stĺpcov naraz a
-jeden z nich už existuje, MySQL odmietne celý príkaz – ostatné stĺpce sa
-NEPRIDAJÚ. Preto po neúspešnej migrácii vždy spustite
-`php tools/fix_schema.php` a skontrolujte, čo naozaj chýba.
+Zostavuje ju GitHub sám po zmene v `android/` a zverejní ako vydanie
+`android-v<číslo>`. Zariadenia ju stiahnu samy a ponuka na inštaláciu sa
+nedá odložiť. Podpisový kľúč v `android/keystore/` sa nesmie zmeniť,
+inak sa aktualizácie na zariadeniach nenainštalujú.
 
 ---
 
@@ -98,7 +109,8 @@ php tools/restore.php --force                 # prepíše ostrú databázu
 ```
 
 Po obnove skontrolujte, či schéma súhlasí s kódom (`tools/fix_schema.php`)
-a prípadne dospustite migrácie – záloha mohla byť spravená pred nimi.
+a spustite `install/wms.sql` – záloha mohla byť spravená pred poslednou
+aktualizáciou.
 
 ---
 
@@ -107,7 +119,9 @@ a prípadne dospustite migrácie – záloha mohla byť spravená pred nimi.
 | Kde | Čo | Ako často |
 |---|---|---|
 | Správa systému → Chyby aplikácie | otvorené chyby | denne (na úvodnej obrazovke je upozornenie) |
-| Správa systému → Kontrola integrity | stav skladu vs. pohyby | po migrácii a raz za mesiac |
+| Správa systému → Kontrola integrity | stav skladu vs. pohyby | po aktualizácii a raz za mesiac |
+| Číselníky → Skenery → Hlásenia problémov | hlásenia skladníkov zo skenerov | denne |
+| Číselníky → Skenery | zariadenia, ktoré sa nepoužívajú (uvoľniť miesto) | mesačne |
 | `tools/backup.php --check` | existuje aktuálna záloha | z cronu denne |
 | `tools/restore.php --test` | záloha sa dá obnoviť | z cronu týždenne |
 | Správa systému → Auditný denník | kto čo zmenil | pri podozrení |
@@ -137,7 +151,14 @@ sa dá na chvíľu zapnúť.
 
 ### „Databázu treba aktualizovať"
 
-Chýba migrácia. Zoznam je priamo na tej obrazovke.
+Kód je novší než databáza. Spustite *Aktualizáciu systému* alebo
+`install/wms.sql`.
+
+### Skener hlási chybu
+
+Skladník pošle *Nastavenia → Diagnostika → Nahlásiť problém*. V systéme
+je v *Číselníky → Skenery → Hlásenia problémov* jeho popis aj denník
+posledných krokov skenera s odpoveďami servera.
 
 ### Doklad sa nedá zrealizovať
 
@@ -153,10 +174,11 @@ Hláška hovorí dôvod. Časté:
   upravte v číselníku lokácií.
 - **Uzavreté obdobie** – dátum dokladu patrí do uzavretého obdobia.
 
-### Terminál nereaguje / „doklad spracúva iný používateľ"
+### Skener nereaguje / „doklad spracúva iný používateľ"
 
-Doklad má zámok. Zámok sa uvoľní sám po nečinnosti; skôr sa dá uvoľniť
-v kancelárii na doklade.
+Doklad má zámok. Skener ponúkne *Prevziať*; zámok sa uvoľní aj sám po
+nečinnosti alebo v kancelárii na doklade. Keď skener nereaguje vôbec,
+*Diagnostika* ukáže, či server odpovedá a či zariadenie smie na sklad.
 
 ### Stav skladu nesúhlasí s pohybmi
 
@@ -194,16 +216,18 @@ staršie ako 90 dní).
 - **Záloha z dnešnej noci** a istota, že sa dá obnoviť.
 - **Heslo k databáze** – je len v `config.php`. Keď sa stratí
   `config.php`, systém sa nerozbehne, aj keď je databáza v poriadku.
-- **Číslo poslednej spustenej migrácie** – podľa toho sa pozná, čo
-  dospustiť po obnove zálohy.
+- **Verziu systému** z obrazovky *Aktualizácia systému* – po obnove
+  zálohy stačí znova spustiť `install/wms.sql`, ktorý dorovná, čo chýba.
 
 ---
 
 ## 7. Kontrola pred odovzdaním zmeny
 
-Keď sa v kóde niečo mení, tieto štyri veci musia byť zelené:
+Keď sa v kóde niečo mení, tieto veci musia byť zelené:
 
 ```
+python3 tools/build_sql.py         # po zmene install/schema.sql
+python3 tools/check_sql.py         # inštalačný súbor je úplný a bezpečný
 python3 tools/check_schema.py      # SQL v kóde vs. schéma, hodnoty v ENUM
 python3 tools/check_app.py         # konzistencia aplikácie
 php tools/smoke_app.php            # vykreslenie kancelárskych obrazoviek
@@ -216,7 +240,7 @@ Dymové testy bežia v prísnom režime: náhradná databáza vracia len tie
 stĺpce, ktoré si dotaz vyžiadal, takže sa prejaví aj stránka, ktorá číta
 stĺpec mimo svojho `SELECT`. `--lax` to vypne.
 
-Prvé štyri nepotrebujú databázu a trvajú sekundy. `selftest.php`
+Všetky okrem posledných dvoch nepotrebujú databázu a trvajú sekundy. `selftest.php`
 a `concurrency_test.php` pracujú proti skutočnej databáze: založia si
 skúšobnú spoločnosť, všetko v nej odskúšajú a nakoniec ju zmažú.
 Spúšťajte ich na testovacej databáze.

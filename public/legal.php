@@ -151,12 +151,18 @@ $updated = '24. 12. 2026';
         <tr><td><code>rga_hr</code></td>
             <td>Technická značka pri presmerovaní z nešifrovaného spojenia na HTTPS.</td>
             <td>10 minút</td></tr>
+        <tr><td><code>rga_dev</code></td>
+            <td>Náhodné číslo zariadenia pre skener v prehliadači – podľa neho správca vidí, koľko skenerov
+                sklad používa (Sklad → Skenery). Nedá sa čítať skriptom.</td>
+            <td>2 roky</td></tr>
       </tbody>
     </table>
 
     <h2>Nastavenia uložené v prehliadači</h2>
     <p>Systém si v prehliadači (local storage) pamätá aj vaše nastavenia obrazovky – napríklad skryté menu,
-      šírku a poradie stĺpcov v zoznamoch alebo zapnutý riadok filtrov. Sú to len vaše voľby, nič sa z nich
+      šírku a poradie stĺpcov v zoznamoch alebo zapnutý riadok filtrov. Skener v prehliadači si tam drží
+      prihlásenie skenera, polohu a veľkosť kamery, naposledy hľadaný text a denník posledných krokov,
+      ktorý sa odošle len vtedy, keď sami stlačíte „Nahlásiť problém“. Sú to len vaše voľby, nič sa z nich
       neodosiela tretím stranám.</p>
 
     <h2>Čo nepoužívame</h2>

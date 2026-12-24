@@ -569,8 +569,18 @@ LATEX_TITLEPAGE = r"""
 """
 
 
+# Značky z obrazovky skenera, ktoré bežné písmo v PDF nemá – v tlači sa
+# nahradia slovom, aby v texte neostala prázdna medzera.
+PDF_SYMBOLS = {
+    '⌨': '[klávesnica]', '⤡': '[roh]', '☀': '[slnko]', '◐': '[polkruh]',
+    '📷': '[fotoaparát]', '✕': '×', '✓': 'OK', '✗': '×', '☰': '[menu]',
+}
+
+
 def latex_source(text):
     """Pripraví markdown pre LaTeX: zlomy strán a strany oddeľujúce časti."""
+    for a, b in PDF_SYMBOLS.items():
+        text = text.replace(a, b)
     out = []
     for line in text.split('\n'):
         if line.strip() == MARKER:

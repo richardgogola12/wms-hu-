@@ -252,36 +252,31 @@ $taskOut = static function (array $doc) use ($cid, $whId): array {
           ORDER BY (di.picked_quantity >= di.quantity), l.code, di.line_no',
         ['d' => (int)$doc['id']]);
     $dir = doc_type_dir((string)$doc['doc_type']);
-    /* Návrh regálu: kde tovar už leží (najviac kusov), inak kam sa naposledy
-       prijímal, inak prvý prázdny regál skladu. Skladník návrh potvrdí skenom. */
+    /* Návrh regálu – pri príjme rovnaký ako riadené zakladanie v kancelárii
+       (predvolená lokácia karty, kde tovar leží, prázdne miesto v zóne,
+       kapacita), pri výdaji regál s najväčším voľným množstvom.
+       Skladník návrh potvrdí skenom regálu. */
     $sugg = [];
-    $emptyLoc = null;
-    $suggest = static function (int $pid) use (&$sugg, &$emptyLoc, $cid, $whId, $dir): string {
-        if (isset($sugg[$pid])) {
-            return $sugg[$pid];
+    $suggest = static function (int $pid, float $qty) use (&$sugg, $cid, $whId, $dir): array {
+        $k = $pid . '|' . $dir;
+        if (isset($sugg[$k])) {
+            return $sugg[$k];
+        }
+        if ($dir === 'in') {
+            try {
+                $s = Putaway::suggest($cid, $whId, $pid, max($qty, 0.001), 1);
+            } catch (Throwable $e) {
+                $s = [];
+            }
+            return $sugg[$k] = $s ? [(string)$s[0]['code'], (string)$s[0]['reason']] : ['', ''];
         }
         $code = (string)DB::val(
             'SELECT l.code FROM stock_items si JOIN locations l ON l.id = si.location_id AND l.is_active = 1
-              WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p AND si.quantity > 0
-              ORDER BY ' . ($dir === 'in' ? 'si.quantity DESC' : '(si.quantity - si.reserved_quantity - si.blocked_quantity) DESC') . '
-              LIMIT 1', ['c' => $cid, 'w' => $whId, 'p' => $pid], '');
-        if ($code === '' && $dir === 'in') {
-            $code = (string)DB::val(
-                'SELECT l.code FROM document_items di JOIN documents d ON d.id = di.document_id
-                   JOIN locations l ON l.id = di.location_id AND l.is_active = 1
-                  WHERE d.company_id = :c AND d.warehouse_id = :w AND di.product_id = :p AND di.location_id > 0
-                  ORDER BY di.id DESC LIMIT 1', ['c' => $cid, 'w' => $whId, 'p' => $pid], '');
-            if ($code === '') {
-                if ($emptyLoc === null) {
-                    $emptyLoc = (string)DB::val(
-                        'SELECT l.code FROM locations l WHERE l.warehouse_id = :w AND l.is_active = 1
-                            AND NOT EXISTS (SELECT 1 FROM stock_items si WHERE si.location_id = l.id AND si.quantity <> 0)
-                          ORDER BY l.code LIMIT 1', ['w' => $whId], '');
-                }
-                $code = $emptyLoc;
-            }
-        }
-        return $sugg[$pid] = $code;
+              WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p
+                AND si.quantity - si.reserved_quantity - si.blocked_quantity > 0
+              ORDER BY (si.quantity - si.reserved_quantity - si.blocked_quantity) DESC LIMIT 1',
+            ['c' => $cid, 'w' => $whId, 'p' => $pid], '');
+        return $sugg[$k] = [$code, $code !== '' ? 'najviac voľného tovaru' : ''];
     };
     $plan = 0.0;
     $done = 0.0;
@@ -296,9 +291,13 @@ $taskOut = static function (array $doc) use ($cid, $whId): array {
             'qty' => api_num($l['quantity']), 'picked' => api_num($l['picked_quantity']),
             'location_id' => (int)$l['location_id'], 'loc' => (string)($l['loc_code'] ?? ''),
             'target' => (string)($l['target_code'] ?? ''), 'batch' => (string)$l['batch_no'],
-            'suggest' => ((int)$l['location_id'] === 0 && (float)$l['picked_quantity'] < (float)$l['quantity'])
-                ? $suggest((int)$l['product_id']) : '',
+            'suggest' => '', 'suggest_why' => '',
         ];
+        if ((int)$l['location_id'] === 0 && (float)$l['picked_quantity'] < (float)$l['quantity']) {
+            [$sc, $sw] = $suggest((int)$l['product_id'], (float)$l['quantity'] - (float)$l['picked_quantity']);
+            $out[count($out) - 1]['suggest'] = $sc;
+            $out[count($out) - 1]['suggest_why'] = $sw;
+        }
     }
     /* Trasa: nevybavené riadky podľa poradia regálov (A-2 pred A-10),
        vybavené na koniec – skladník ide skladom po poradí. */
