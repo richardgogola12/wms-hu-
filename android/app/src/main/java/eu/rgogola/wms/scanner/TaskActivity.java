@@ -138,15 +138,15 @@ public class TaskActivity extends BaseActivity {
             unit.setGravity(Gravity.END);
             card.addView(unit);
             final int itemId = l.optInt("id");
-            card.setOnClickListener(v -> pickLine(itemId));
+            card.setOnClickListener(v -> {
+                if (p > 0.0005) {
+                    lineMenu(itemId);
+                } else {
+                    pickLine(itemId);
+                }
+            });
             card.setOnLongClickListener(v -> {
-                confirm("Vynulovať naskenované množstvo na " + l.optString("code") + "?", "Vynulovať",
-                        () -> post("task_reset", Api.o("id", id, "item_id", itemId), r -> {
-                            if (!failed(r)) {
-                                render(r.optJSONObject("task"));
-                                msgInfo("Riadok vynulovaný.");
-                            }
-                        }));
+                lineMenu(itemId);
                 return true;
             });
             lines.addView(card);
@@ -240,8 +240,45 @@ public class TaskActivity extends BaseActivity {
         QtyDialog.show(this, l.optString("code"), info, rem, rem, "Zvyšok", q -> send(itemId, q));
     }
 
+    /** Oprava naskenovaného na riadku: pridať, prepísať množstvo, vynulovať. */
+    private void lineMenu(int itemId) {
+        JSONObject l = line(itemId);
+        if (l == null) {
+            return;
+        }
+        double picked = l.optDouble("picked");
+        String head = l.optString("code") + " · naskenované " + Ui.qty(picked) + " z "
+                + Ui.qty(l.optDouble("qty")) + " " + l.optString("unit");
+        new AlertDialog.Builder(this)
+                .setTitle(head)
+                .setItems(new String[]{"Pridať ďalšie kusy", "Opraviť množstvo (prepísať)", "Vynulovať riadok"}, (d, w) -> {
+                    if (w == 0) {
+                        pickLine(itemId);
+                    } else if (w == 1) {
+                        String info = l.optString("name") + "\nZadajte, koľko je naozaj naskenované. Na doklade je "
+                                + Ui.qty(l.optDouble("qty")) + " " + l.optString("unit") + ".";
+                        QtyDialog.show(this, "Oprava " + l.optString("code"), info, picked, l.optDouble("qty"),
+                                "Celé množstvo", q -> send(itemId, q, "set"));
+                    } else {
+                        confirm("Vynulovať naskenované množstvo na " + l.optString("code") + "?", "Vynulovať",
+                                () -> post("task_reset", Api.o("id", id, "item_id", itemId), r -> {
+                                    if (!failed(r)) {
+                                        render(r.optJSONObject("task"));
+                                        msgInfo("Riadok vynulovaný.");
+                                    }
+                                }));
+                    }
+                })
+                .setNegativeButton("Zavrieť", null)
+                .show();
+    }
+
     private void send(int itemId, double qty) {
-        JSONObject b = Api.o("id", id, "item_id", itemId, "qty", qty, "mode", "add", "token", Api.scanToken());
+        send(itemId, qty, "add");
+    }
+
+    private void send(int itemId, double qty, String mode) {
+        JSONObject b = Api.o("id", id, "item_id", itemId, "qty", qty, "mode", mode, "token", Api.scanToken());
         if (ctxLocId > 0) {
             try {
                 b.put("location_id", ctxLocId);
@@ -307,5 +344,10 @@ public class TaskActivity extends BaseActivity {
             View v = lines;
             v.requestLayout();
         }
+    }
+
+    @Override
+    protected String expectKind() {
+        return pendingItem > 0 ? "location" : "product";
     }
 }

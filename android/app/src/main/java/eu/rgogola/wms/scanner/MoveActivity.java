@@ -130,4 +130,9 @@ public class MoveActivity extends BaseActivity {
             }
         });
     }
+
+    @Override
+    protected String expectKind() {
+        return what.isEmpty() ? "any" : "location";
+    }
 }

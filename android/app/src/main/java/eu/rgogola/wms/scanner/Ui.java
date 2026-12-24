@@ -178,4 +178,18 @@ final class Ui {
             return -1;
         }
     }
+
+    /** Na výšku vždy; celá obrazovka podľa nastavenia (pruhy sa ukážu potiahnutím od okraja). */
+    static void screen(android.app.Activity a, boolean full) {
+        a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        android.view.Window w = a.getWindow();
+        androidx.core.view.WindowInsetsControllerCompat c =
+                androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
+        if (full) {
+            c.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        } else {
+            c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        }
+    }
 }

@@ -171,7 +171,7 @@ if ($a === 'me') {
         'warehouses'  => array_map(static fn($w) => ['id' => (int)$w['id'], 'code' => (string)$w['code'],
                                                     'name' => (string)$w['name']], $whList),
         'rights'      => $rights,
-        'any_right'   => in_array(true, $rights, true),
+        'any_right'   => (bool)array_filter($rights, static fn($v, $k) => $v && $k !== 'MAN', ARRAY_FILTER_USE_BOTH),
         'inv_running' => $invRunning,
         'device_error'=> $admit,
         'system'      => app_name() . ' ' . app_version(),
@@ -494,6 +494,46 @@ switch ($a) {
         scan_lock_release($docId);
         Audit::log('DOCUMENT', $docId, 'PICKED', 'Skener – vybavenie a realizácia dokladu');
         api_out(['ok' => true, 'message' => 'Hotovo – doklad ' . $doc['number'] . ' je zrealizovaný.']);
+
+    /* ======================= RUČNÉ ZADANIE =======================
+       Keď sa kód nedá naskenovať (poškodený štítok, chýba): vyhľadanie
+       tovaru alebo regálu podľa kódu, názvu či EAN. Vybraný kód aplikácia
+       spracuje, akoby bol naskenovaný. Každé použitie sa zapíše do denníka. */
+    case 'lookup':
+        $need('MAN');
+        $q = trim((string)($_GET['q'] ?? ''));
+        $kind = (string)($_GET['kind'] ?? 'any');
+        if (mb_strlen($q) < 1) {
+            api_out(['ok' => true, 'rows' => []]);
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $out = [];
+        if ($kind !== 'product') {
+            foreach (DB::all('SELECT code, name FROM locations WHERE warehouse_id = :w AND is_active = 1
+                               AND (code LIKE :l OR name LIKE :l2) ORDER BY (code LIKE :p) DESC, code LIMIT 15',
+                             ['w' => $whId, 'l' => $like, 'l2' => $like, 'p' => addcslashes($q, '%_\\') . '%']) as $r) {
+                $out[] = ['kind' => 'location', 'code' => (string)$r['code'],
+                          'title' => 'Regál ' . $r['code'], 'sub' => (string)($r['name'] ?? '')];
+            }
+        }
+        if ($kind !== 'location') {
+            foreach (DB::all('SELECT p.code, p.name, p.ean, u.code AS unit FROM products p JOIN units u ON u.id = p.unit_id
+                               WHERE p.company_id = :c AND p.is_active = 1
+                                 AND (p.code LIKE :l OR p.name LIKE :l2 OR p.ean LIKE :l3)
+                               ORDER BY (p.code LIKE :p) DESC, p.code LIMIT 25',
+                             ['c' => $cid, 'l' => $like, 'l2' => $like, 'l3' => $like,
+                              'p' => addcslashes($q, '%_\\') . '%']) as $r) {
+                $out[] = ['kind' => 'product', 'code' => (string)$r['code'], 'title' => $r['code'] . ' – ' . $r['name'],
+                          'sub' => ($r['ean'] ? 'EAN ' . $r['ean'] . ' · ' : '') . $r['unit']];
+            }
+        }
+        api_out(['ok' => true, 'rows' => $out]);
+
+    case 'lookup_used':
+        $need('MAN');
+        Audit::log('SCANNER', 0, 'MANUAL_CODE', 'Ručne zadaný kód ' . mb_substr(post_str('code'), 0, 60)
+                   . ' (' . mb_substr(post_str('where'), 0, 40) . ')', $cid);
+        api_out(['ok' => true]);
 
     /* ======================= KONTROLA ======================= */
     case 'check':

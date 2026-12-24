@@ -79,6 +79,8 @@ public class MenuActivity extends BaseActivity {
             }
             prefs.warehouseLabel(wh);
             prefs.userName(r.optString("name"));
+            JSONObject rts = r.optJSONObject("rights");
+            prefs.manual(rts == null || rts.optBoolean("MAN", true));
             setTitles("RGA WMS", r.optString("name") + (wh.isEmpty() ? "" : " · sklad " + wh));
             String dev = r.optString("device_error", "");
             if (!dev.isEmpty()) {

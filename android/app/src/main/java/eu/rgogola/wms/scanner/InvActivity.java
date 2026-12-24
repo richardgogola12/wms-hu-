@@ -314,4 +314,15 @@ public class InvActivity extends BaseActivity {
             }
         });
     }
+
+    @Override
+    protected String expectKind() {
+        if (invId == 0) {
+            return "any";
+        }
+        if (prefs.invMode() == 1) {
+            return pProd > 0 ? "location" : "product";
+        }
+        return locId == 0 ? "location" : "product";
+    }
 }

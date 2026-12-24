@@ -33,11 +33,14 @@ public class SettingsActivity extends Activity {
     private EditText extra;
     private Switch screen;
     private Switch bubbleSw;
+    private Switch fullSw;
+    private android.widget.SeekBar alphaBar;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
+        Ui.screen(this, prefs.fullScreen());
 
         ScrollView sv = new ScrollView(this);
         sv.setFitsSystemWindows(true);
@@ -82,6 +85,36 @@ public class SettingsActivity extends Activity {
         bubbleSw.setPadding(0, dp(10), 0, dp(10));
         box.addView(bubbleSw);
 
+        TextView al = text("Priehľadnosť kamery: " + (100 - prefs.bubbleAlpha()) + " %", 18, INK, false);
+        al.setPadding(0, dp(10), 0, 0);
+        box.addView(al);
+        alphaBar = new android.widget.SeekBar(this);
+        alphaBar.setMax(70);
+        alphaBar.setProgress(100 - prefs.bubbleAlpha());
+        alphaBar.setPadding(dp(8), dp(14), dp(8), dp(14));
+        alphaBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar b, int v, boolean u) {
+                al.setText("Priehľadnosť kamery: " + v + " %");
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar b) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar b) {
+            }
+        });
+        box.addView(alphaBar);
+
+        fullSw = new Switch(this);
+        fullSw.setText("Celá obrazovka (skryť horný a dolný pruh)");
+        fullSw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        fullSw.setChecked(prefs.fullScreen());
+        fullSw.setPadding(0, dp(10), 0, dp(10));
+        box.addView(fullSw);
+
         box.addView(button("Uložiť", true, v -> save()));
         box.addView(button("Skontrolovať aktualizáciu", false, v -> {
             save(false);
@@ -119,6 +152,8 @@ public class SettingsActivity extends Activity {
         prefs.extra(extra.getText().toString());
         prefs.keepScreenOn(screen.isChecked());
         prefs.bubbleOn(bubbleSw.isChecked());
+        prefs.bubbleAlpha(100 - alphaBar.getProgress());
+        prefs.fullScreen(fullSw.isChecked());
         if (bubbleSw.isChecked()) {
             prefs.bubbleMin(false);
         }
@@ -182,5 +217,13 @@ public class SettingsActivity extends Activity {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && prefs != null) {
+            Ui.screen(this, prefs.fullScreen());
+        }
     }
 }

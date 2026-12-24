@@ -79,6 +79,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         super.onCreate(b);
         prefs = new Prefs(this);
         api = new Api(prefs);
+        Ui.screen(this, prefs.fullScreen());
         try {
             tones = new ToneGenerator(AudioManager.STREAM_MUSIC, 95);
         } catch (RuntimeException e) {
@@ -190,6 +191,16 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             return false;
         });
         row.addView(scan, new LinearLayout.LayoutParams(0, dp(64), 1));
+        if (prefs.manual()) {
+            TextView man = Ui.text(this, "⌨", 28, Ui.INK, true);
+            man.setGravity(Gravity.CENTER);
+            man.setBackground(Ui.press(this, Color.WHITE, 14, Ui.LINE));
+            man.setContentDescription("Zadať ručne");
+            man.setOnClickListener(v -> ManualDialog.show(this, expectKind()));
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(64), dp(64));
+            mp.leftMargin = dp(8);
+            row.addView(man, mp);
+        }
         ImageButton cam = new ImageButton(this);
         cam.setImageResource(android.R.drawable.ic_menu_camera);
         cam.setColorFilter(Color.WHITE);
@@ -243,6 +254,18 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         if (scan != null) {
             scan.setShowSoftInputOnFocus(false);
         }
+    }
+
+    /** Čo obrazovka práve čaká: "product", "location" alebo "any" – podľa toho sa otvorí ručné hľadanie. */
+    protected String expectKind() {
+        return "any";
+    }
+
+    /** Kód vybraný v ručnom zadaní – spracuje sa ako naskenovaný, server si použitie zapíše. */
+    void deliverManual(String code) {
+        api.post("lookup_used", Api.o("code", code, "where", getClass().getSimpleName().replace("Activity", "")), r -> { });
+        lastCode = "";
+        deliver(code);
     }
 
     private void deliver(String code) {
@@ -415,6 +438,14 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         ui.postDelayed(this::focusScan, 150);
         if (bubble != null) {
             bubble.onResume();
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && prefs != null) {
+            Ui.screen(this, prefs.fullScreen());
         }
     }
 

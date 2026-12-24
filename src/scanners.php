@@ -23,6 +23,7 @@ final class Scanners
         'PP'  => ['Zmena umiestnenia', 'presun tovaru medzi lokáciami'],
         'KO'  => ['Kontrola',          'čo je na lokácii, kde je tovar'],
         'INV' => ['Inventúra',         'počítanie – dlaždica sa ukáže, len keď beží inventúra'],
+        'MAN' => ['Ručné zadanie',     'keď sa kód nedá naskenovať – vyhľadanie tovaru alebo regálu podľa názvu'],
     ];
 
     public const COOKIE = 'rga_dev';
@@ -57,14 +58,19 @@ final class Scanners
         if ($r === null) {
             return array_keys(self::FUNCTIONS);
         }
-        return array_values(array_intersect(array_keys(self::FUNCTIONS), explode(',', (string)$r)));
+        $list = explode(',', (string)$r);
+        // Ručné zadanie je povolené, kým ho správca výslovne nevypne (uložené ako „-MAN").
+        if ($r !== '' && !in_array('-MAN', $list, true) && !in_array('MAN', $list, true)) {
+            $list[] = 'MAN';
+        }
+        return array_values(array_intersect(array_keys(self::FUNCTIONS), $list));
     }
 
     /** „Na príjem v skeneri nemáte povolenie." – so správnym pádom. */
     public static function denyText(string $fn): string
     {
         $acc = ['PR' => 'príjem', 'VY' => 'výdaj', 'PP' => 'zmenu umiestnenia',
-                'KO' => 'kontrolu', 'INV' => 'inventúru'][$fn] ?? 'túto činnosť';
+                'KO' => 'kontrolu', 'INV' => 'inventúru', 'MAN' => 'ručné zadanie kódu'][$fn] ?? 'túto činnosť';
         return 'Na ' . $acc . ' v skeneri nemáte povolenie.';
     }
 
@@ -94,6 +100,7 @@ final class Scanners
             'PP'  => Auth::canDoc('PP', 'edit'),
             'KO'  => Auth::can('stock.view'),
             'INV' => Auth::can('inventory.edit'),
+            'MAN' => true,
             default => false,
         };
     }
@@ -102,7 +109,7 @@ final class Scanners
     public static function anyRight(): bool
     {
         foreach (array_keys(self::FUNCTIONS) as $fn) {
-            if (self::can($fn)) {
+            if ($fn !== 'MAN' && self::can($fn)) {
                 return true;
             }
         }
@@ -134,8 +141,13 @@ final class Scanners
     /** Uloží nastavenie skenera používateľa. null = podľa roly. */
     public static function saveRights(int $userId, int $companyId, ?array $fns): void
     {
-        $val = $fns === null ? null
-             : implode(',', array_values(array_intersect(array_keys(self::FUNCTIONS), $fns)));
+        if ($fns !== null) {
+            $fns = array_values(array_intersect(array_keys(self::FUNCTIONS), $fns));
+            if ($fns && !in_array('MAN', $fns, true)) {
+                $fns[] = '-MAN';
+            }
+        }
+        $val = $fns === null ? null : implode(',', $fns);
         DB::q('UPDATE user_companies SET scan_rights = :r WHERE user_id = :u AND company_id = :c',
               ['r' => $val, 'u' => $userId, 'c' => $companyId]);
     }

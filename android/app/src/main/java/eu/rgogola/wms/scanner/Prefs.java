@@ -147,6 +147,33 @@ final class Prefs {
         p.edit().putInt("bX", x).putInt("bY", y).putInt("bW", w).putInt("bH", h).apply();
     }
 
+    /** Priehľadnosť bubliny s kamerou v percentách (30–100). */
+    int bubbleAlpha() {
+        return p.getInt("bAlpha", 100);
+    }
+
+    void bubbleAlpha(int v) {
+        p.edit().putInt("bAlpha", Math.max(30, Math.min(100, v))).apply();
+    }
+
+    /** Celá obrazovka – bez stavového riadku a navigačnej lišty. */
+    boolean fullScreen() {
+        return p.getBoolean("full", true);
+    }
+
+    void fullScreen(boolean v) {
+        p.edit().putBoolean("full", v).apply();
+    }
+
+    /** Smie používateľ zadať kód ručne (nastavuje správca v systéme). */
+    boolean manual() {
+        return p.getBoolean("manual", true);
+    }
+
+    void manual(boolean v) {
+        p.edit().putBoolean("manual", v).apply();
+    }
+
     /** Postup inventúry: 0 = regál → tovar, 1 = tovar → množstvo → regál. */
     int invMode() {
         return p.getInt("invMode", 0);

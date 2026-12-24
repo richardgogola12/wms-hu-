@@ -134,6 +134,27 @@ final class CameraBubble {
         mp.setMargins(0, dp(6), dp(6), 0);
         bubble.addView(minBtn, mp);
 
+        /* priehľadnosť: každé ťuknutie o krok, dlhé podržanie = späť na plnú */
+        TextView alphaBtn = roundBtn("◐", 22);
+        alphaBtn.setContentDescription("Priehľadnosť");
+        alphaBtn.setOnClickListener(v -> {
+            int a = prefs.bubbleAlpha() - 15;
+            if (a < 30) {
+                a = 100;
+            }
+            prefs.bubbleAlpha(a);
+            applyAlpha();
+            Ui.toast(act, "Priehľadnosť kamery " + (100 - prefs.bubbleAlpha()) + " %");
+        });
+        alphaBtn.setOnLongClickListener(v -> {
+            prefs.bubbleAlpha(100);
+            applyAlpha();
+            return true;
+        });
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM | Gravity.START);
+        alp.setMargins(dp(4), 0, 0, dp(4));
+        bubble.addView(alphaBtn, alp);
+
         TextView resize = roundBtn("⤡", 22);
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.BOTTOM | Gravity.END);
         rp.setMargins(0, 0, dp(4), dp(4));
@@ -314,6 +335,11 @@ final class CameraBubble {
         boolean perm = act.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         permBtn.setVisibility(perm ? View.GONE : View.VISIBLE);
         torchBtn.setTextColor(prefs.torch() ? Ui.MARK : Color.WHITE);
+        applyAlpha();
+    }
+
+    void applyAlpha() {
+        bubble.setAlpha(prefs.bubbleAlpha() / 100f);
     }
 
     void setMinimized(boolean min) {
