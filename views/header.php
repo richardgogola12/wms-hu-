@@ -169,6 +169,7 @@ if (is_fragment()) {
           ['carriers',   'Prepravcovia',           'truck-fast',        'shipment.view'],
           ['warehouses', 'Sklady',                 'warehouse',         'warehouse.view'],
           ['locations',  'Lokácie',                'table-cells-large', 'warehouse.view'],
+          ['scanners',   'Skenery',                'mobile-screen-button', 'warehouse.view'],
           ['units',      'Merné jednotky',         'ruler',             'unit.view'],
           ['currencies', 'Meny a kurzy',           'coins',             'currency.view'],
           ['pricelevels','Cenové úrovne',          'tags',              'price.view'],

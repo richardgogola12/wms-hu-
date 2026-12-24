@@ -1,0 +1,82 @@
+# Zostaví aplikáciu RGA WMS Skener pre Android a zverejní ju ako vydanie
+# „android-v<číslo>“. Server (scan/app.php) si najnovšie vydanie nájde
+# a aplikácie v skeneroch sa podľa neho samy aktualizujú.
+#
+# Podpis: v nastaveniach repozitára (Settings → Secrets and variables →
+# Actions) musia byť dve tajomstvá:
+#   ANDROID_KEYSTORE_BASE64    – podpisový kľúč (súbor .jks v base64)
+#   ANDROID_KEYSTORE_PASSWORD  – heslo ku kľúču
+# Bez nich sa aplikácia len skúšobne zostaví (bez zverejnenia) – aktualizácia
+# funguje len vtedy, keď sú všetky verzie podpísané tým istým kľúčom.
+name: Android skener
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Číslo zostavenia
+        run: echo "RGA_BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Podpisový kľúč
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$PW" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "RGA_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "RGA_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Chýba podpisový kľúč (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD) – zostavuje sa len skúšobná verzia."
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+          fi
+
+      - name: Zostavenie
+        working-directory: android
+        run: |
+          if [ "$SIGNED" = "1" ]; then
+            gradle assembleRelease --no-daemon --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/rga-wms-skener.apk"
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/rga-wms-skener.apk"
+          fi
+
+      - name: Súbor na stiahnutie (skúšobný)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rga-wms-skener-${{ env.RGA_BUILD }}
+          path: ${{ runner.temp }}/rga-wms-skener.apk
+
+      - name: Zverejnenie vydania
+        if: env.SIGNED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-v${RGA_BUILD}" "$RUNNER_TEMP/rga-wms-skener.apk" \
+            --title "RGA WMS Skener 1.0.${RGA_BUILD}" \
+            --notes "Aplikácia skenera pre Android. Aktualizuje sa sama." \
+            --target "$GITHUB_SHA"

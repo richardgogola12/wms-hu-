@@ -131,6 +131,7 @@ CREATE TABLE `user_companies` (
   `is_default`  TINYINT(1)   NOT NULL DEFAULT 0,
   `restrict_warehouses` TINYINT(1) NOT NULL DEFAULT 0,
   `last_warehouse_id` INT UNSIGNED NULL DEFAULT NULL,  -- naposledy zvolený sklad
+  `scan_rights` VARCHAR(40) NULL DEFAULT NULL,       -- čo smie v skeneri: PR,VY,PP,KO,INV (NULL = podľa roly, '' = nič)
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_uc` (`user_id`,`company_id`),
@@ -155,6 +156,7 @@ CREATE TABLE `warehouses` (
   `is_default`  TINYINT(1)   NOT NULL DEFAULT 0,
   `is_active`   TINYINT(1)   NOT NULL DEFAULT 1,
   `sort_order`   INT NOT NULL DEFAULT 0,            -- poradie vo výbere skladu
+  `max_scanners` INT UNSIGNED NULL DEFAULT NULL,    -- koľko skenerov smie sklad mať (NULL = bez obmedzenia)
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_wh_code` (`company_id`,`code`),
@@ -522,6 +524,36 @@ CREATE TABLE `user_sessions` (
   KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
   KEY `idx_usess_seen` (`last_seen_at`),
   CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 5c. SKENERY (zariadenia terminálu)
+-- ---------------------------------------------------------------------
+-- Každé zariadenie (aplikácia pre Android alebo prehliadač) má trvalý
+-- identifikátor. Pri prvom použití na sklade sa zaregistruje; keď má sklad
+-- nastavený limit (warehouses.max_scanners) a je plný, ďalšie zariadenie
+-- sa nepustí. Správca môže zariadenie premenovať, zablokovať alebo
+-- odstrániť (tým uvoľní miesto).
+CREATE TABLE `scanner_devices` (
+  `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `company_id`   INT UNSIGNED NOT NULL,
+  `warehouse_id` INT UNSIGNED NOT NULL,
+  `device_uid`   CHAR(32)     NOT NULL,
+  `name`         VARCHAR(60)  NOT NULL DEFAULT '',
+  `kind`         VARCHAR(10)  NOT NULL DEFAULT 'WEB',     -- APP / WEB
+  `model`        VARCHAR(120) NOT NULL DEFAULT '',
+  `app_version`  VARCHAR(20)  NOT NULL DEFAULT '',
+  `last_user_id` INT UNSIGNED     NULL DEFAULT NULL,
+  `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_blocked`   TINYINT(1)   NOT NULL DEFAULT 0,
+  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_scd_dev_wh` (`device_uid`,`warehouse_id`),
+  KEY `idx_scd_wh` (`warehouse_id`),
+  KEY `idx_scd_company` (`company_id`),
+  CONSTRAINT `fk_scd_company` FOREIGN KEY (`company_id`)   REFERENCES `companies`(`id`)  ON DELETE CASCADE,
+  CONSTRAINT `fk_scd_wh`      FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_scd_user`    FOREIGN KEY (`last_user_id`) REFERENCES `users`(`id`)      ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

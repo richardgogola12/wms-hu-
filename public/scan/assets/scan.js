@@ -23,10 +23,14 @@
   }
   function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
 
+  /* V aplikácii pre Android pípa a vibruje telefón sám (spoľahlivejšie
+     než zvuk z webu, funguje aj pri stlmenom médiu). */
+  var nat = window.RGANative || null;
+  function natFb(t) { try { nat.feedback(t); return true; } catch (e) { return false; } }
   var fb = {
-    ok:   function () { tone(1760, 70); buzz(45); },
-    err:  function () { tone(300, 140); setTimeout(function () { tone(230, 200); }, 150); buzz([90, 70, 160]); },
-    warn: function () { tone(950, 110); buzz([50, 50, 50]); },
+    ok:   function () { if (nat && natFb('ok')) return; tone(1760, 70); buzz(45); },
+    err:  function () { if (nat && natFb('err')) return; tone(300, 140); setTimeout(function () { tone(230, 200); }, 150); buzz([90, 70, 160]); },
+    warn: function () { if (nat && natFb('warn')) return; tone(950, 110); buzz([50, 50, 50]); },
     tap:  function () { tone(1400, 22, 0.035); }
   };
   window.scFeedback = fb;
@@ -50,6 +54,30 @@
     form.submit();
   }
   window.scSubmitCode = submitCode;
+
+  /* Kód z hardvérovej čítačky, ktorú aplikácia pre Android prijme
+     ako systémovú správu (Zebra DataWedge, Honeywell, Urovo, Newland…).
+     Čítačky v režime klávesnice píšu priamo do poľa a toto nepotrebujú. */
+  window.rgaScan = function (code) {
+    code = String(code || '').replace(/[\r\n]+$/, '');
+    if (!code) return;
+    if (input && form) { submitCode(code); return; }
+    var a = document.activeElement;
+    if (a && a.tagName === 'INPUT' && !a.readOnly && a.type !== 'hidden') {
+      a.value = code;
+      if (a.form) { if (a.form.requestSubmit) { a.form.requestSubmit(); } else { a.form.submit(); } }
+      return;
+    }
+    fb.warn();
+  };
+
+  /* Nastavenia aplikácie (adresa servera, čítačka) – len v aplikácii. */
+  if (nat) {
+    document.querySelectorAll('[data-app-settings]').forEach(function (b) {
+      b.hidden = false;
+      b.addEventListener('click', function () { try { nat.openSettings(); } catch (e) {} });
+    });
+  }
 
   if (input) {
     // fokus drží čítačku funkčnú bez ťukania do poľa

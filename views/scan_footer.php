@@ -33,6 +33,6 @@ $whRow     = scan_wh_row();
 <?php endif; ?>
 
 <?= Legal::banner('../') ?>
-<script src="assets/scan.js"></script>
+<script src="<?= scan_asset('scan.js') ?>"></script>
 </body>
 </html>

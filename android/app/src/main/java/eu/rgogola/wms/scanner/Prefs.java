@@ -1,0 +1,100 @@
+package eu.rgogola.wms.scanner;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.UUID;
+
+/** Nastavenia aplikácie uložené v zariadení. */
+final class Prefs {
+
+    /** Predvolená adresa terminálu – dá sa zmeniť v Nastaveniach. */
+    static final String DEFAULT_URL = "https://rgogola-wms.eu/wms/scan/";
+
+    /** Systémové správy čítačiek, ktoré aplikácia počúva bez nastavovania. */
+    static final String DEFAULT_ACTIONS =
+            "eu.rgogola.wms.SCAN,"                       // vlastný profil (napr. Zebra DataWedge)
+          + "com.symbol.datawedge.api.RESULT_ACTION,"
+          + "android.intent.ACTION_DECODE_DATA,"         // Urovo
+          + "scan.rcv.message,"                          // Urovo staršie, Chainway
+          + "nlscan.action.SCANNER_RESULT,"              // Newland
+          + "com.honeywell.decode.intent.action.EDIT_DATA,"
+          + "com.android.server.scannerservice.broadcast," // iData, Seuic
+          + "com.scanner.broadcast,"
+          + "com.sunmi.scanner.ACTION_DATA_CODE_RECEIVED";
+
+    private final SharedPreferences p;
+
+    Prefs(Context c) {
+        p = c.getSharedPreferences("rga", Context.MODE_PRIVATE);
+    }
+
+    String url() {
+        return p.getString("url", DEFAULT_URL);
+    }
+
+    void url(String v) {
+        p.edit().putString("url", normalize(v)).apply();
+    }
+
+    String actions() {
+        return p.getString("actions", DEFAULT_ACTIONS);
+    }
+
+    void actions(String v) {
+        p.edit().putString("actions", v.trim().isEmpty() ? DEFAULT_ACTIONS : v.trim()).apply();
+    }
+
+    /** Vlastný názov údaja s kódom (prázdne = skúsia sa známe). */
+    String extra() {
+        return p.getString("extra", "");
+    }
+
+    void extra(String v) {
+        p.edit().putString("extra", v.trim()).apply();
+    }
+
+    boolean keepScreenOn() {
+        return p.getBoolean("screen", true);
+    }
+
+    void keepScreenOn(boolean v) {
+        p.edit().putBoolean("screen", v).apply();
+    }
+
+    long lastUpdateCheck() {
+        return p.getLong("upd", 0);
+    }
+
+    void lastUpdateCheck(long t) {
+        p.edit().putLong("upd", t).apply();
+    }
+
+    /** Trvalý identifikátor zariadenia – podľa neho server počíta skenery na sklade. */
+    String deviceId() {
+        String id = p.getString("dev", null);
+        if (id == null || !id.matches("[a-f0-9]{32}")) {
+            id = UUID.randomUUID().toString().replace("-", "");
+            p.edit().putString("dev", id).apply();
+        }
+        return id;
+    }
+
+    /** Doplní https:// a koncovú lomku. */
+    static String normalize(String v) {
+        String u = v == null ? "" : v.trim();
+        if (u.isEmpty()) {
+            return DEFAULT_URL;
+        }
+        if (!u.startsWith("https://") && !u.startsWith("http://")) {
+            u = "https://" + u;
+        }
+        if (u.endsWith("index.php")) {
+            u = u.substring(0, u.length() - "index.php".length());
+        }
+        if (!u.endsWith("/")) {
+            u = u + "/";
+        }
+        return u;
+    }
+}

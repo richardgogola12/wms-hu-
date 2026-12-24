@@ -50,6 +50,7 @@ $ROUTES = [
     'partners'       => ['partners.php',       'partner.view'],
     'warehouses'     => ['warehouses.php',     'warehouse.view'],
     'locations'      => ['locations.php',      'warehouse.view'],
+    'scanners'       => ['scanners.php',       'warehouse.view'],
     'relocate'       => ['relocate.php',       'doc.transfer.edit'],
     'location_labels' => ['location_labels.php', 'warehouse.view'],
     'product_labels' => ['product_labels.php',  'product.view'],

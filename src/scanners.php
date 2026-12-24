@@ -1,0 +1,244 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * SKENERY – zariadenia terminálu a čo na nich smie kto robiť.
+ *
+ *  1. Funkcie skenera (Príjem, Výdaj, Zmena umiestnenia, Kontrola,
+ *     Inventúra) sa dajú povoliť každému používateľovi zvlášť
+ *     (user_companies.scan_rights). NULL = podľa roly, '' = skener nesmie.
+ *     Rola platí vždy – nastavenie skenera ju môže len zúžiť.
+ *  2. Každé zariadenie má trvalý identifikátor: aplikácia pre Android ho
+ *     posiela v hlavičke User-Agent, prehliadač dostane cookie rga_dev.
+ *     Sklad môže mať limit zariadení (warehouses.max_scanners).
+ *
+ * Kým databáza nové stĺpce nemá, všetko je povolené ako doteraz.
+ */
+final class Scanners
+{
+    /** kód => [názov, popis] */
+    public const FUNCTIONS = [
+        'PR'  => ['Príjem',            'kontrola príjmu, vratky od odberateľov, objednávky'],
+        'VY'  => ['Výdaj',             'vychystávanie výdajok, vlny, objednávky odberateľov, palety'],
+        'PP'  => ['Zmena umiestnenia', 'presun tovaru medzi lokáciami'],
+        'KO'  => ['Kontrola',          'čo je na lokácii, kde je tovar'],
+        'INV' => ['Inventúra',         'počítanie – dlaždica sa ukáže, len keď beží inventúra'],
+    ];
+
+    public const COOKIE = 'rga_dev';
+
+    private static ?bool $ready = null;
+
+    public static function ready(): bool
+    {
+        if (self::$ready === null) {
+            try {
+                DB::val('SELECT max_scanners FROM warehouses LIMIT 1');
+                DB::val('SELECT scan_rights FROM user_companies LIMIT 1');
+                DB::val('SELECT 1 FROM scanner_devices LIMIT 1');
+                self::$ready = true;
+            } catch (Throwable $e) {
+                self::$ready = false;
+            }
+        }
+        return self::$ready;
+    }
+
+    /* ------------------------------ PRÁVA ------------------------------ */
+
+    /** Povolené funkcie podľa nastavenia skenera (bez ohľadu na rolu). */
+    public static function rightsOf(int $userId, int $companyId): array
+    {
+        if (!self::ready()) {
+            return array_keys(self::FUNCTIONS);
+        }
+        $r = DB::val('SELECT scan_rights FROM user_companies WHERE user_id = :u AND company_id = :c',
+                     ['u' => $userId, 'c' => $companyId], null);
+        if ($r === null) {
+            return array_keys(self::FUNCTIONS);
+        }
+        return array_values(array_intersect(array_keys(self::FUNCTIONS), explode(',', (string)$r)));
+    }
+
+    /** Je nastavenie „podľa roly" (NULL)? */
+    public static function byRole(int $userId, int $companyId): bool
+    {
+        if (!self::ready()) {
+            return true;
+        }
+        return DB::val('SELECT scan_rights FROM user_companies WHERE user_id = :u AND company_id = :c',
+                       ['u' => $userId, 'c' => $companyId], null) === null;
+    }
+
+    /** Smie prihlásený používateľ túto funkciu skenera? (nastavenie skenera ∧ rola) */
+    public static function can(string $fn): bool
+    {
+        static $mine = null;
+        if ($mine === null) {
+            $mine = self::rightsOf(Auth::id(), Auth::companyId());
+        }
+        if (!in_array($fn, $mine, true)) {
+            return false;
+        }
+        return match ($fn) {
+            'PR'  => Auth::canDoc('PR', 'view') || Auth::canDoc('VO', 'view'),
+            'VY'  => Auth::canDoc('VY', 'view'),
+            'PP'  => Auth::canDoc('PP', 'edit'),
+            'KO'  => Auth::can('stock.view'),
+            'INV' => Auth::can('inventory.edit'),
+            default => false,
+        };
+    }
+
+    /** Smie vôbec používať skener? */
+    public static function anyRight(): bool
+    {
+        foreach (array_keys(self::FUNCTIONS) as $fn) {
+            if (self::can($fn)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Ktorej funkcii patrí stránka terminálu (null = spoločná, bez obmedzenia). */
+    public static function pageFunction(string $page): ?string
+    {
+        return [
+            'receipt' => 'PR', 'orders' => 'PR',
+            'issue'   => 'VY', 'sorders' => 'VY', 'wave' => 'VY', 'pallet' => 'VY',
+            'move'    => 'PP',
+            'check'   => 'KO',
+            'inv'     => 'INV',
+        ][$page] ?? null;
+    }
+
+    /** Ktorej funkcii patrí doklad podľa typu (úlohy terminálu). */
+    public static function docFunction(string $docType): string
+    {
+        return match (doc_type_dir($docType)) {
+            'in'       => 'PR',
+            'transfer' => 'PP',
+            default    => 'VY',
+        };
+    }
+
+    /** Uloží nastavenie skenera používateľa. null = podľa roly. */
+    public static function saveRights(int $userId, int $companyId, ?array $fns): void
+    {
+        $val = $fns === null ? null
+             : implode(',', array_values(array_intersect(array_keys(self::FUNCTIONS), $fns)));
+        DB::q('UPDATE user_companies SET scan_rights = :r WHERE user_id = :u AND company_id = :c',
+              ['r' => $val, 'u' => $userId, 'c' => $companyId]);
+    }
+
+    /* ---------------------------- ZARIADENIA ---------------------------- */
+
+    /** Údaje z hlavičky aplikácie: „… RGAWMS/1.4.0 (dev:…; model:…)". */
+    public static function appInfo(): ?array
+    {
+        $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (!preg_match('#RGAWMS/([0-9][0-9.]{0,15}) \(dev:([a-f0-9]{32})(?:; model:([^;)]{0,100}))?#', $ua, $m)) {
+            return null;
+        }
+        return ['version' => $m[1], 'uid' => $m[2], 'model' => trim($m[3] ?? '')];
+    }
+
+    public static function isApp(): bool
+    {
+        return self::appInfo() !== null;
+    }
+
+    /** Trvalý identifikátor zariadenia. */
+    public static function deviceUid(): string
+    {
+        $app = self::appInfo();
+        if ($app) {
+            return $app['uid'];
+        }
+        $c = (string)($_COOKIE[self::COOKIE] ?? '');
+        if (!preg_match('/^[a-f0-9]{32}$/', $c)) {
+            $c = bin2hex(random_bytes(16));
+            setcookie(self::COOKIE, $c, [
+                'expires'  => time() + 2 * 365 * 86400,
+                'path'     => '/',
+                'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+            $_COOKIE[self::COOKIE] = $c;
+        }
+        return $c;
+    }
+
+    /**
+     * Pustí toto zariadenie na sklad? Pri prvom použití ho zaregistruje.
+     * Vráti '' = áno, inak text pre obsluhu.
+     */
+    public static function admit(int $warehouseId): string
+    {
+        if (!self::ready() || $warehouseId <= 0) {
+            return '';
+        }
+        $uid = self::deviceUid();
+        $app = self::appInfo();
+        $row = DB::one('SELECT id, is_blocked, name FROM scanner_devices WHERE device_uid = :d AND warehouse_id = :w',
+                       ['d' => $uid, 'w' => $warehouseId]);
+        if ($row) {
+            if ((int)$row['is_blocked'] === 1) {
+                return 'Toto zariadenie má správca na tomto sklade zablokované.';
+            }
+            /* zápis „naposledy" stačí raz za minútu */
+            if (time() - (int)($_SESSION['scd_seen'][$warehouseId] ?? 0) >= 60) {
+                DB::q('UPDATE scanner_devices SET last_seen_at = NOW(), last_user_id = :u, kind = :k,
+                              app_version = :v, model = IF(:m = \'\', model, :m2)
+                        WHERE id = :i',
+                      ['u' => Auth::id(), 'k' => $app ? 'APP' : 'WEB', 'v' => $app['version'] ?? '',
+                       'm' => $app['model'] ?? '', 'm2' => $app['model'] ?? '', 'i' => (int)$row['id']]);
+                $_SESSION['scd_seen'][$warehouseId] = time();
+            }
+            return '';
+        }
+        $wh = DB::one('SELECT company_id, max_scanners, code FROM warehouses WHERE id = :w', ['w' => $warehouseId]);
+        if (!$wh) {
+            return 'Sklad neexistuje.';
+        }
+        if ($wh['max_scanners'] !== null) {
+            $count = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0);
+            if ($count >= (int)$wh['max_scanners']) {
+                return 'Sklad ' . $wh['code'] . ' má povolených ' . (int)$wh['max_scanners'] . ' skenerov a všetky sú obsadené. '
+                     . 'Správca môže v systéme (Sklad → Skenery) uvoľniť miesto alebo limit zvýšiť.';
+            }
+        }
+        $n = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0) + 1;
+        DB::insert('scanner_devices', [
+            'company_id'   => (int)$wh['company_id'],
+            'warehouse_id' => $warehouseId,
+            'device_uid'   => $uid,
+            'name'         => 'Skener ' . $n,
+            'kind'         => $app ? 'APP' : 'WEB',
+            'model'        => mb_substr($app['model'] ?? Sessions::describe((string)($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 120),
+            'app_version'  => $app['version'] ?? '',
+            'last_user_id' => Auth::id(),
+        ]);
+        Audit::log('SCANNER', 0, 'REGISTER', 'Nový skener na sklade ' . $wh['code']);
+        return '';
+    }
+
+    /** Zariadenia firmy (pre správu), voliteľne len jeden sklad. */
+    public static function devices(int $companyId, ?int $warehouseId = null): array
+    {
+        if (!self::ready()) {
+            return [];
+        }
+        return DB::all(
+            'SELECT d.*, w.code AS wh_code, w.name AS wh_name, u.full_name AS user_name
+               FROM scanner_devices d
+               JOIN warehouses w ON w.id = d.warehouse_id
+               LEFT JOIN users u ON u.id = d.last_user_id
+              WHERE d.company_id = :c' . ($warehouseId ? ' AND d.warehouse_id = ' . (int)$warehouseId : '') . '
+              ORDER BY w.code, d.name',
+            ['c' => $companyId]
+        );
+    }
+}

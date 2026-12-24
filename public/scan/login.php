@@ -45,12 +45,12 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#ffffff">
 <title>Prihlásenie obsluhy</title>
-<link href="assets/scan.css" rel="stylesheet">
+<link href="<?= scan_asset('scan.css') ?>" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Terminál">
 </head>
-<body>
+<body class="<?= Scanners::isApp() ? 'sc-app' : '' ?>">
 
 <header class="sc-head">
   <div class="t" style="text-align:left;display:flex;align-items:center;gap:10px"><img src="../assets/img/icon.svg" alt="" width="30" height="30" style="border-radius:7px"> Prihlásenie obsluhy</div>
@@ -96,9 +96,10 @@ try {
     </div>
   </div>
 </main>
+<button type="button" class="sc-appset" data-app-settings hidden>Nastavenia aplikácie (adresa servera, čítačka)</button>
 <p class="sc-legal"><a href="../legal.php?d=privacy">Ochrana osobných údajov</a> · <a href="../legal.php?d=cookies">Cookies</a></p>
 <?= Legal::banner('../') ?>
 
-<script src="assets/scan.js"></script>
+<script src="<?= scan_asset('scan.js') ?>"></script>
 </body>
 </html>

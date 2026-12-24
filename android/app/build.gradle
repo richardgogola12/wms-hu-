@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* Číslo verzie dodá GitHub (poradové číslo zostavenia). Aplikácia ho
+   porovnáva so serverom a podľa toho ponúkne aktualizáciu. */
+def buildNo = (System.getenv('RGA_BUILD') ?: '1') as Integer
+
+android {
+    namespace 'eu.rgogola.wms.scanner'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'eu.rgogola.wms.scanner'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNo
+        versionName "1.0.${buildNo}"
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('RGA_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('RGA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RGA_KEY_ALIAS') ?: 'rgawms'
+                keyPassword System.getenv('RGA_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('RGA_KEYSTORE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+}

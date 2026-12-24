@@ -4,3 +4,10 @@ config.php
 storage/
 __pycache__/
 *.zip
+# Android – výstupy zostavenia a podpisové kľúče
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

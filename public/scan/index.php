@@ -59,4 +59,51 @@ if (!isset($SCAN_ROUTES[$p])) {
 }
 $SCAN_PAGE = $p;
 
+/* ---------------- kto a čím smie skenovať ----------------
+   1) používateľ musí mať v skeneri povolenú aspoň jednu funkciu,
+   2) zariadenie musí mať miesto na zvolenom sklade (limit skenerov),
+   3) každá obrazovka patrí jednej funkcii – Príjem, Výdaj, … */
+$scanStop = static function (string $title, string $msg, bool $canSwitch): never {
+    $SC_TITLE  = $title;
+    $SC_CAMERA = false;
+    include __DIR__ . '/../../views/scan_header.php';
+    echo '<div class="sc-stop"><div class="sc-stop-ico">!</div><p>' . h($msg) . '</p></div>';
+    echo '<div class="sc-grid">';
+    if ($canSwitch) {
+        echo '<a class="sc-tile ico" href="' . h(surl('warehouse')) . '" data-menu-key="1">' . scan_icon('wh')
+           . '<span class="lb">1-Zmena skladu</span></a>';
+    }
+    echo '<a class="sc-tile ico orange" href="logout.php" data-menu-key="' . ($canSwitch ? 2 : 1) . '">' . scan_icon('logout')
+       . '<span class="lb">' . ($canSwitch ? 2 : 1) . '-Odhlásenie</span></a></div>';
+    include __DIR__ . '/../../views/scan_footer.php';
+    exit;
+};
+if (!Scanners::anyRight()) {
+    $scanStop('Skener nie je povolený',
+        'Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu, aby vám ju nastavil '
+        . '(Používatelia → Skener).', false);
+}
+if ($p !== 'warehouse') {
+    $admitErr = Scanners::admit(scan_wh());
+    if ($admitErr !== '') {
+        $scanStop('Skener nemá prístup', $admitErr, true);
+    }
+}
+$needFn = Scanners::pageFunction($p);
+if ($p === 'tasks' && get_str('t') !== '') {
+    $needFn = Scanners::docFunction(get_str('t'));
+}
+if ($p === 'task' && get_int('id') > 0) {
+    $tType = (string)DB::val('SELECT doc_type FROM documents WHERE id = :i AND company_id = :c',
+                             ['i' => get_int('id'), 'c' => Auth::companyId()], '');
+    if ($tType !== '') {
+        $needFn = Scanners::docFunction($tType);
+    }
+}
+if ($needFn !== null && !Scanners::can($needFn)) {
+    flash('danger', 'Na ' . mb_strtolower(Scanners::FUNCTIONS[$needFn][0]) . ' v skeneri nemáte povolenie.');
+    header('Location: ' . surl('menu'));
+    exit;
+}
+
 require __DIR__ . '/../../pages/scan/' . $SCAN_ROUTES[$p];

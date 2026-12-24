@@ -229,6 +229,7 @@ CREATE TABLE IF NOT EXISTS `user_companies` (
   `is_default`  TINYINT(1)   NOT NULL DEFAULT 0,
   `restrict_warehouses` TINYINT(1) NOT NULL DEFAULT 0,
   `last_warehouse_id` INT UNSIGNED NULL DEFAULT NULL,  -- naposledy zvolený sklad
+  `scan_rights` VARCHAR(40) NULL DEFAULT NULL,       -- čo smie v skeneri: PR,VY,PP,KO,INV (NULL = podľa roly, '' = nič)
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_uc` (`user_id`,`company_id`),
@@ -250,6 +251,7 @@ CREATE TABLE IF NOT EXISTS `warehouses` (
   `is_default`  TINYINT(1)   NOT NULL DEFAULT 0,
   `is_active`   TINYINT(1)   NOT NULL DEFAULT 1,
   `sort_order`   INT NOT NULL DEFAULT 0,            -- poradie vo výbere skladu
+  `max_scanners` INT UNSIGNED NULL DEFAULT NULL,    -- koľko skenerov smie sklad mať (NULL = bez obmedzenia)
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_wh_code` (`company_id`,`code`),
@@ -586,6 +588,28 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
   KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
   KEY `idx_usess_seen` (`last_seen_at`),
   CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `scanner_devices` (
+  `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `company_id`   INT UNSIGNED NOT NULL,
+  `warehouse_id` INT UNSIGNED NOT NULL,
+  `device_uid`   CHAR(32)     NOT NULL,
+  `name`         VARCHAR(60)  NOT NULL DEFAULT '',
+  `kind`         VARCHAR(10)  NOT NULL DEFAULT 'WEB',     -- APP / WEB
+  `model`        VARCHAR(120) NOT NULL DEFAULT '',
+  `app_version`  VARCHAR(20)  NOT NULL DEFAULT '',
+  `last_user_id` INT UNSIGNED     NULL DEFAULT NULL,
+  `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_blocked`   TINYINT(1)   NOT NULL DEFAULT 0,
+  `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_scd_dev_wh` (`device_uid`,`warehouse_id`),
+  KEY `idx_scd_wh` (`warehouse_id`),
+  KEY `idx_scd_company` (`company_id`),
+  CONSTRAINT `fk_scd_company` FOREIGN KEY (`company_id`)   REFERENCES `companies`(`id`)  ON DELETE CASCADE,
+  CONSTRAINT `fk_scd_wh`      FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_scd_user`    FOREIGN KEY (`last_user_id`) REFERENCES `users`(`id`)      ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `user_warehouses` (
@@ -1398,7 +1422,9 @@ CALL wms_add_column('user_companies', 'role_id', '`role_id` INT UNSIGNED NOT NUL
 CALL wms_add_column('user_companies', 'is_default', '`is_default` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `role_id`');
 CALL wms_add_column('user_companies', 'restrict_warehouses', '`restrict_warehouses` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_default`');
 CALL wms_add_column('user_companies', 'last_warehouse_id', '`last_warehouse_id` INT UNSIGNED NULL DEFAULT NULL AFTER `restrict_warehouses`');
-CALL wms_add_column('user_companies', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `last_warehouse_id`');
+CALL wms_add_column('user_companies', 'scan_rights', '`scan_rights` VARCHAR(40) NULL DEFAULT NULL AFTER `last_warehouse_id`');
+CALL wms_set_column('user_companies', 'scan_rights', 'VARCHAR(40)', 'VARCHAR(40) NULL DEFAULT NULL');
+CALL wms_add_column('user_companies', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `scan_rights`');
 CALL wms_add_index('user_companies', 'uq_uc', 'UNIQUE KEY `uq_uc` (`user_id`,`company_id`)');
 CALL wms_add_index('user_companies', 'idx_uc_company', 'KEY `idx_uc_company` (`company_id`)');
 CALL wms_add_index('user_companies', 'idx_uc_role', 'KEY `idx_uc_role` (`role_id`)');
@@ -1422,7 +1448,8 @@ CALL wms_set_column('warehouses', 'zip', 'VARCHAR(10)', 'VARCHAR(10)      NULL')
 CALL wms_add_column('warehouses', 'is_default', '`is_default` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `zip`');
 CALL wms_add_column('warehouses', 'is_active', '`is_active` TINYINT(1)   NOT NULL DEFAULT 1 AFTER `is_default`');
 CALL wms_add_column('warehouses', 'sort_order', '`sort_order` INT NOT NULL DEFAULT 0 AFTER `is_active`');
-CALL wms_add_column('warehouses', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `sort_order`');
+CALL wms_add_column('warehouses', 'max_scanners', '`max_scanners` INT UNSIGNED NULL DEFAULT NULL AFTER `sort_order`');
+CALL wms_add_column('warehouses', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `max_scanners`');
 CALL wms_add_index('warehouses', 'uq_wh_code', 'UNIQUE KEY `uq_wh_code` (`company_id`,`code`)');
 CALL wms_add_fk('warehouses', 'fk_wh_company', 'FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON DELETE CASCADE');
 
@@ -1773,6 +1800,30 @@ CALL wms_add_index('user_sessions', 'uq_usess_key', 'UNIQUE KEY `uq_usess_key` (
 CALL wms_add_index('user_sessions', 'idx_usess_user', 'KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`)');
 CALL wms_add_index('user_sessions', 'idx_usess_seen', 'KEY `idx_usess_seen` (`last_seen_at`)');
 CALL wms_add_fk('user_sessions', 'fk_usess_user', 'FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE');
+
+-- scanner_devices
+CALL wms_add_column('scanner_devices', 'id', '`id` INT UNSIGNED NOT NULL AUTO_INCREMENT FIRST');
+CALL wms_add_column('scanner_devices', 'company_id', '`company_id` INT UNSIGNED NOT NULL AFTER `id`');
+CALL wms_add_column('scanner_devices', 'warehouse_id', '`warehouse_id` INT UNSIGNED NOT NULL AFTER `company_id`');
+CALL wms_add_column('scanner_devices', 'device_uid', '`device_uid` CHAR(32)     NOT NULL AFTER `warehouse_id`');
+CALL wms_add_column('scanner_devices', 'name', '`name` VARCHAR(60)  NOT NULL DEFAULT '''' AFTER `device_uid`');
+CALL wms_set_column('scanner_devices', 'name', 'VARCHAR(60)', 'VARCHAR(60)  NOT NULL DEFAULT ''''');
+CALL wms_add_column('scanner_devices', 'kind', '`kind` VARCHAR(10)  NOT NULL DEFAULT ''WEB'' AFTER `name`');
+CALL wms_set_column('scanner_devices', 'kind', 'VARCHAR(10)', 'VARCHAR(10)  NOT NULL DEFAULT ''WEB''');
+CALL wms_add_column('scanner_devices', 'model', '`model` VARCHAR(120) NOT NULL DEFAULT '''' AFTER `kind`');
+CALL wms_set_column('scanner_devices', 'model', 'VARCHAR(120)', 'VARCHAR(120) NOT NULL DEFAULT ''''');
+CALL wms_add_column('scanner_devices', 'app_version', '`app_version` VARCHAR(20)  NOT NULL DEFAULT '''' AFTER `model`');
+CALL wms_set_column('scanner_devices', 'app_version', 'VARCHAR(20)', 'VARCHAR(20)  NOT NULL DEFAULT ''''');
+CALL wms_add_column('scanner_devices', 'last_user_id', '`last_user_id` INT UNSIGNED     NULL DEFAULT NULL AFTER `app_version`');
+CALL wms_add_column('scanner_devices', 'last_seen_at', '`last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `last_user_id`');
+CALL wms_add_column('scanner_devices', 'is_blocked', '`is_blocked` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `last_seen_at`');
+CALL wms_add_column('scanner_devices', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `is_blocked`');
+CALL wms_add_index('scanner_devices', 'uq_scd_dev_wh', 'UNIQUE KEY `uq_scd_dev_wh` (`device_uid`,`warehouse_id`)');
+CALL wms_add_index('scanner_devices', 'idx_scd_wh', 'KEY `idx_scd_wh` (`warehouse_id`)');
+CALL wms_add_index('scanner_devices', 'idx_scd_company', 'KEY `idx_scd_company` (`company_id`)');
+CALL wms_add_fk('scanner_devices', 'fk_scd_company', 'FOREIGN KEY (`company_id`)   REFERENCES `companies`(`id`)  ON DELETE CASCADE');
+CALL wms_add_fk('scanner_devices', 'fk_scd_wh', 'FOREIGN KEY (`warehouse_id`) REFERENCES `warehouses`(`id`) ON DELETE CASCADE');
+CALL wms_add_fk('scanner_devices', 'fk_scd_user', 'FOREIGN KEY (`last_user_id`) REFERENCES `users`(`id`)      ON DELETE SET NULL');
 
 -- user_warehouses
 CALL wms_add_column('user_warehouses', 'user_id', '`user_id` INT UNSIGNED NOT NULL FIRST');

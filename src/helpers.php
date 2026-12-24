@@ -726,3 +726,10 @@ function registration_open(): bool
         return false;
     }
 }
+
+/** Adresa súboru terminálu (scan/assets) s otlačkom zmeny – po aktualizácii netreba mazať vyrovnávaciu pamäť. */
+function scan_asset(string $file): string
+{
+    $f = dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) . '/assets/' . $file;
+    return 'assets/' . $file . '?v=' . (is_file($f) ? (string)filemtime($f) : app_version());
+}

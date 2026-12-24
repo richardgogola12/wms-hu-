@@ -27,12 +27,12 @@ $SC_FILTER = $SC_FILTER ?? null;
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title><?= h($SC_TITLE) ?></title>
-<link href="assets/scan.css" rel="stylesheet">
+<link href="<?= scan_asset('scan.css') ?>" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Terminál">
 </head>
-<body>
+<body class="<?= Scanners::isApp() ? 'sc-app' : '' ?>">
 
 <div class="sc-net" id="scNet" hidden></div>
 

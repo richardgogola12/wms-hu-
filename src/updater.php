@@ -31,7 +31,8 @@ declare(strict_types=1);
 final class Updater
 {
     /** Súbory a priečinky, ktoré aktualizácia nikdy neprepíše ani nezmaže. */
-    private const KEEP = ['config.php', 'storage/', '.git/', '.github/', '.gitignore', 'config.sample.php.local'];
+    private const KEEP = ['config.php', 'storage/', '.git/', '.github/', '.gitignore', 'config.sample.php.local',
+                          'android/'];   /* zdrojáky aplikácie – na server nepatria */
 
     /** Kde smie aktualizácia mazať súbory, ktoré v novej verzii nie sú. */
     private const OWNED = ['src/', 'views/', 'pages/', 'public/', 'tools/', 'install/', 'docs/'];
@@ -531,7 +532,7 @@ final class Updater
      * HTTP GET. Pri $saveTo uloží telo do súboru.
      * @return array{ok:bool,body:string,error:string}
      */
-    private static function http(string $url, string $accept, ?string $saveTo = null): array
+    public static function http(string $url, string $accept, ?string $saveTo = null): array
     {
         $headers = ['User-Agent: WMS-updater', 'Accept: ' . $accept];
         $token = (string)cfg('update.token', '');

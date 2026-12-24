@@ -446,3 +446,51 @@ table.sc-tbl a{color:inherit;text-decoration:none;display:block;white-space:nowr
 .hx-cookie p{margin:0;flex:1;line-height:1.4}
 .hx-cookie a{color:#f3c316}
 .hx-cookie button{border:0;border-radius:6px;background:#f3c316;color:#2a2200;font-weight:600;padding:9px 14px;font-size:15px}
+
+/* =====================================================================
+   ANDROID – VEĽKÉ OVLÁDANIE
+   Skener sa drží jednou rukou, často v rukaviciach. Dlaždice, tlačidlá
+   aj písmo sú preto väčšie, dôležité tlačidlá ostávajú dole pri palci.
+   Platí v aplikácii aj v prehliadači na mobile.
+   ===================================================================== */
+.sc-home{gap:12px}
+.sc-home .sc-tile{min-height:132px;font-size:21px;border-radius:18px;padding:12px 8px;
+  box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.sc-home .sc-tile .sc-ic{width:46px;height:46px;margin-bottom:8px}
+.sc-home .sc-tile .lb{display:flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto}
+.sc-home .sc-tile .kn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+  border-radius:50%;background:rgba(0,0,0,.14);font-size:16px;font-weight:700;flex:0 0 auto}
+.sc-home .sc-tile.orange .kn{background:rgba(255,255,255,.28)}
+@media (max-width:400px){
+  .sc-home .sc-tile{min-height:116px;font-size:19px}
+  .sc-home .sc-tile .sc-ic{width:40px;height:40px}
+}
+/* posledná nepárna dlaždica (napr. Odhlásenie) cez celú šírku */
+.sc-home .sc-tile:last-child:nth-child(odd){grid-column:1 / -1;min-height:84px;flex-direction:row;gap:12px}
+.sc-home .sc-tile:last-child:nth-child(odd) .sc-ic{margin:0;width:34px;height:34px}
+
+.sc-btn{min-height:60px;font-size:18px;border-radius:16px}
+.sc-bar .sc-btn{min-height:60px;font-size:17px}
+.sc-btn.sm{min-height:54px}
+.sc-input{height:58px;font-size:21px}
+.sc-select{height:58px;font-size:19px}
+.sc-label{font-size:19px}
+.sc-tile{min-height:94px}
+.sc-tile.low{min-height:80px;font-size:18px}
+.sc-tile.wide{min-height:70px;font-size:19px}
+@media (max-width:400px){
+  .sc-btn{font-size:16px}
+  .sc-bar .sc-btn{font-size:15px;min-height:58px}
+}
+
+/* zastavenie (skener nemá prístup) */
+.sc-stop{margin:24px 4px 22px;text-align:center}
+.sc-stop-ico{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:var(--back);color:#fff;
+  font-size:44px;font-weight:700;line-height:72px}
+.sc-stop p{font-size:19px;line-height:1.45;margin:0}
+
+/* v aplikácii pre Android: bez inštalácie na plochu, bezpečné okraje */
+body.sc-app #scInstall{display:none!important}
+body.sc-app{padding-bottom:env(safe-area-inset-bottom)}
+.sc-appset{display:block;margin:6px auto 0;border:0;background:none;color:var(--dim);font-size:15px;
+  text-decoration:underline;padding:10px}

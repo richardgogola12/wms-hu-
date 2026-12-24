@@ -230,6 +230,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* ---------- odobratie zo spoločnosti ---------- */
+    /* ---------- čo smie v skeneri ---------- */
+    if ($act === 'scanrights') {
+        $userId = post_int('user_id');
+        $member = (int)DB::val('SELECT COUNT(*) FROM user_companies WHERE user_id = :u AND company_id = :c',
+                               ['u' => $userId, 'c' => $cid], 0);
+        if (!$member) {
+            flash('danger', 'Používateľ nepatrí do tejto spoločnosti.');
+        } elseif (!Scanners::ready()) {
+            flash('warning', 'Najprv treba dorovnať databázu (Aktualizácia systému).');
+        } else {
+            $mode = post_str('mode');
+            $fns  = array_map('strval', (array)($_POST['fn'] ?? []));
+            Scanners::saveRights($userId, $cid, $mode === 'role' ? null : $fns);
+            Audit::log('USER', $userId, 'SCAN_RIGHTS', $mode === 'role' ? 'Skener: podľa roly'
+                : 'Skener: ' . ($fns ? implode(', ', $fns) : 'žiadna činnosť'));
+            flash('success', 'Nastavenie skenera bolo uložené.');
+        }
+        redirect(url('users'));
+    }
+
     /* ---------- osobné údaje (GDPR) a prihlásenia ---------- */
     if (in_array($act, ['gdpr_export', 'gdpr_anon', 'sess_all'], true)) {
         $userId = post_int('user_id');
@@ -361,6 +381,9 @@ include __DIR__ . '/../views/header.php';
                     title="Odblokovať účet"><i class="fa-solid fa-lock-open"></i></button>
           <?php endif; ?>
           <button class="btn btn-sm btn-outline-secondary py-0 px-1" data-bs-toggle="modal"
+                  data-bs-target="#scModal<?= (int)$r['id'] ?>" title="Čo smie v skeneri">
+            <i class="fa-solid fa-barcode"></i></button>
+          <button class="btn btn-sm btn-outline-secondary py-0 px-1" data-bs-toggle="modal"
                   data-bs-target="#gdModal<?= (int)$r['id'] ?>" title="Osobné údaje a prihlásenia">
             <i class="fa-solid fa-user-shield"></i></button>
           <?php if ((int)$r['id'] !== $uid): ?>
@@ -431,6 +454,36 @@ include __DIR__ . '/../views/header.php';
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Späť</button>
         <button class="btn btn-sm btn-primary"><i class="fa-solid fa-floppy-disk"></i> Uložiť</button></div>
     </form></div></div>
+
+  <?php $scByRole = Scanners::byRole((int)$r['id'], $cid);
+        $scFns    = Scanners::rightsOf((int)$r['id'], $cid); ?>
+  <div class="modal fade" id="scModal<?= (int)$r['id'] ?>" tabindex="-1">
+    <div class="modal-dialog"><form method="post" class="modal-content hx-form">
+      <?= csrf_field() ?>
+      <input type="hidden" name="act" value="scanrights">
+      <input type="hidden" name="user_id" value="<?= (int)$r['id'] ?>">
+      <div class="modal-header py-2"><h6 class="modal-title">Skener – <?= h($r['full_name']) ?></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body hx-scr">
+        <label class="hx-scr-mode"><input type="radio" name="mode" value="role" <?= $scByRole ? 'checked' : '' ?>>
+          <span><b>Podľa roly</b> – v skeneri smie všetko, čo mu dovoľuje rola <?= h($r['role_name']) ?>.</span></label>
+        <label class="hx-scr-mode"><input type="radio" name="mode" value="custom" <?= $scByRole ? '' : 'checked' ?>>
+          <span><b>Len vybrané činnosti</b> (rola platí stále – toto ju môže len zúžiť):</span></label>
+        <div class="hx-scr-fns">
+          <?php foreach (Scanners::FUNCTIONS as $fk => [$fl, $fd]): ?>
+            <label><input type="checkbox" name="fn[]" value="<?= h($fk) ?>" <?= in_array($fk, $scFns, true) ? 'checked' : '' ?>
+                          onchange="this.form.mode[1].checked = true">
+              <span><b><?= h($fl) ?></b><small><?= h($fd) ?></small></span></label>
+          <?php endforeach; ?>
+        </div>
+        <div class="text-muted small mt-2">Bez jedinej zaškrtnutej činnosti sa používateľ do skenera neprihlási.</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Zrušiť</button>
+        <button class="btn btn-sm btn-primary"><i class="fa-solid fa-floppy-disk"></i> Uložiť</button>
+      </div>
+    </form></div>
+  </div>
 
   <?php $gdDeny = Privacy::userDenied((int)$r['id']); ?>
   <div class="modal fade" id="gdModal<?= (int)$r['id'] ?>" tabindex="-1">

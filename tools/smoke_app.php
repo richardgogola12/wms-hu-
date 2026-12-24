@@ -144,6 +144,7 @@ $pages = [
     ['integrity', []],
     ['profile', []],
     ['update', []],
+    ['scanners', []],
     ['inventory_print', ['id' => 1, 't' => 'count']],
     ['inventory_print', ['id' => 1, 't' => 'result']],
     ['guide', []],
