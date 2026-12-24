@@ -62,7 +62,7 @@ $locations = array_column(DB::all(
 
 /* ---------------- partneri ---------------- */
 $names = ['Alfa Trade', 'Beta Logistic', 'Cortex SK', 'Delta Metal', 'Elektro Plus', 'Fixum',
-          'Gamma Nábytok', 'Helios Parts', 'Inox Group', 'Jantár', 'Kovex', 'Lumen'];
+          'Gamma Nábytok', 'Halo Parts', 'Inox Group', 'Jantár', 'Kovex', 'Lumen'];
 $partnerIds = [];
 foreach ($names as $i => $n) {
     $partnerIds[] = DB::insert('partners', [

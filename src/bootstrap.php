@@ -15,12 +15,16 @@ date_default_timezone_set('Europe/Bratislava');
 
 $CONFIG = require __DIR__ . '/../' . (is_file(__DIR__ . '/../config.php') ? 'config.php' : 'config.sample.php');
 
-if ($CONFIG['app']['debug']) {
-    ini_set('display_errors', '1');
+/* Chyby PHP sa na webe nikdy nevypisujú do stránky – prezradili by cesty
+   na serveri a rozbili hlavičky. Idú do logu a do Chýb aplikácie; pri
+   zapnutom ladení ich podrobnosti uvidí len správca systému. */
+ini_set('log_errors', '1');
+if (PHP_SAPI === 'cli') {
+    ini_set('display_errors', $CONFIG['app']['debug'] ? '1' : '0');
     error_reporting(E_ALL);
 } else {
     ini_set('display_errors', '0');
-    error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED);
+    error_reporting($CONFIG['app']['debug'] ? E_ALL : (E_ALL & ~E_NOTICE & ~E_DEPRECATED));
 }
 
 require __DIR__ . '/db.php';
@@ -60,6 +64,7 @@ require __DIR__ . '/schema_check.php';
 require __DIR__ . '/mailer.php';
 require __DIR__ . '/passwordreset.php';
 require __DIR__ . '/updater.php';
+require __DIR__ . '/legal.php';
 
 DB::init($CONFIG['db']);
 
@@ -82,20 +87,24 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('Referrer-Policy: same-origin');
     /* Aplikácia nepotrebuje ani kameru, ani polohu, ani mikrofón. */
     header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');
+    /* Interný systém nemá byť vo vyhľadávačoch – ani prihlasovacia stránka. */
+    header('X-Robots-Tag: noindex, nofollow');
+    /* Cudzia stránka otvorená z odkazu nesmie siahnuť späť do okna systému. */
+    header('Cross-Origin-Opener-Policy: same-origin');
 
     /* Obsah sa načítava z vlastného servera. Výnimky sú vedomé:
        - 'unsafe-inline' pre štýly a skripty, lebo stránky majú vloženú
          obsluhu priamo v HTML; odstránenie by znamenalo prepísať ich
          všetky a zaviesť nonce,
-       - CDN pre Bootstrap a Font Awesome, Google Fonts pre písmo Barlow,
-       - data: pre čiarové kódy a obrázky generované do stránky. */
-    $cdn = "https://cdn.jsdelivr.net https://cdnjs.cloudflare.com";
+       - data: pre čiarové kódy a obrázky generované do stránky.
+       Knižnice (Bootstrap, Font Awesome) aj písmo sú uložené na vlastnom
+       serveri, prehliadač teda nič nesťahuje od tretích strán. */
     header(
         "Content-Security-Policy: "
         . "default-src 'self'; "
-        . "script-src 'self' 'unsafe-inline' $cdn; "
-        . "style-src 'self' 'unsafe-inline' $cdn https://fonts.googleapis.com; "
-        . "font-src 'self' data: $cdn https://fonts.gstatic.com; "
+        . "script-src 'self' 'unsafe-inline'; "
+        . "style-src 'self' 'unsafe-inline'; "
+        . "font-src 'self' data:; "
         . "img-src 'self' data: blob:; "
         . "connect-src 'self'; "
         . "frame-ancestors 'self'; "
@@ -109,6 +118,33 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
        ignorovaná a na lokálnom vývoji by zavadzala. */
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000; includeSubDomains');
+    }
+}
+
+/* Heslá a osobné údaje nesmú ísť nešifrovane. Na verejnom serveri sa
+   každá požiadavka cez http:// presmeruje na https://. Výnimka je len
+   lokálny počítač pri vývoji; vypnúť sa dá v config.php (app.force_https),
+   ak by hosting HTTPS naozaj nemal. */
+if (PHP_SAPI !== 'cli' && cfg('app.force_https', true)) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443)
+        || (($_SERVER['REQUEST_SCHEME'] ?? '') === 'https')
+        || (($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '') === 'on')
+        || str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), 'https');
+    $hostOnly = strtolower(explode(':', (string)($_SERVER['HTTP_HOST'] ?? ''))[0]);
+    $local = $hostOnly === '' || $hostOnly === 'localhost' || str_starts_with($hostOnly, '127.')
+        || $hostOnly === '[::1]' || str_ends_with($hostOnly, '.local') || str_ends_with($hostOnly, '.test');
+    /* Poistka proti nekonečnému presmerovaniu: keď hosting HTTPS ukončuje
+       na proxy a PHP sa o ňom nedozvie, po prvom pokuse sa už
+       nepresmerováva (inak by sa do systému nedalo dostať). */
+    if (!$isHttps && !$local && empty($_COOKIE['rga_hr'])) {
+        setcookie('rga_hr', '1', ['expires' => time() + 600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+        /* Meno servera z hlavičky sa prijme len ako platný názov domény. */
+        $target = preg_match('/^[a-z0-9.-]{1,253}$/', $hostOnly) ? $hostOnly
+                : strtolower((string)($_SERVER['SERVER_NAME'] ?? ''));
+        header('Location: https://' . $target . ($_SERVER['REQUEST_URI'] ?? '/'), true, 302);
+        exit;
     }
 }
 
@@ -133,6 +169,19 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
         $_SESSION['started'] = time();
     }
+}
+
+/* Priečinok storage/ (prílohy, zálohy, importy) sa nesmie dať stiahnuť
+   cez web ani vtedy, keď na hostingu leží vo webovom priečinku. */
+if (PHP_SAPI !== 'cli' && is_dir(dirname(__DIR__) . '/storage')) {
+    Updater::protect(dirname(__DIR__) . '/storage');
+}
+
+/* Každý odoslaný formulár musí niesť bezpečnostný token – overuje sa tu,
+   pre celý systém naraz. Jednotlivé stránky ho overujú ešte samy; toto je
+   poistka pre prípad, že by to niektorá nová obrazovka zabudla. */
+if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    csrf_verify();
 }
 
 // automatické odhlásenie po nečinnosti

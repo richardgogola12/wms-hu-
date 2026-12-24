@@ -70,6 +70,11 @@ final class Auth
             ]);
             if (random_int(1, 100) === 1) {
                 DB::q('DELETE FROM login_attempts WHERE created_at < DATE_SUB(NOW(), INTERVAL 7 DAY)');
+                /* Ochrana osobných údajov: IP adresa a prehliadač v auditnom
+                   denníku slúžia na dohľadanie zneužitia účtu. Po roku sa
+                   z neho vymažú – záznam o tom, kto čo zmenil, zostáva. */
+                DB::q("UPDATE audit_log SET ip_address = '', user_agent = ''
+                       WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 YEAR) AND (ip_address <> '' OR user_agent <> '')");
             }
         } catch (Throwable $e) {
             /* evidencia pokusov nesmie zhodiť prihlasovanie */
@@ -209,6 +214,9 @@ final class Auth
      */
     public static function register(array $in): array
     {
+        if (!registration_open()) {
+            return ['ok' => false, 'error' => 'Registrácia nie je povolená.'];
+        }
         $username = trim((string)($in['username'] ?? ''));
         $email    = trim((string)($in['email'] ?? ''));
         $fullName = trim((string)($in['full_name'] ?? ''));
@@ -226,8 +234,8 @@ final class Auth
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['ok' => false, 'error' => 'Neplatný e-mail.'];
         }
-        if (strlen($pass) < 8) {
-            return ['ok' => false, 'error' => 'Heslo musí mať aspoň 8 znakov.'];
+        if (($pwErr = PasswordReset::validate($pass)) !== '') {
+            return ['ok' => false, 'error' => $pwErr];
         }
         if ($pass !== $pass2) {
             return ['ok' => false, 'error' => 'Heslá sa nezhodujú.'];

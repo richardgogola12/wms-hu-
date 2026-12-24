@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Tlač inventúry – dva papiere:
  *
@@ -72,6 +73,7 @@ $self  = static fn(array $q): string => url('inventory_print', ['id' => $id] + $
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title><?= h($title) ?></title>
 <style>
 @page { size: A4 <?= $t === 'result' ? 'landscape' : 'portrait' ?>; margin: 10mm 10mm 12mm; }
@@ -125,6 +127,7 @@ tfoot td{font-weight:700;background:#f2f4f6}
 
   <div class="head">
     <div>
+      <?= print_brand() ?>
       <h1><?= h($title) ?></h1>
       <div class="sub">
         <?= h((string)$co['name']) ?> · sklad <?= h((string)$inv['wh_code']) ?> – <?= h((string)$inv['wh_name']) ?><br>

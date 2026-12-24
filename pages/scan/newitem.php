@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Terminál – rýchle založenie skladovej karty (keď príde neznámy tovar) */
 Auth::require('product.edit');
 $cid = Auth::companyId();

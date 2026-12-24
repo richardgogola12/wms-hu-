@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Tlač regálových etikiet lokácií s čiarovým kódom pre terminál */
 Auth::require('warehouse.view');
 $cid = Auth::companyId();
@@ -63,6 +64,7 @@ $cfg = ['s' => ['cols' => 3, 'bh' => 9.0,  'mod' => 0.26, 'code' => 15],
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title>Etikety lokácií – <?= h((string)$wh['code']) ?></title>
 <style>
 @page { size: A4 portrait; margin: 8mm; }

@@ -368,13 +368,13 @@ tbody tr:nth-child(even){background:#fafbfc}
 <h1 id="inštalácia" class="chapter">2. Inštalácia</h1>
 <h2 id="nová-inštalácia">2.1 Nová inštalácia</h2>
 <p><strong>1. Databáza.</strong> Vytvorte prázdnu databázu a naimportujte schému:</p>
-<pre class="bash"><code>mysql -u root -p -e &quot;CREATE DATABASE wms_helios
+<pre class="bash"><code>mysql -u root -p -e &quot;CREATE DATABASE rga_wms
       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci&quot;
-mysql -u root -p wms_helios &lt; install/schema.sql</code></pre>
+mysql -u root -p rga_wms &lt; install/schema.sql</code></pre>
 <p><strong>2. Nastavenia.</strong> Otvorte <code>config.php</code> a doplňte prístup k databáze:</p>
 <pre class="php"><code>&#39;db&#39; =&gt; [
     &#39;host&#39; =&gt; &#39;localhost&#39;,
-    &#39;name&#39; =&gt; &#39;wms_helios&#39;,
+    &#39;name&#39; =&gt; &#39;rga_wms&#39;,
     &#39;user&#39; =&gt; &#39;wms&#39;,
     &#39;pass&#39; =&gt; &#39;heslo&#39;,
 ],</code></pre>
@@ -394,7 +394,7 @@ mysql -u root -p wms_helios &lt; install/schema.sql</code></pre>
 <p>Po nahratí novej verzie kódu treba <strong>vždy</strong> spustiť migrácie databázy:</p>
 <pre class="bash"><code>php tools/backup.php            # najprv záloha
 php tools/check_db.php          # vypíše, ktoré migrácie chýbajú
-mysql -u root -p wms_helios &lt; install/migrate_00X_….sql</code></pre>
+mysql -u root -p rga_wms &lt; install/migrate_00X_….sql</code></pre>
 <p>Migrácie sú nezávislé, bezpečné na opakované spustenie a spúšťajú sa v poradí od 001. Prehľad je v prílohe B.</p>
 <blockquote>
 <p><strong>Čo sa stane, keď na migráciu zabudnete.</strong> Aplikácia to rozpozná sama a namiesto chybovej stránky zobrazí zoznam chýbajúcich migrácií aj s príkazmi na ich spustenie. Nehrozí teda tichá strata dát – len sa nedostanete ďalej, kým ich nespustíte.</p>
@@ -524,7 +524,7 @@ chown -R www-data:www-data storage/</code></pre>
 <p>Nad stromom je políčko <strong>Hľadať v strome</strong>. Pri písaní sa vetvy s nájdenými položkami samy otvoria, Enter skočí na prvú nájdenú a Esc hľadanie zruší. Pri dvadsiatich obrazovkách je to rýchlejšie než klikanie.</p>
 <p>Dole sú štyri ikony: <em>Sprievodca</em>, <em>Príručka</em>, <em>Terminál</em> a <em>Môj profil</em>. Tlačidlo <strong>Strom</strong> v páse kariet celý panel schová, keď treba na mriežku viac miesta.</p>
 <h2 id="pás-kariet">4.2 Pás kariet</h2>
-<p>Hore je <strong>pás kariet</strong> – rovnaké ovládanie, aké poznáte z Heliosu. Karty sú štyri a vždy v tom istom poradí:</p>
+<p>Hore je <strong>pás kariet</strong> – prehľadné ovládanie. Karty sú štyri a vždy v tom istom poradí:</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -538,7 +538,7 @@ chown -R www-data:www-data storage/</code></pre>
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>HELIOS</strong></td>
+<td><strong>RGA WMS</strong></td>
 <td>samotný program – nástenka, sprievodca, príručka, terminál, prepnutie spoločnosti, odhlásenie</td>
 </tr>
 <tr class="even">
@@ -1378,14 +1378,14 @@ Množ.:  40 ks           (1/12)
 <h2 id="databáza">19.1 Databáza</h2>
 <pre class="php"><code>&#39;db&#39; =&gt; [
     &#39;host&#39;    =&gt; &#39;localhost&#39;,
-    &#39;name&#39;    =&gt; &#39;wms_helios&#39;,
+    &#39;name&#39;    =&gt; &#39;rga_wms&#39;,
     &#39;user&#39;    =&gt; &#39;wms&#39;,
     &#39;pass&#39;    =&gt; &#39;heslo&#39;,
     &#39;charset&#39; =&gt; &#39;utf8mb4&#39;,
 ],</code></pre>
 <h2 id="aplikácia">19.2 Aplikácia</h2>
 <pre class="php"><code>&#39;app&#39; =&gt; [
-    &#39;name&#39;            =&gt; &#39;HELIOS WMS&#39;,
+    &#39;name&#39;            =&gt; &#39;RGA WMS&#39;,
     &#39;debug&#39;           =&gt; false,   // v prevádzke vždy false
     &#39;rows_per_page&#39;   =&gt; 50,
     &#39;session_timeout&#39; =&gt; 3600 * 8,
@@ -1492,7 +1492,7 @@ php tools/backup.php --check   # overí, že posledná nie je staršia než 36 h
 <pre><code>30 2 * * * php /cesta/wms/tools/backup.php</code></pre>
 <p>Heslo sa odovzdáva cez premennú prostredia, takže sa neobjaví v zozname procesov. Staršie zálohy sa automaticky mažú podľa <code>backup.keep</code>.</p>
 <p><strong>Obnova</strong> (prepíše celú databázu):</p>
-<pre class="bash"><code>gunzip &lt; storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p wms_helios</code></pre>
+<pre class="bash"><code>gunzip &lt; storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p rga_wms</code></pre>
 <h2 id="kontrola-integrity">21.2 Kontrola integrity</h2>
 <p><em>Správa → Kontrola integrity</em> alebo <code>php tools/check_integrity.php</code>.</p>
 <p>Prepočíta stav zásob z histórie pohybov a porovná so skladovými kartami. Overuje šesť vecí: zásoby vs. pohyby, súčty dokladov, záporné zásoby, rezervácie, plnenie objednávok a osirené záznamy.</p>
@@ -1783,7 +1783,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <tbody>
 <tr class="odd">
 <td>ISDOC 6.0.1</td>
-<td>Pohoda, Money, Helios, Abra</td>
+<td>Pohoda, Money, Abra</td>
 </tr>
 <tr class="even">
 <td>XML</td>

@@ -1,12 +1,10 @@
 /* =====================================================================
-   HELIOS-STYLE WMS – téma
-   Hustý dátový vzhľad podľa Helios iNuvio: modrý top panel, stromová
-   navigácia vľavo, kompaktné mriežky, toolbar nad tabuľkou, status bar.
+   RGA WMS – základná téma
+   Hustý dátový vzhľad: stromová navigácia vľavo, kompaktné mriežky
+   a formuláre. Rozloženie obrazovky (lišta, menu) je v layout.css.
    ===================================================================== */
 :root{
-  /* Farby sú odmerané priamo zo záznamu obrazovky Helios Easy:
-     azúrový horný pruh a lišta kariet, svetlosivý pás, tmavý strom,
-     svetlomodrá hlavička mriežky a sivá plocha. */
+  /* Základné farby mriežok, formulárov a stavov. */
   --hx-azure:#0097dc;          /* horný pruh, lišta kariet */
   --hx-azure-dark:#0079b4;
   --hx-blue-dark:#1d3a52;      /* nadpisy, výrazný text */
@@ -225,7 +223,7 @@ table.hx-grid tfoot td{
   font-size:11px;font-weight:700;color:var(--hx-blue-dark);text-transform:uppercase;
   width:auto;padding:0 6px;margin:0;letter-spacing:.5px;
 }
-/* Helios číslu je oddiely formulára – „(1) Základné údaje", „(2) Ceny" –
+/* Oddiely formulára sú očíslované – „(1) Základné údaje", „(2) Ceny" –
    aby sa dalo po telefóne povedať, kde má človek niečo prepísať.
    Čísla idú zhora nadol v poradí, v akom sú oddiely napísané. */
 .hx-panel-body{counter-reset:hx-sec}
@@ -373,7 +371,7 @@ table.hx-grid tfoot td{
 /* =====================================================================
    PÁS KARIET (ribbon)
 
-   Rovnaká logika ako v Heliose: vodorovné karty, pod nimi skupiny
+   Vodorovné karty, pod nimi skupiny
    tlačidiel oddelené zvislou čiarou, každá skupina má dole svoj názov.
    Prvé tlačidlo skupiny je veľké (ikona nad textom), ostatné malé
    v stĺpcoch po troch – oko tak nájde hlavnú akciu skupiny okamžite.
@@ -762,7 +760,7 @@ select.hx-sel-native{
 /* =====================================================================
    PREPÍNACIE KARTY FORMULÁRA (hx-sheet)
 
-   Dlhý formulár rozdelený na karty – ako vlastnosti v Heliose alebo
+   Dlhý formulár rozdelený na karty – ako okno vlastností vo
    Windows. Na obrazovke je naraz jeden okruh údajov, nie všetko naraz.
    Používa sa aj v modálnom okne, preto sa nič nepočíta skriptom: karty
    sú obyčajné tlačidlá a stránky obyčajné bloky.

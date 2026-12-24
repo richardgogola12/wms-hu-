@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Tri formáty, každý na iný účel:
  *
  *   ISDOC    slovenský/český štandard pre faktúry a dodacie listy,
- *            prečíta ho Pohoda, Money, Helios aj Abra
+ *            prečíta ho Pohoda, Money aj Abra
  *   XML      vlastná štruktúra so všetkým, čo o doklade vieme –
  *            na mieru pre účtovníka, ktorý si napíše prevod
  *   CSV      jednoduchý riadkový výpis pre tých, čo si to chcú

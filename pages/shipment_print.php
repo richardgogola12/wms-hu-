@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Baliaci list zásielky (A4 na výšku).
  *
@@ -32,6 +33,7 @@ $totalWeight = (float)$ship['weight_kg'] > 0
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title>Baliaci list <?= h((string)$ship['number']) ?></title>
 <style>
 @page { size: A4 portrait; margin: 12mm; }
@@ -71,6 +73,7 @@ tfoot td { font-weight:700; background:#f6f8fa }
   <a href="<?= url('shipment_view', ['id' => $id]) ?>">Späť na zásielku</a>
 </div>
 
+<?= print_brand() ?>
 <h1>Baliaci list <?= h((string)$ship['number']) ?></h1>
 <div class="sub">
   <?= h(Shipments::statusName((string)$ship['status'])) ?>

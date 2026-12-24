@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Terminál – rýchle založenie lokácie priamo pri regáli */
 Auth::require('warehouse.edit');
 $cid = Auth::companyId();

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Terminál – objednávky u dodávateľa.
  * Skladník vidí, čo má prísť, a z objednávky vie priamo vytvoriť príjemku,

@@ -1,4 +1,4 @@
-<div class="hx-panel">
+<?php defined('WMS_BOOTSTRAPPED') || exit; ?><div class="hx-panel">
   <div class="text-center p-5">
     <i class="fa-solid fa-shield-virus" style="font-size:56px;color:#c0392b"></i>
     <h4 class="mt-3">Prístup zamietnutý</h4>

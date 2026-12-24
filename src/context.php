@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Pracovný sklad – kontext, v ktorom beží celý systém.
  *
- * V Heliose si človek vyberie sklad a všetko ostatné sa mu podľa neho
+ * Človek si vyberie sklad a všetko ostatné sa mu podľa neho
  * zúži: stav, doklady, inventúry, objednávky. Je to podstatne menej
  * klikania než vyberať sklad na každej obrazovke zvlášť, a hlavne sa
  * tým nedá omylom vydať z nesprávneho skladu.

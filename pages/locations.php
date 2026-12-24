@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid  = Auth::companyId();
 /* Lokácie patria skladu z pätičky. Odkaz zo zoznamu skladov (?wh=)
    sklad v pätičke prepne – a adresa sa hneď očistí, aby neskoršia

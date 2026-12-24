@@ -1,7 +1,7 @@
 /* =====================================================================
    MRIEŽKA – triedenie, filtre, výber stĺpcov, zoskupovanie
 
-   V Heliose je mriežka to, v čom používateľ strávi väčšinu času, preto
+   Mriežka je to, v čom používateľ strávi väčšinu času, preto
    vie viac než len zobraziť riadky. Toto rozšírenie dorobí to isté
    nad každou tabuľkou `.hx-grid` v systéme – stránky sa nemuseli meniť.
 
@@ -132,7 +132,7 @@
     return { n: null, s: fold(t) };
   }
 
-  /* Spôsoby porovnania v riadku filtrov – rovnaká zostava ako v Heliose.
+  /* Spôsoby porovnania v riadku filtrov – rovnaká zostava na každej obrazovke.
      Prvý je predvolený, pretože používateľ najčastejšie píše začiatok
      kódu alebo názvu. */
   var OPS = [
@@ -280,7 +280,7 @@
     });
 
     /* ---------- filtre: riadok operátorov + riadok hodnôt ----------
-       Helios dáva nad každý stĺpec voľbu, ako sa má hodnota porovnávať,
+       Nad každým stĺpcom je voľba, ako sa má hodnota porovnávať,
        a pod ňu políčko na hodnotu.
 
        Keď mriežka filtruje na serveri, oba riadky už v hlavičke sú –
@@ -440,8 +440,7 @@
     /* ---------- označený riadok ----------
        Pás kariet potrebuje vedieť, s ktorým riadkom má pracovať, keď
        používateľ stlačí Oprava alebo Zrušiť. Riadok sa označí kliknutím,
-       šípkami hore/dole sa posúva a Enter otvorí jeho opravu – rovnako
-       ako v Heliose. */
+       šípkami hore/dole sa posúva a Enter otvorí jeho opravu. */
     function select(i, scroll) {
       if (i < 0 || i >= rows.length) { return; }
       rows.forEach(function (r) { r.classList.remove('hx-gx-sel'); });
@@ -1023,7 +1022,7 @@
     }
 
     /* ---------- graf z mriežky ----------
-       Helios vie z prehľadu spraviť graf. Tu to robíme bez knižnice:
+       Z prehľadu sa dá spraviť graf – bez knižnice:
        stĺpce sa kreslia priamo do SVG. Berie sa prvý textový stĺpec ako
        popis a vybraný číselný stĺpec ako hodnota; keď je riadkov veľa,
        zobrazí sa prvých dvadsať podľa veľkosti, zvyšok ako „ostatné". */

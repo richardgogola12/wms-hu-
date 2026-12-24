@@ -3,9 +3,9 @@
 --   · slepá inventúra (skladník nevidí systémový stav)
 --   · okamžitá platnosť zmeny práv bez odhlásenia
 --   · obmedzenie prihlasovania podľa IP adresy
---     mysql -u root -p wms_helios < install/migrate_008_operations2.sql
+--     mysql -u root -p rga_wms < install/migrate_008_operations2.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 ALTER TABLE `inventories`
   ADD COLUMN `is_blind` TINYINT(1) NOT NULL DEFAULT 0 AFTER `status`;

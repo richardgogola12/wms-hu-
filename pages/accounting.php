@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Export dokladov do účtovníctva.
  *
@@ -170,7 +171,7 @@ include __DIR__ . '/../views/header.php';
     znova, keď účtovník vypýta opravu. Čo sa už meniť nemá, zavrite
     <a href="<?= url('company') ?>">uzávierkou obdobia</a>; tá realizáciu aj storno
     starších dokladov skutočne zastaví.
-    <br><strong>ISDOC</strong> prečíta Pohoda, Money, Helios aj Abra.
+    <br><strong>ISDOC</strong> prečíta Pohoda, Money aj Abra.
     <strong>XML</strong> obsahuje všetko vrátane šarží a zliav, keď si účtovník
     píše prevod na mieru. <strong>CSV</strong> má stredníky a desatinné čiarky,
     takže sa v slovenskom Exceli otvorí rovno do stĺpcov.

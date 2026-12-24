@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid     = Auth::companyId();
 /* Sklad je ten z pätičky – vlastný výber skladu tu už nie je. */
 $whId    = Context::warehouseId();

@@ -1,8 +1,8 @@
 -- =====================================================================
 -- MIGRÁCIA 005 – objednávky u dodávateľa
---     mysql -u root -p wms_helios < install/migrate_005_orders.sql
+--     mysql -u root -p rga_wms < install/migrate_005_orders.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 CREATE TABLE IF NOT EXISTS `orders` (
   `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,

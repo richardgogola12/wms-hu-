@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Aktualizácia systému z GitHubu – len pre správcu systému.
  * Logika je v src/updater.php, tu je len obrazovka.
@@ -15,6 +16,10 @@ if (!Auth::isSuperadmin()) {
 
 $bdir = Updater::root() . '/storage/backups';
 
+/* Po aktualizácii zo staršej verzie (ktorá ešte nevedela upratať) zmaže
+   súbory kódu, ktoré nová verzia už nemá. */
+Updater::cleanupObsolete();
+
 /* ---------- stiahnutie zálohy ---------- */
 if (get_str('download') !== '') {
     $name = basename(get_str('download'));
@@ -28,6 +33,20 @@ if (get_str('download') !== '') {
     header('Content-Length: ' . filesize($file));
     readfile($file);
     exit;
+}
+
+/* ---------- zmazanie zálohy ---------- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'delbackup') {
+    csrf_verify();
+    $name = basename(post_str('name'));
+    $file = $bdir . '/' . $name;
+    if (preg_match('/^(subory|databaza)_[\w.\-]+\.(zip|sql\.gz)$/', $name) && is_file($file) && @unlink($file)) {
+        Audit::log('SYSTEM', 0, 'BACKUP_DELETE', 'Zmazaná záloha ' . $name);
+        flash('success', 'Záloha ' . h($name) . ' bola zmazaná.');
+    } else {
+        flash('danger', 'Zálohu sa nepodarilo zmazať.');
+    }
+    redirect(url('update'));
 }
 
 /* ---------- inštalácia ---------- */
@@ -162,8 +181,14 @@ include __DIR__ . '/../views/header.php';
           <div class="hx-kv">
             <span><i class="fa-solid fa-<?= str_starts_with($b['name'], 'databaza') ? 'database' : 'file-zipper' ?>"></i>
               <?= h($b['name']) ?></span>
-            <b><?= h(Updater::size((float)$b['size'])) ?> ·
-              <a href="<?= url('update', ['download' => $b['name']]) ?>">stiahnuť</a></b>
+            <b class="d-flex align-items-center gap-2"><?= h(Updater::size((float)$b['size'])) ?> ·
+              <a href="<?= url('update', ['download' => $b['name']]) ?>">stiahnuť</a> ·
+              <form method="post" action="<?= url('update') ?>" class="d-inline"
+                    onsubmit="return confirm('Natrvalo zmazať zálohu <?= h($b['name']) ?>?');">
+                <?= csrf_field() ?><input type="hidden" name="act" value="delbackup">
+                <input type="hidden" name="name" value="<?= h($b['name']) ?>">
+                <button class="btn btn-link btn-sm p-0 text-danger">zmazať</button>
+              </form></b>
           </div>
         <?php endforeach; ?>
         <div class="text-muted small mt-2">

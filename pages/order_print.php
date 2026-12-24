@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /* Tá istá tlačová zostava slúži obom typom objednávky – u dodávateľa
    aj od odberateľa. Líšia sa len nadpisom, farbou a tým, čia adresa je
    na doklade; rozloženie a prepočet DPH sú rovnaké. */
@@ -60,6 +61,7 @@ $accent = $isSale ? '#1a6fa8' : '#6a3fa0';
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title><?= h($docLabel) ?> <?= h((string)$ord['number']) ?></title>
 <style>
 @page { size: A4 portrait; margin: 12mm 11mm 14mm; }
@@ -151,6 +153,7 @@ table.items tbody tr{page-break-inside:avoid}
 
   <div class="hd">
     <div>
+      <?= print_brand() ?>
       <div class="doc-kind"><?= h($docLabel) ?></div>
       <div class="doc-sub">u dodávateľa · <?= h(Orders::statusName((string)$ord['status'])) ?></div>
       <div class="doc-no"><?= h((string)$ord['number']) ?></div>
@@ -269,7 +272,7 @@ table.items tbody tr{page-break-inside:avoid}
 
   <div class="ft">
     <span><?= h((string)($co['name'] ?? '')) ?> · Objednávka <?= h((string)$ord['number']) ?></span>
-    <span>Vytlačené <?= h(date('d.m.Y H:i')) ?> · <?= h(cfg('app.name')) ?></span>
+    <span>Vytlačené <?= h(date('d.m.Y H:i')) ?> · <?= h(app_name()) ?></span>
   </div>
 </div>
 </body>

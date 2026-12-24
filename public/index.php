@@ -156,7 +156,7 @@ try {
         $FATAL_TITLE = 'Chyba aplikácie';
         $FATAL_LEAD  = 'Stránku sa nepodarilo zobraziť.';
     }
-    $FATAL_DETAIL = cfg('app.debug', false)
+    $FATAL_DETAIL = cfg('app.debug', false) && Auth::isSuperadmin()
         ? $e->getMessage() . "\n\n" . $e->getFile() . ':' . $e->getLine() . "\n\n" . $e->getTraceAsString()
         : '';
     require __DIR__ . '/../views/fatal.php';

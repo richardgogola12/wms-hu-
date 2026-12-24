@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Spoločný vzhľad obrazoviek pred prihlásením: prihlásenie, zabudnuté
  * heslo, nové heslo a registrácia. Vľavo tmavý pás s názvom systému
@@ -13,27 +14,25 @@ declare(strict_types=1);
 
 function auth_open(string $title, string $heading, string $lead = '', bool $wide = false): void
 {
-    $app = (string)cfg('app.name', 'WMS');
+    $app = (string)app_name();
     ?><!DOCTYPE html>
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= h($title) ?> – <?= h($app) ?></title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap" rel="stylesheet">
-<link href="<?= asset('assets/css/helios.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/fontawesome/css/all.min.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/fonts/fonts.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/css/base.css') ?>" rel="stylesheet">
 <link href="<?= asset('assets/css/layout.css') ?>" rel="stylesheet">
 </head>
 <body class="hx-auth">
 <div class="hx-auth-wrap">
   <aside class="hx-auth-side">
-    <div class="hx-auth-brand"><i class="fa-solid fa-boxes-stacked"></i> <?= h($app) ?></div>
+    <div class="hx-auth-brand"><img src="assets/img/icon.svg" alt="" width="34" height="34"> <?= h($app) ?></div>
 
     <div class="hx-auth-tag" aria-hidden="true">
       <div class="hx-auth-tag-top"><span>Skladové hospodárstvo</span><span>v<?= h(app_version()) ?></span></div>
@@ -57,9 +56,15 @@ function auth_close(): void
 {
     ?>
       </div>
+      <nav class="hx-auth-legal" aria-label="Právne informácie">
+        <a href="legal.php?d=privacy">Ochrana osobných údajov</a>
+        <a href="legal.php?d=cookies">Cookies</a>
+        <a href="legal.php?d=terms">Podmienky používania</a>
+      </nav>
     </div>
   </main>
 </div>
+<?= Legal::banner() ?>
 <script>
 /* Ukázať / skryť heslo – na sklade sa často píše v rukaviciach. */
 document.querySelectorAll('[data-pw-toggle]').forEach(function (b) {

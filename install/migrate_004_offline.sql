@@ -1,9 +1,9 @@
 -- =====================================================================
 -- MIGRÁCIA 004 – odolnosť terminálu voči výpadku signálu
 -- Tokeny skenov: server rozpozná zopakovaný sken a nezapočíta ho dvakrát.
---     mysql -u root -p wms_helios < install/migrate_004_offline.sql
+--     mysql -u root -p rga_wms < install/migrate_004_offline.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 CREATE TABLE IF NOT EXISTS `scan_tokens` (
   `token`      CHAR(16)     NOT NULL,

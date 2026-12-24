@@ -3,9 +3,9 @@
 --   · hlavný dodávateľ na karte tovaru
 --   · viac čiarových kódov na kartu (kartón, balenie, kód dodávateľa)
 --   · cenník dodávateľov s históriou
---     mysql -u root -p wms_helios < install/migrate_006_purchasing.sql
+--     mysql -u root -p rga_wms < install/migrate_006_purchasing.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 ALTER TABLE `products`
   ADD COLUMN `default_supplier_id` INT UNSIGNED NULL DEFAULT NULL AFTER `max_stock`,

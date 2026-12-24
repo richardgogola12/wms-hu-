@@ -1,4 +1,5 @@
 <?php
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Layout terminálu – hlavička obrazovky.
  * Premenné:
@@ -20,6 +21,7 @@ $SC_FILTER = $SC_FILTER ?? null;
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('../') ?>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f1f3f4">
 <meta name="mobile-web-app-capable" content="yes">

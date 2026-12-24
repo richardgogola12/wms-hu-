@@ -7,9 +7,9 @@
 --   · veľkosť balenia na karte tovaru
 --   · expirácia šarže na skladovej karte (FEFO)
 --
---     mysql -u root -p wms_helios < install/migrate_003_operations.sql
+--     mysql -u root -p rga_wms < install/migrate_003_operations.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 ALTER TABLE `users`
   ADD COLUMN `locked_until` DATETIME NULL DEFAULT NULL AFTER `failed_logins`;

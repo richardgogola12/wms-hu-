@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid = Auth::companyId();
 $uid = Auth::id();
 
@@ -35,8 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $u = DB::one('SELECT password_hash FROM users WHERE id = :i', ['i' => $uid]);
         if (!$u || !password_verify($old, (string)$u['password_hash'])) {
             flash('danger', 'Súčasné heslo nie je správne.');
-        } elseif (strlen($new) < 8) {
-            flash('danger', 'Nové heslo musí mať aspoň 8 znakov.');
+        } elseif (($pwErr = PasswordReset::validate($new)) !== '') {
+            flash('danger', h($pwErr));
         } elseif ($new !== $new2) {
             flash('danger', 'Nové heslá sa nezhodujú.');
         } else {

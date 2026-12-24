@@ -1,9 +1,9 @@
 -- =====================================================================
 -- MIGRÁCIA 007 – prístup používateľa na konkrétne sklady
 -- Bez pridelenia vidí používateľ všetky sklady spoločnosti (ako doteraz).
---     mysql -u root -p wms_helios < install/migrate_007_warehouse_access.sql
+--     mysql -u root -p rga_wms < install/migrate_007_warehouse_access.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 ALTER TABLE `user_companies`
   ADD COLUMN `restrict_warehouses` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_default`;

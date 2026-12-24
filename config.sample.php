@@ -2,20 +2,20 @@
 /* VZOR NASTAVENIA – skopírujte ako config.php a doplňte údaje.
    Aktualizácia config.php nikdy neprepíše. */
 /**
- * WMS Helios-style – konfigurácia
+ * RGA WMS – konfigurácia
  * Uprav podľa svojho servera.
  */
 return [
     'db' => [
         'host'    => '127.0.0.1',
         'port'    => 3306,
-        'name'    => 'wms_helios',
+        'name'    => 'rga_wms',
         'user'    => 'root',
         'pass'    => '',
         'charset' => 'utf8mb4',
     ],
     'app' => [
-        'name'            => 'HELIOS WMS',
+        'name'            => 'RGA WMS',
         'version'         => '1.0.0',
         /* Podrobný výpis chyby aj so stopou zásobníka. Na ostrom
            serveri musí zostať vypnutý – výpis obsahuje SQL aj hodnoty
@@ -28,7 +28,8 @@ return [
         'rows_per_page'   => 50,
         'session_name'    => 'WMSSESSID',
         'session_timeout' => 3600 * 8,      // 8 hodín
-        'allow_register'  => true,          // povoliť verejnú registráciu
+        'force_https'     => true,          // http:// sa presmeruje na https://
+        'allow_register'  => false,         // registrácia je možná len pri prvom spustení (prázdny systém)
         'date_format'     => 'd.m.Y',
         'datetime_format' => 'd.m.Y H:i',
     ],
@@ -72,6 +73,17 @@ return [
         // Kam chodia upozornenia na chyby aplikácie (tools/notify_errors.php).
         // Prázdne = použije sa 'from'. Patrí sem adresa toho, kto chyby rieši.
         'admin_to' => '',
+    ],
+
+    /* Prevádzkovateľ systému – zobrazí sa na stránkach Ochrana osobných
+       údajov, Cookies a Podmienky používania. Prázdne = údaje prvej
+       spoločnosti v systéme. */
+    'legal' => [
+        'operator' => '',   // napr. 'RGA s.r.o.'
+        'address'  => '',   // ulica, PSČ, mesto
+        'ico'      => '',
+        'email'    => '',   // kontakt pre otázky k osobným údajom
+        'phone'    => '',
     ],
 
     /* Aktualizácia systému z GitHubu (Správa systému → Aktualizácia systému). */

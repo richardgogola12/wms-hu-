@@ -1,4 +1,5 @@
 <?php
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Layout terminálu – päta s prihláseným používateľom a skladom + prekryv kamery */
 $SC_CAMERA = $SC_CAMERA ?? false;
 $SC_FOOT   = $SC_FOOT   ?? true;
@@ -31,6 +32,7 @@ $whRow     = scan_wh_row();
 </div>
 <?php endif; ?>
 
+<?= Legal::banner('../') ?>
 <script src="assets/scan.js"></script>
 </body>
 </html>

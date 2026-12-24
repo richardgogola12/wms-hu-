@@ -1,4 +1,5 @@
 <?php
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** @var string $PAGE_TITLE */
 $PAGE_TITLE   = $PAGE_TITLE ?? 'Prehľad';
 $CURRENT_PAGE = $CURRENT_PAGE ?? '';
@@ -20,20 +21,19 @@ if (is_fragment()) {
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($PAGE_TITLE) ?> – <?= h(cfg('app.name')) ?></title>
+<title><?= h($PAGE_TITLE) ?> – <?= h(app_name()) ?></title>
 <?php /* Skripty potrebujú token aj na stránkach, kde nie je žiadny formulár. */ ?>
 <meta name="csrf" content="<?= h(csrf_token()) ?>">
 <meta name="page" content="<?= h($CURRENT_PAGE) ?>">
 <?php /* Nastavenie mriežok ide rovno so stránkou – keby si ho skript
          doťahoval až po načítaní, stĺpce by na okamih preblikli. */ ?>
 <script>window.HX_GRID_STATE = <?= json_encode(Settings::gridState(), JSON_UNESCAPED_UNICODE) ?>;</script>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap" rel="stylesheet">
-<link href="<?= asset('assets/css/helios.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/bootstrap/bootstrap.min.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/fontawesome/css/all.min.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/vendor/fonts/fonts.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/css/base.css') ?>" rel="stylesheet">
 <link href="<?= asset('assets/css/layout.css') ?>" rel="stylesheet">
 </head>
 <body data-page="<?= h($CURRENT_PAGE) ?>">
@@ -45,7 +45,7 @@ if (is_fragment()) {
   <button type="button" class="hx-tb-icon" data-side-toggle title="Skryť / ukázať menu (Ctrl+B)" aria-label="Menu">
     <i class="fa-solid fa-bars"></i></button>
   <a class="hx-brand" href="<?= url('dashboard') ?>" title="Nástenka">
-    <i class="fa-solid fa-boxes-stacked"></i> <span><?= h(cfg('app.name')) ?></span>
+    <img src="assets/img/icon.svg" alt="" width="26" height="26" class="hx-brand-ico"> <span><?= h(app_name()) ?></span>
   </a>
 
   <?php /* Pracovný sklad – podľa neho sa zužuje celý systém, preto je
@@ -267,6 +267,12 @@ if (is_fragment()) {
       <?php endforeach; ?>
     </div>
 
+    <div class="hx-side-foot">
+      <a href="legal.php?d=privacy">Ochrana osobných údajov</a>
+      <a href="legal.php?d=cookies">Cookies</a>
+      <a href="legal.php?d=terms">Podmienky používania</a>
+      <span><?= h(app_name()) ?> <?= h(app_version()) ?></span>
+    </div>
   </nav>
 
   <!-- ================= OBSAH ================= -->

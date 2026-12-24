@@ -43,7 +43,7 @@ echo "Odosielam skúšobnú správu na {$to} …\n\n";
 $t0 = microtime(true);
 $ok = Mailer::send(
     $to,
-    'Skúšobná správa – ' . cfg('app.name', 'WMS'),
+    'Skúšobná správa – ' . app_name(),
     "Toto je skúšobná správa zo skladového systému.\n\n"
     . "Ak ju čítate, odosielanie pošty je nastavené správne\n"
     . "a funguje aj obnova zabudnutého hesla.\n\n"

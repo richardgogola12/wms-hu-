@@ -19,9 +19,9 @@ Hlavné menu
 Doklad sa otvára **priamo na skenovacej obrazovke** – skladník nemusí po
 každom doklade preklikávať menu. Všetko ostatné je pod tlačidlom **Funkcie**.
 
-# HELIOS WMS – skladový systém
+# RGA WMS – skladový systém
 
-Kompletný skladový a WMS systém v štýle **Helios iNuvio**.
+Kompletný skladový a WMS systém s prehľadným ovládaním.
 PHP 8.1+ · MySQL 8 / MariaDB 10.5+ · Bootstrap 5 · bez závislostí (žiadny Composer).
 
 ---
@@ -40,15 +40,15 @@ PHP 8.1+ · MySQL 8 / MariaDB 10.5+ · Bootstrap 5 · bez závislostí (žiadny 
 mysql -u root -p < install/schema.sql
 
 # 2a. aktualizácia existujúcej inštalácie (nová inštalácia to nepotrebuje)
-mysql -u root -p wms_helios < install/migrate_001_picking.sql
-mysql -u root -p wms_helios < install/migrate_002_target_location.sql
-mysql -u root -p wms_helios < install/migrate_003_operations.sql
-mysql -u root -p wms_helios < install/migrate_004_offline.sql
-mysql -u root -p wms_helios < install/migrate_005_orders.sql
-mysql -u root -p wms_helios < install/migrate_006_purchasing.sql
-mysql -u root -p wms_helios < install/migrate_007_warehouse_access.sql
-mysql -u root -p wms_helios < install/migrate_008_operations2.sql
-mysql -u root -p wms_helios < install/migrate_009_relocation.sql
+mysql -u root -p rga_wms < install/migrate_001_picking.sql
+mysql -u root -p rga_wms < install/migrate_002_target_location.sql
+mysql -u root -p rga_wms < install/migrate_003_operations.sql
+mysql -u root -p rga_wms < install/migrate_004_offline.sql
+mysql -u root -p rga_wms < install/migrate_005_orders.sql
+mysql -u root -p rga_wms < install/migrate_006_purchasing.sql
+mysql -u root -p rga_wms < install/migrate_007_warehouse_access.sql
+mysql -u root -p rga_wms < install/migrate_008_operations2.sql
+mysql -u root -p rga_wms < install/migrate_009_relocation.sql
 
 # 2. úprava prístupových údajov
 nano config.php          # sekcia 'db'
@@ -122,7 +122,7 @@ wms/
 │   │   ├── _boot.php       stav terminálu (sklad, doklady, hľadanie kódu)
 │   │   ├── login.php · logout.php
 │   │   └── assets/         scan.css, scan.js
-│   └── assets/             helios.css, app.js
+│   └── assets/             base.css, app.js
 └── tools/
     ├── check_schema.py     kontrola schéma ↔ SQL v kóde
     └── check_app.py        kontrola routiek, práv, includov
@@ -829,7 +829,7 @@ neobjaví v zozname procesov.
 
 **Obnova** (prepíše celú databázu):
 ```bash
-gunzip < storage/backups/wms_2026-08-13_0230.sql.gz | mysql -u root -p wms_helios
+gunzip < storage/backups/wms_2026-08-13_0230.sql.gz | mysql -u root -p rga_wms
 ```
 
 ### Testovacia sada
@@ -973,7 +973,7 @@ a hotovými príkazmi** na ich spustenie.
 ```bash
 php tools/check_db.php     # vypíše, čo chýba; návratový kód 1 = nie je aktuálna
 php tools/backup.php       # záloha PRED migráciou
-mysql -u root -p wms_helios < install/migrate_00X_….sql
+mysql -u root -p rga_wms < install/migrate_00X_….sql
 ```
 
 Migrácie sú nezávislé, bezpečné na opakované spustenie a spúšťajú sa

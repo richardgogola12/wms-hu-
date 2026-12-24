@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Paletová etiketa GS1 (A5 na výšku).
  *
@@ -64,6 +65,7 @@ if (get_str('out') === 'zpl') {
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title>Paleta <?= h((string)$pal['sscc']) ?></title>
 <style>
 @page { size: A5 portrait; margin: 6mm; }
@@ -103,6 +105,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;font-size:10pt;color:#000}
   <div class="lbl">
     <div class="top">
       <div class="co">
+        <?= print_brand() ?>
         <?= h((string)($co['name'] ?? '')) ?>
         <small><?= h((string)($co['street'] ?? '')) ?>,
                <?= h((string)($co['zip'] ?? '')) ?> <?= h((string)($co['city'] ?? '')) ?></small>

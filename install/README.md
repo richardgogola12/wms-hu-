@@ -9,7 +9,7 @@ mysql -u root -p < install/wms.sql
 To je všetko. Rovnaký príkaz platí pre novú inštaláciu aj pre
 aktualizáciu z ktorejkoľvek staršej verzie:
 
-* na prázdnom serveri vytvorí databázu `wms_helios` a všetky tabuľky,
+* na prázdnom serveri vytvorí databázu `rga_wms` a všetky tabuľky,
 * na existujúcej databáze dorovná, čo chýba – stĺpce, indexy, cudzie
   kľúče aj typy, do ktorých pribudli hodnoty (napr. nový druh dokladu
   v ENUM),

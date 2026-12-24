@@ -356,6 +356,10 @@ final class Updater
 
             self::saveState(['sha' => $sha, 'version' => $newVersion, 'installed_at' => date('c'),
                              'installed_by' => Auth::id(), 'files' => $files]);
+            $obs = self::cleanupObsolete();
+            if ($obs) {
+                $step('Odstránené nepoužívané súbory kódu', true, $obs . ' súborov');
+            }
             Audit::log('SYSTEM', 0, 'UPDATE', 'Aktualizácia na verziu ' . $newVersion . ' (' . substr($sha, 0, 7) . ')');
             $ok = $res['ok'];
         } catch (Throwable $e) {
@@ -369,6 +373,37 @@ final class Updater
         }
         $step('Údržba vypnutá', true);
         return ['ok' => $ok, 'steps' => $steps];
+    }
+
+    /**
+     * Zmaže súbory kódu, ktoré nová verzia už neobsahuje (napr. premenované
+     * štýly). Berie sa zoznam súborov z poslednej inštalácie; mažú sa len
+     * .php/.css/.js v priečinkoch, ktoré patria systému – nič iné.
+     * Vráti počet zmazaných súborov.
+     */
+    public static function cleanupObsolete(): int
+    {
+        $st = self::state();
+        $files = (array)($st['files'] ?? []);
+        /* Zoznam musí patriť práve bežiacej verzii – po ručnom rozbalení
+           novšieho zipu by inak zmazal jeho nové súbory. */
+        if (!$files || (string)($st['version'] ?? '') !== app_version()) {
+            return 0;
+        }
+        $keep = array_flip($files);
+        $n = 0;
+        $dirs = ['src' => self::root() . '/src', 'pages' => self::root() . '/pages',
+                 'views' => self::root() . '/views',
+                 'public/assets/css' => self::publicDir() . '/assets/css',
+                 'public/assets/js' => self::publicDir() . '/assets/js'];
+        foreach ($dirs as $rel => $abs) {
+            foreach (glob($abs . '/*.{php,css,js}', GLOB_BRACE) ?: [] as $f) {
+                if (!isset($keep[$rel . '/' . basename($f)]) && @unlink($f)) {
+                    $n++;
+                }
+            }
+        }
+        return $n;
     }
 
     /* ------------------------------------------------------------------

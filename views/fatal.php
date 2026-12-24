@@ -1,4 +1,5 @@
 <?php
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Zrozumiteľná chybová stránka namiesto holej päťstovky.
  * Premenné: $FATAL_TITLE, $FATAL_LEAD, $FATAL_MIGRATIONS (pole), $FATAL_DETAIL
@@ -11,6 +12,7 @@ $FATAL_DETAIL = $FATAL_DETAIL ?? '';
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?php if (function_exists('favicon_tags')) { echo favicon_tags(); } ?>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= htmlspecialchars($FATAL_TITLE, ENT_QUOTES, 'UTF-8') ?></title>
 <style>
@@ -84,7 +86,7 @@ pre{padding:12px 14px;overflow:auto;margin:0 0 14px;white-space:pre-wrap}
     <?php endif; ?>
   </div>
   <div class="ft">
-    <?= htmlspecialchars((string)cfg('app.name', 'WMS'), ENT_QUOTES, 'UTF-8') ?>
+    <?= htmlspecialchars(function_exists('app_name') ? app_name() : 'RGA WMS', ENT_QUOTES, 'UTF-8') ?>
     · <?= htmlspecialchars(date('d.m.Y H:i'), ENT_QUOTES, 'UTF-8') ?>
   </div>
 </div>

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Terminál – hlavné menu.
  *
@@ -21,7 +22,7 @@ $items = [
     ['Odhlásenie',          'logout', 'logout.php',      true],
 ];
 
-$SC_TITLE  = cfg('app.name', 'WMS');
+$SC_TITLE  = app_name();
 $SC_CAMERA = false;
 include __DIR__ . '/../../views/scan_header.php';
 ?>

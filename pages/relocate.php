@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Presun materiálu medzi lokáciami v rámci skladu (plná verzia) */
 Auth::require('doc.transfer.edit');
 $cid = Auth::companyId();

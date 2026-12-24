@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid  = Auth::companyId();
 $type = get_str('type');
 if (!($type === '' || in_array($type, doc_type_codes(), true))) {

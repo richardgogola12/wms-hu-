@@ -15,7 +15,7 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../src/bootstrap.php';
 
 $missing = SchemaCheck::missing();
-$db = (string)cfg('db.name', 'wms_helios');
+$db = (string)cfg('db.name', 'rga_wms');
 
 echo "Databáza: $db\n";
 echo str_repeat('-', 66) . "\n";

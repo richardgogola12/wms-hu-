@@ -71,9 +71,9 @@ final class PasswordReset
               . 'Odkaz platí ' . $ttl . ' minút a dá sa použiť iba raz.' . "\n\n"
               . 'Ak ste o obnovu nežiadali, tento e-mail ignorujte – '
               . 'heslo zostáva nezmenené a nikto sa k účtu nedostal.' . "\n\n"
-              . cfg('app.name', 'WMS') . "\n";
+              . app_name() . "\n";
 
-        if (!Mailer::send((string)$user['email'], 'Obnova hesla – ' . cfg('app.name', 'WMS'),
+        if (!Mailer::send((string)$user['email'], 'Obnova hesla – ' . app_name(),
                           $body, (string)$user['full_name'])) {
             AppErrors::note('Obnova hesla – odoslanie zlyhalo: ' . Mailer::$lastError,
                             'src/passwordreset.php', 'MAIL');

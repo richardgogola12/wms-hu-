@@ -1,5 +1,5 @@
 -- =====================================================================
---  HELIOS WMS – jediný inštalačný súbor
+--  RGA WMS – jediný inštalačný súbor
 --
 --  Spustenie:
 --      mysql -u root -p < install/wms.sql
@@ -15,14 +15,14 @@
 -- =====================================================================
 
 -- =====================================================================
--- HELIOS-STYLE WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
+-- RGA WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
 -- =====================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE DATABASE IF NOT EXISTS `wms_helios`
+CREATE DATABASE IF NOT EXISTS `rga_wms`
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `wms_helios`;
+USE `rga_wms`;
 
 -- ---------------------------------------------------------------------
 -- 1. SPOLOČNOSTI (multi-company)
@@ -2687,4 +2687,4 @@ SET FOREIGN_KEY_CHECKS = 1;
 SELECT `co` AS `Nepodarilo sa`, `detail` AS `Čoho sa to týka`
   FROM `wms_install_log`;
 
-SELECT 'HELIOS WMS – databáza je pripravená.' AS `Hotovo`;
+SELECT 'RGA WMS – databáza je pripravená.' AS `Hotovo`;

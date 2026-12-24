@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   /* len z príkazového riadka */
 /**
  * Spoločné časti dymových testov (tools/smoke_app.php, tools/smoke_scan.php).
  *

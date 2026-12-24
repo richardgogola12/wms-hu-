@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Vytlačená obchôdzka – papier, ktorý si obsluha zoberie do skladu.
  *
@@ -19,6 +20,7 @@ $co   = Auth::company();
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title>Obchôdzka <?= h((string)$wave['number']) ?></title>
 <style>
 @page { size: A4 portrait; margin: 10mm 10mm 12mm; }
@@ -62,6 +64,7 @@ tr{page-break-inside:avoid}
 
   <div class="head">
     <div>
+      <?= print_brand() ?>
       <h1>Obchôdzka <?= h((string)$wave['number']) ?></h1>
       <div class="sub">
         <?= h((string)$co['name']) ?> · sklad <?= h((string)$wave['wh_code']) ?>

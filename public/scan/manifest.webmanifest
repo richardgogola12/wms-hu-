@@ -1,5 +1,5 @@
 {
-  "name": "WMS Terminál",
+  "name": "RGA WMS Terminál",
   "short_name": "Terminál",
   "description": "Skladový terminál – príjem, výdaj, prevody, zmena umiestnenia a kontrola zásob.",
   "start_url": "index.php",

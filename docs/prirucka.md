@@ -74,9 +74,9 @@ rozbaliť archív, vytvoriť databázu a upraviť jeden súbor s nastaveniami.
 **1. Databáza.** Vytvorte prázdnu databázu a naimportujte schému:
 
 ```bash
-mysql -u root -p -e "CREATE DATABASE wms_helios
+mysql -u root -p -e "CREATE DATABASE rga_wms
       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-mysql -u root -p wms_helios < install/schema.sql
+mysql -u root -p rga_wms < install/schema.sql
 ```
 
 **2. Nastavenia.** Otvorte `config.php` a doplňte prístup k databáze:
@@ -84,7 +84,7 @@ mysql -u root -p wms_helios < install/schema.sql
 ```php
 'db' => [
     'host' => 'localhost',
-    'name' => 'wms_helios',
+    'name' => 'rga_wms',
     'user' => 'wms',
     'pass' => 'heslo',
 ],
@@ -121,7 +121,7 @@ Po nahratí novej verzie kódu treba **vždy** spustiť migrácie databázy:
 ```bash
 php tools/backup.php            # najprv záloha
 php tools/check_db.php          # vypíše, ktoré migrácie chýbajú
-mysql -u root -p wms_helios < install/migrate_00X_….sql
+mysql -u root -p rga_wms < install/migrate_00X_….sql
 ```
 
 Migrácie sú nezávislé, bezpečné na opakované spustenie a spúšťajú sa
@@ -241,12 +241,12 @@ viac miesta.
 
 ## 4.2 Pás kariet
 
-Hore je **pás kariet** – rovnaké ovládanie, aké poznáte z Heliosu. Karty
+Hore je **pás kariet** – prehľadné ovládanie. Karty
 sú štyri a vždy v tom istom poradí:
 
 | Karta | Čo je na nej |
 |---|---|
-| **HELIOS** | samotný program – nástenka, sprievodca, príručka, terminál, prepnutie spoločnosti, odhlásenie |
+| **RGA WMS** | samotný program – nástenka, sprievodca, príručka, terminál, prepnutie spoločnosti, odhlásenie |
 | **Prehľad** | ovládanie zoznamu, ktorý máte pred sebou; na každej obrazovke rovnaké |
 | **Akcie** | to, čo vie práve táto obrazovka – tlač dokladu, etikety, terminál, súvisiace prehľady |
 | **Systém** | nastavenia a dohľad; vidí ju len ten, kto na ňu má právo |
@@ -1093,7 +1093,7 @@ Všetky nastavenia sú v jedinom súbore `config.php` v koreni projektu.
 ```php
 'db' => [
     'host'    => 'localhost',
-    'name'    => 'wms_helios',
+    'name'    => 'rga_wms',
     'user'    => 'wms',
     'pass'    => 'heslo',
     'charset' => 'utf8mb4',
@@ -1104,7 +1104,7 @@ Všetky nastavenia sú v jedinom súbore `config.php` v koreni projektu.
 
 ```php
 'app' => [
-    'name'            => 'HELIOS WMS',
+    'name'            => 'RGA WMS',
     'debug'           => false,   // v prevádzke vždy false
     'rows_per_page'   => 50,
     'session_timeout' => 3600 * 8,
@@ -1226,7 +1226,7 @@ procesov. Staršie zálohy sa automaticky mažú podľa `backup.keep`.
 **Obnova** (prepíše celú databázu):
 
 ```bash
-gunzip < storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p wms_helios
+gunzip < storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p rga_wms
 ```
 
 ## 21.2 Kontrola integrity
@@ -1570,7 +1570,7 @@ systém ukáže, čo do výberu spadá, a až potom sa súbor stiahne.
 
 | Formát | Komu |
 |---|---|
-| ISDOC 6.0.1 | Pohoda, Money, Helios, Abra |
+| ISDOC 6.0.1 | Pohoda, Money, Abra |
 | XML | účtovníkovi, ktorý si píše prevod na mieru |
 | CSV | do Excelu – stredníky a desatinné čiarky |
 

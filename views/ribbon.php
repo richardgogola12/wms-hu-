@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Ovládanie obrazovky – akcie v hlavičke stránky a nástroje nad zoznamom.
  *
@@ -8,12 +9,12 @@ declare(strict_types=1);
  *
  * Pôvodný popis pásu kariet:
  *
- * Usporiadanie je prevzaté z Heliosu: vodorovné karty, v každej skupiny
+ * Usporiadanie: vodorovné karty, v každej skupiny
  * tlačidiel oddelené zvislou čiarou a každá skupina má dole svoj názov.
  * Prvé tlačidlo skupiny je veľké s ikonou nad textom, ostatné sú malé
  * v dvoch radoch vedľa seba.
  *
- * Karty sú štyri, v rovnakom poradí ako v Heliose:
+ * Karty sú štyri, vždy v rovnakom poradí:
  *
  *   Domov    program sám – nástenka, terminál, profil, odhlásenie
  *   Prehľad  ovládanie otvorenej mriežky; na každej obrazovke rovnaké
@@ -126,7 +127,7 @@ function ribbon_screen_kind(string $page): string
 /**
  * Doplní karte „Prehľad" odkazy, ktoré sa na každej obrazovke volajú inak:
  * kam vedie Nový a odkiaľ sa berie export. Keď obrazovka takú možnosť
- * nemá, tlačidlo zostane zosvetlené – rovnako ako v Heliose.
+ * nemá, tlačidlo zostane zosvetlené.
  *
  * Stránka môže čokoľvek z toho prebiť cez `$RIBBON` (kľúče new, export,
  * export2, self).

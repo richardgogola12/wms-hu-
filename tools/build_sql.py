@@ -200,7 +200,7 @@ def main():
 
     von = []
     von.append("""-- =====================================================================
---  HELIOS WMS – jediný inštalačný súbor
+--  RGA WMS – jediný inštalačný súbor
 --
 --  Spustenie:
 --      mysql -u root -p < install/wms.sql
@@ -319,7 +319,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 SELECT `co` AS `Nepodarilo sa`, `detail` AS `Čoho sa to týka`
   FROM `wms_install_log`;
 
-SELECT 'HELIOS WMS – databáza je pripravená.' AS `Hotovo`;
+SELECT 'RGA WMS – databáza je pripravená.' AS `Hotovo`;
 """)
 
     text = '\n'.join(von)

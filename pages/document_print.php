@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid = Auth::companyId();
 $id  = get_int('id');
 
@@ -74,6 +75,7 @@ $partnerLabel = match ($type) {
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title><?= h(doc_type_name($type)) ?> <?= h((string)$doc['number']) ?></title>
 <style>
 /* =====================================================================
@@ -244,6 +246,7 @@ table.items tbody tr{page-break-inside:avoid}
   <!-- ============ HLAVIČKA ============ -->
   <div class="hd">
     <div class="hd-left">
+      <?= print_brand() ?>
       <div class="doc-kind"><?= h(doc_type_name($type)) ?></div>
       <div class="doc-sub"><?= $showPrices ? 'skladový doklad' : 'dodací list' ?> · <?= h(status_name((string)$doc['status'])) ?></div>
       <div class="doc-no"><?= h((string)$doc['number']) ?></div>
@@ -433,7 +436,7 @@ table.items tbody tr{page-break-inside:avoid}
 
   <div class="ft">
     <span><?= h((string)($co['name'] ?? '')) ?> · <?= h(doc_type_name($type)) ?> <?= h((string)$doc['number']) ?></span>
-    <span>Vytlačené <?= h(date('d.m.Y H:i')) ?> · <?= h((string)($_SESSION['full_name'] ?? '')) ?> · <?= h(cfg('app.name')) ?></span>
+    <span>Vytlačené <?= h(date('d.m.Y H:i')) ?> · <?= h((string)($_SESSION['full_name'] ?? '')) ?> · <?= h(app_name()) ?></span>
   </div>
 </div>
 <?php endforeach; ?>

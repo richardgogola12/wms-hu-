@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   /* len z príkazového riadka */
 /**
  * Spustí všetky kontroly naraz.
  *
@@ -39,7 +40,7 @@ $kontroly = [
 
 $sirka = 74;
 echo str_repeat('=', $sirka) . "\n";
-echo " HELIOS WMS – všetky kontroly\n";
+echo " RGA WMS – všetky kontroly\n";
 echo str_repeat('=', $sirka) . "\n\n";
 
 $zlyhalo = [];

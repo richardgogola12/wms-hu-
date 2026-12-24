@@ -13,8 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $res = PasswordReset::request(post_str('login'), PasswordReset::baseUrl());
     } catch (Throwable $e) {
-        /* Adresa systému nie je nastavená – odkaz by viedol nevedno kam. */
-        $res = ['ok' => false, 'message' => $e->getMessage()];
+        /* Adresa systému nie je nastavená alebo nejde pošta. Podrobnosti
+           idú do logu – návštevník nemá vidieť nastavenie servera. */
+        error_log('[WMS] obnova hesla: ' . $e->getMessage());
+        $res = ['ok' => false, 'message' => 'Obnova hesla teraz nefunguje. Obráťte sa na správcu systému.'];
     }
     if ($res['ok']) {
         $done = true;
@@ -29,8 +31,7 @@ auth_open('Zabudnuté heslo', 'Zabudnuté heslo');
 ?>
 
       <?php if ($done): ?>
-        <div class="alert alert-success hx-auth-alert">
-          <i class="bi bi-envelope-check"></i> <?= h($msg) ?>
+        <div class="alert alert-success hx-auth-alert"> <?= h($msg) ?>
         </div>
         <div class="text-muted" style="font-size:12px;line-height:1.6">
           Odkaz platí <?= (int)cfg('reset.ttl_minutes', 60) ?> minút a dá sa použiť iba raz.
@@ -41,8 +42,7 @@ auth_open('Zabudnuté heslo', 'Zabudnuté heslo');
       <?php else: ?>
 
         <?php if ($error): ?>
-          <div class="alert alert-danger hx-auth-alert">
-            <i class="bi bi-exclamation-triangle"></i> <?= h($error) ?>
+          <div class="alert alert-danger hx-auth-alert"> <?= h($error) ?>
           </div>
         <?php endif; ?>
 
@@ -56,13 +56,12 @@ auth_open('Zabudnuté heslo', 'Zabudnuté heslo');
           <div class="mb-3">
             <label class="form-label">Prihlasovacie meno alebo e-mail</label>
             <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-person"></i></span>
+              <span class="input-group-text"></span>
               <input type="text" name="login" class="form-control" required autofocus
                      value="<?= h((string)($_POST['login'] ?? '')) ?>">
             </div>
           </div>
-          <button class="hx-auth-submit">
-            <i class="bi bi-send"></i> Poslať odkaz
+          <button class="hx-auth-submit"> Poslať odkaz
           </button>
         </form>
 

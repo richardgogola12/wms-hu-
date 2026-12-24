@@ -1,12 +1,12 @@
 -- =====================================================================
--- HELIOS-STYLE WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
+-- RGA WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
 -- =====================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE DATABASE IF NOT EXISTS `wms_helios`
+CREATE DATABASE IF NOT EXISTS `rga_wms`
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `wms_helios`;
+USE `rga_wms`;
 
 DROP TABLE IF EXISTS `password_resets`;
 DROP TABLE IF EXISTS `login_attempts`;

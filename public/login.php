@@ -65,7 +65,7 @@ auth_open('Prihlásenie', 'Prihlásenie', 'Prihláste sa menom alebo e-mailom, k
         <button class="hx-auth-submit">Prihlásiť sa <i class="fa-solid fa-arrow-right-to-bracket"></i></button>
       </form>
 
-      <?php if (cfg('app.allow_register')): ?>
+      <?php if (registration_open()): ?>
         <div class="hx-auth-foot">Nemáte účet? <a href="register.php">Zaregistrujte spoločnosť</a></div>
       <?php endif; ?>
 <?php auth_close();

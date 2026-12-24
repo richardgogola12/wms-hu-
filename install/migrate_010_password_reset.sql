@@ -1,8 +1,8 @@
 -- =====================================================================
 -- MIGRÁCIA 010 – obnova zabudnutého hesla cez e-mail
---     mysql -u root -p wms_helios < install/migrate_010_password_reset.sql
+--     mysql -u root -p rga_wms < install/migrate_010_password_reset.sql
 -- =====================================================================
-USE `wms_helios`;
+USE `rga_wms`;
 
 CREATE TABLE IF NOT EXISTS `password_resets` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,

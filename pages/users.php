@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid = Auth::companyId();
 $uid = Auth::id();
 
@@ -23,8 +24,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $roleOk = (int)DB::val('SELECT COUNT(*) FROM roles WHERE id = :r AND (company_id IS NULL OR company_id = :c)',
                                ['r' => $roleId, 'c' => $cid]);
-        if ($username === '' || $email === '' || $fullName === '' || strlen($pass) < 8 || !$roleOk) {
-            flash('danger', 'Vyplňte všetky polia, heslo musí mať aspoň 8 znakov a rola musí byť platná.');
+        if ($username === '' || $email === '' || $fullName === '' || !$roleOk) {
+            flash('danger', 'Vyplňte všetky polia a vyberte platnú rolu.');
+        } elseif (($pwErr = PasswordReset::validate($pass)) !== '') {
+            flash('danger', h($pwErr));
         } elseif ((int)DB::val('SELECT COUNT(*) FROM users WHERE username = :u', ['u' => $username]) > 0) {
             flash('danger', 'Prihlasovacie meno je už obsadené.');
         } elseif ((int)DB::val('SELECT COUNT(*) FROM users WHERE email = :e', ['e' => $email]) > 0) {
@@ -212,8 +215,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                               ['u' => $userId], 0);
         $member = (int)DB::val('SELECT COUNT(*) FROM user_companies WHERE user_id = :u AND company_id = :c',
                                ['u' => $userId, 'c' => $cid]);
-        if (strlen($pass) < 8) {
-            flash('danger', 'Heslo musí mať aspoň 8 znakov.');
+        if (($pwErr = PasswordReset::validate($pass)) !== '') {
+            flash('danger', h($pwErr));
         } elseif ($super || $cudzi > 0) {
             flash('danger', 'Tomuto používateľovi heslo meniť nemôžete – '
                 . 'pracuje aj pre inú spoločnosť. Nech použije „Zabudnuté heslo".');

@@ -351,7 +351,8 @@
   var camWrap = document.getElementById('scCam');
   if (!camBtn || !camWrap || !input) return;
 
-  var CDN = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+  /* Knižnica je uložená na vlastnom serveri – žiadne sťahovanie od tretích strán. */
+  var CDN = '../assets/vendor/html5-qrcode/html5-qrcode.min.js';
   var scanner = null;
   var cameras = [];
   var camIdx = 0;

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /** Tlač etikiet na tovar s čiarovým kódom (EAN alebo kód karty) */
 Auth::require('product.view');
 $cid = Auth::companyId();
@@ -81,6 +82,7 @@ $cfg = ['s' => ['cols' => 4, 'bh' => 8.0,  'mod' => 0.24, 'name' => 7.0],
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('') ?>
 <title>Etikety tovaru</title>
 <style>
 @page { size: A4 portrait; margin: 8mm; }

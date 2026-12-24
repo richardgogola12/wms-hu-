@@ -1,4 +1,4 @@
-<?php if (is_fragment()): ?>
+<?php defined('WMS_BOOTSTRAPPED') || exit; ?><?php if (is_fragment()): ?>
   </div><?php /* .hx-frag */ ?>
 <?php return; endif; ?>
   </main>
@@ -27,7 +27,7 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="<?= asset('assets/vendor/bootstrap/bootstrap.bundle.min.js') ?>"></script>
 <script src="<?= asset('assets/js/app.js') ?>"></script>
 <script src="<?= asset('assets/js/select.js') ?>"></script>
 <script src="<?= asset('assets/js/sheet.js') ?>"></script>
@@ -35,5 +35,6 @@
 <script src="<?= asset('assets/js/modal.js') ?>"></script>
 <script src="<?= asset('assets/js/gridfilter.js') ?>"></script>
 <script src="<?= asset('assets/js/grid.js') ?>"></script>
+<?= Legal::banner() ?>
 </body>
 </html>

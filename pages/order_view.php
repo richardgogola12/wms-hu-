@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 Auth::require('order.view');
 $cid = Auth::companyId();
 $uid = Auth::id();

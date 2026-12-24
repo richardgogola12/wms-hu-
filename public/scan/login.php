@@ -41,6 +41,7 @@ try {
 <html lang="sk">
 <head>
 <meta charset="utf-8">
+<?= favicon_tags('../') ?>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#ffffff">
 <title>Prihlásenie obsluhy</title>
@@ -52,7 +53,7 @@ try {
 <body>
 
 <header class="sc-head">
-  <div class="t" style="text-align:left">Prihlásenie obsluhy</div>
+  <div class="t" style="text-align:left;display:flex;align-items:center;gap:10px"><img src="../assets/img/icon.svg" alt="" width="30" height="30" style="border-radius:7px"> Prihlásenie obsluhy</div>
 </header>
 
 <main class="sc-main">
@@ -91,10 +92,12 @@ try {
     <a class="sc-btn" style="width:45%;margin-top:24px" href="../index.php">Koniec</a>
 
     <div style="margin-top:30px;font-size:17px">
-      <?= h((string)($co['name'] ?? cfg('app.name', 'WMS'))) ?>
+      <?= h((string)($co['name'] ?? app_name())) ?>
     </div>
   </div>
 </main>
+<p class="sc-legal"><a href="../legal.php?d=privacy">Ochrana osobných údajov</a> · <a href="../legal.php?d=cookies">Cookies</a></p>
+<?= Legal::banner('../') ?>
 
 <script src="assets/scan.js"></script>
 </body>

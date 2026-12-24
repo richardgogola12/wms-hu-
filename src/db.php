@@ -33,7 +33,7 @@ final class DB
                    ladení; inak zostáva v logu servera, kde patrí. */
                 error_log('[WMS] pripojenie k databáze zlyhalo: ' . $e->getMessage());
                 http_response_code(500);
-                $detail = cfg('app.debug', false)
+                $detail = cfg('app.debug', false) && PHP_SAPI === 'cli'
                     ? '<pre>' . htmlspecialchars($e->getMessage()) . '</pre>'
                     : '<p>Podrobnosti sú v chybovom zázname servera.</p>';
                 die('<h3>Chyba pripojenia k databáze</h3>' . $detail);

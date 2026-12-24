@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 /**
  * Terminál – vybavenie pripraveného dokladu.
  * Doklad sa tu NEVYTVÁRA, iba sa fyzicky spracuje: naskenované množstvá

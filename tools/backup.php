@@ -13,7 +13,7 @@
  * podľa nastavenia 'backup.keep' v config.php.
  *
  * OBNOVA (pozor, prepíše celú databázu):
- *     gunzip < storage/backups/wms_2026-08-13_0230.sql.gz | mysql -u root -p wms_helios
+ *     gunzip < storage/backups/wms_2026-08-13_0230.sql.gz | mysql -u root -p rga_wms
  */
 declare(strict_types=1);
 
@@ -77,7 +77,7 @@ $cmd = sprintf(
     escapeshellcmd($mysqldump),
     escapeshellarg((string)($db['host'] ?? 'localhost')),
     escapeshellarg((string)($db['user'] ?? 'root')),
-    escapeshellarg((string)($db['name'] ?? 'wms_helios')),
+    escapeshellarg((string)($db['name'] ?? 'rga_wms')),
     escapeshellarg($file)
 );
 

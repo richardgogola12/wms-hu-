@@ -24,26 +24,22 @@ auth_open('Nové heslo', 'Nastavenie nového hesla', '');
 ?>
 
       <?php if ($done): ?>
-        <div class="alert alert-success hx-auth-alert">
-          <i class="bi bi-check-circle"></i> Heslo bolo zmenené.
+        <div class="alert alert-success hx-auth-alert"> Heslo bolo zmenené.
         </div>
         <p class="text-muted" style="font-size:12.5px">
           Prihláste sa menom <strong><?= h($username) ?></strong> a novým heslom.
         </p>
-        <a class="hx-auth-submit" href="login.php">
-          <i class="bi bi-box-arrow-in-right"></i> Prejsť na prihlásenie</a>
+        <a class="hx-auth-submit" href="login.php"> Prejsť na prihlásenie</a>
 
       <?php elseif (!$row): ?>
         <div class="alert alert-danger hx-auth-alert">
-          <i class="bi bi-exclamation-triangle"></i>
           Odkaz je neplatný, už bol použitý alebo mu vypršala platnosť.
         </div>
         <a class="hx-auth-submit" href="forgot.php">Vyžiadať nový odkaz</a>
 
       <?php else: ?>
         <?php if ($error): ?>
-          <div class="alert alert-danger hx-auth-alert">
-            <i class="bi bi-exclamation-triangle"></i> <?= h($error) ?>
+          <div class="alert alert-danger hx-auth-alert"> <?= h($error) ?>
           </div>
         <?php endif; ?>
 
@@ -58,7 +54,7 @@ auth_open('Nové heslo', 'Nastavenie nového hesla', '');
           <div class="mb-3">
             <label class="form-label">Nové heslo</label>
             <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-key"></i></span>
+              <span class="input-group-text"></span>
               <input type="password" name="password" class="form-control" required minlength="8"
                      autofocus autocomplete="new-password">
             </div>
@@ -69,13 +65,12 @@ auth_open('Nové heslo', 'Nastavenie nového hesla', '');
           <div class="mb-3">
             <label class="form-label">Heslo znova</label>
             <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-key-fill"></i></span>
+              <span class="input-group-text"></span>
               <input type="password" name="password2" class="form-control" required minlength="8"
                      autocomplete="new-password">
             </div>
           </div>
-          <button class="hx-auth-submit">
-            <i class="bi bi-check-lg"></i> Nastaviť heslo
+          <button class="hx-auth-submit"> Nastaviť heslo
           </button>
         </form>
       <?php endif; ?>

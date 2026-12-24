@@ -2,8 +2,10 @@
 declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
-if (!cfg('app.allow_register')) {
-    die('Registrácia je vypnutá.');
+if (!registration_open()) {
+    /* Bez prezradenia, či registrácia niekedy existovala. */
+    http_response_code(404);
+    redirect('login.php');
 }
 if (Auth::check()) {
     redirect(url('dashboard'));
@@ -24,7 +26,7 @@ require __DIR__ . '/../views/auth_shell.php';
 auth_open('Registrácia', 'Registrácia spoločnosti', 'Vytvorí sa spoločnosť, hlavný sklad, číselné rady a účet administrátora.', true);
 ?>
       <?php if ($error): ?>
-        <div class="alert alert-danger hx-auth-alert"><i class="bi bi-exclamation-triangle"></i> <?= h($error) ?></div>
+        <div class="alert alert-danger hx-auth-alert"> <?= h($error) ?></div>
       <?php endif; ?>
 
       <form method="post">
@@ -74,8 +76,7 @@ auth_open('Registrácia', 'Registrácia spoločnosti', 'Vytvorí sa spoločnosť
           </div>
         </fieldset>
 
-        <button class="hx-auth-submit">
-          <i class="bi bi-check2-circle"></i> Zaregistrovať
+        <button class="hx-auth-submit"> Zaregistrovať
         </button>
       </form>
             <div class="hx-auth-foot">Už máte účet? <a href="login.php">Prihlásiť sa</a></div>
