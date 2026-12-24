@@ -11,6 +11,28 @@ nasadenie je rozbalenie archívu.
 > migrácie, zálohy a obnova, čo sledovať a čo robiť, keď sa niečo pokazí.
 > Tento súbor je len technický rozcestník pre toho, kto systém inštaluje.
 
+### Skener pre Android (RGA WMS Skener)
+
+Zdrojové súbory aplikácie sú v priečinku `android/`. Inštalačný súbor zostaví
+GitHub sám (`.github/workflows/android.yml`) pri každej zmene v `android/` alebo
+ručne (Actions → Android skener → Run workflow) a zverejní ho ako vydanie
+`android-v<číslo>`. Stránka **Sklad → Skenery** ponúka odkaz na stiahnutie
+a aplikácie v zariadeniach sa podľa `scan/app.php` aktualizujú samy.
+
+Na zverejnenie treba v repozitári (Settings → Secrets and variables → Actions)
+dve tajomstvá: `ANDROID_KEYSTORE_BASE64` a `ANDROID_KEYSTORE_PASSWORD`. Všetky
+verzie musia byť podpísané tým istým kľúčom – inak sa aktualizácia nenainštaluje.
+Kľúč si uložte bezpečne mimo repozitára.
+
+- **Sklad → Skenery** – koľko zariadení smie mať sklad, zoznam zaregistrovaných
+  zariadení, premenovanie, blokovanie, odstránenie (uvoľní miesto).
+- **Používatelia → tlačidlo s čiarovým kódom** – čo smie používateľ v skeneri:
+  Príjem, Výdaj, Zmena umiestnenia, Kontrola, Inventúra (rola platí stále).
+- Dlaždica Inventúra sa v skeneri ukáže, len keď na sklade beží inventúra.
+- Čítačky v režime klávesnice fungujú hneď; čítačky so systémovými správami
+  (Zebra DataWedge, Honeywell, Urovo, Newland, Sunmi…) aplikácia počúva sama,
+  ďalšie sa dajú doplniť v Nastaveniach aplikácie.
+
 ### Automatická aktualizácia z GitHubu
 
 Správca systému (superadmin) má v menu používateľa a v strome *Správa systému*
