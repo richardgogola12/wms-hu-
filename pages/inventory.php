@@ -203,6 +203,8 @@ include __DIR__ . '/../views/header.php';
         <td><?= h((string)($r['closer'] ?? '—')) ?></td>
         <td>
           <a class="btn btn-sm btn-outline-primary py-0 px-1" href="<?= url('inventory_form', ['id' => $r['id']]) ?>"><i class="fa-solid fa-pen-to-square"></i></a>
+          <a class="btn btn-sm btn-outline-secondary py-0 px-1" target="_blank" title="Tlač inventúry"
+             href="<?= url('inventory_print', ['id' => $r['id'], 't' => in_array($r['status'], ['CLOSED', 'CANCELLED'], true) ? 'result' : 'count']) ?>"><i class="fa-solid fa-print"></i></a>
           <?php if ($r['status'] !== 'CLOSED' && $r['status'] !== 'CANCELLED' && Auth::can('inventory.edit')): ?>
             <button type="submit" form="cancInv<?= (int)$r['id'] ?>" class="btn btn-sm btn-outline-danger py-0 px-1"
                     data-confirm="Zrušiť inventúru <?= h($r['number']) ?>?"><i class="fa-solid fa-xmark"></i></button>

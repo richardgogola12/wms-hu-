@@ -242,6 +242,10 @@ function ribbon_grid_ctx(string $page, array $ctx): array
             $out[$k] = $ctx[$k];
         }
     }
+    /* Stránka môže všeobecné „Nový" vypnúť: $RIBBON['new'] = ''. */
+    if (array_key_exists('new', $ctx) && (string)$ctx['new'] === '') {
+        unset($out['new'], $out['modal']);
+    }
     return $out;
 }
 
@@ -549,6 +553,18 @@ function pagebar_build(string $page, array $ctx = []): array
             }
         }
         $b = ['plus', $label, $gc['new'], 'big', null, 'modal' => $gc['modal'] ?? null];
+        /* Keď stránka posiela vlastné tlačidlo s tým istým názvom
+           (napr. „Nový používateľ" otvára okno priamo na stránke), platí
+           to jej – inak by boli vedľa seba dve rovnaké tlačidlá. */
+        $norm = static fn($t): string => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string)$t)));
+        foreach ((array)($ctx['actions'] ?? []) as $g) {
+            foreach ((array)($g[1] ?? []) as $pb) {
+                if (is_array($pb) && $norm($pb[1] ?? '') === $norm($label) && empty($pb['off'])) {
+                    $b = $pb;
+                    $b[0] = 'plus';
+                }
+            }
+        }
         if ($ok($b)) {
             $out['primary'][] = $b;
         }

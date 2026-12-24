@@ -652,3 +652,15 @@ function wh_badge(?int $warehouseId = null): string
          . '<b>' . h((string)$row['code']) . '</b> ' . h((string)$row['name'])
          . ($warehouseId === null ? ' <span>· mení sa v pätičke</span>' : '') . '</div>';
 }
+
+/**
+ * Adresa súboru z public/assets s otlačkom zmeny (?v=čas úpravy).
+ * Po aktualizácii si tak prehliadač nenechá starý skript z vyrovnávacej
+ * pamäte – inak by používateľ videl opravu až po Ctrl+F5.
+ */
+function asset(string $path): string
+{
+    $file = dirname((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) . '/' . $path;
+    $v = is_file($file) ? (string)filemtime($file) : app_version();
+    return $path . '?v=' . $v;
+}

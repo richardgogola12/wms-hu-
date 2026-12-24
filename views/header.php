@@ -33,8 +33,8 @@ if (is_fragment()) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap" rel="stylesheet">
-<link href="assets/css/helios.css?v=<?= h(app_version()) ?>" rel="stylesheet">
-<link href="assets/css/layout.css?v=<?= h(app_version()) ?>" rel="stylesheet">
+<link href="<?= asset('assets/css/helios.css') ?>" rel="stylesheet">
+<link href="<?= asset('assets/css/layout.css') ?>" rel="stylesheet">
 </head>
 <body data-page="<?= h($CURRENT_PAGE) ?>">
 <a class="hx-skip" href="#hxMain">Preskočiť na obsah</a>

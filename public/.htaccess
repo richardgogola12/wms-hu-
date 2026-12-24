@@ -5,9 +5,11 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
     # blokuj priamy prístup k citlivým adresárom (ak by bol web root nad public/)
-    RewriteRule ^(src|pages|views|install|tools)/ - [F,L]
+    RewriteRule ^(src|pages|views|install|tools|storage|docs)/ - [F,L]
+    RewriteRule ^(config|config\.sample)\.php$ - [F,L]
+    RewriteRule ^(VERSION|README\.md|\.git.*)$ - [F,L]
 </IfModule>
 
-<FilesMatch "\.(sql|md|py)$">
+<FilesMatch "\.(sql|md|py|gz|flag|lock|log)$">
     Require all denied
 </FilesMatch>

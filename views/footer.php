@@ -28,12 +28,12 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="assets/js/app.js"></script>
-<script src="assets/js/select.js"></script>
-<script src="assets/js/sheet.js"></script>
-<script src="assets/js/warehouse.js"></script>
-<script src="assets/js/modal.js"></script>
-<script src="assets/js/gridfilter.js"></script>
-<script src="assets/js/grid.js"></script>
+<script src="<?= asset('assets/js/app.js') ?>"></script>
+<script src="<?= asset('assets/js/select.js') ?>"></script>
+<script src="<?= asset('assets/js/sheet.js') ?>"></script>
+<script src="<?= asset('assets/js/warehouse.js') ?>"></script>
+<script src="<?= asset('assets/js/modal.js') ?>"></script>
+<script src="<?= asset('assets/js/gridfilter.js') ?>"></script>
+<script src="<?= asset('assets/js/grid.js') ?>"></script>
 </body>
 </html>

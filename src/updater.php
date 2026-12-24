@@ -68,7 +68,22 @@ final class Updater
         if (!is_dir($d)) {
             @mkdir($d, 0770, true);
         }
+        self::protect(self::root() . '/storage');
         return $d;
+    }
+
+    /**
+     * Zakáže stiahnutie priečinka cez web. Na hostingu, kde súbory aplikácie
+     * ležia priamo vo webovom priečinku, by inak bola záloha databázy
+     * dostupná každému, kto uhádne jej meno.
+     */
+    public static function protect(string $dir): void
+    {
+        if (is_dir($dir) && !is_file($dir . '/.htaccess')) {
+            @file_put_contents($dir . '/.htaccess',
+                "# Nič z tohto priečinka sa cez web nesmie dať stiahnuť.\n"
+              . "Require all denied\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
+        }
     }
 
     public static function maintenanceFile(): string
@@ -263,6 +278,7 @@ final class Updater
             if (!is_dir($bdir)) {
                 @mkdir($bdir, 0770, true);
             }
+            self::protect(self::root() . '/storage');
             $stamp   = date('Y-m-d_His');
             $fBackup = $bdir . '/subory_' . app_version() . '_' . $stamp . '.zip';
             $nb = self::backupFiles($fBackup, $files, self::state()['files'] ?? []);
@@ -505,7 +521,7 @@ final class Updater
             }
             $body = curl_exec($ch);
             $err  = $body === false ? curl_error($ch) : '';
-            curl_close($ch);
+            unset($ch);   /* curl_close() je od PHP 8.5 zastaraná a od 8.0 nič nerobí */
             if ($fh) {
                 fclose($fh);
             }

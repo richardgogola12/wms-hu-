@@ -155,6 +155,8 @@ if ($editable && Auth::can('inventory.close')) {
     $ifA[] = ['lock', "Uzavrieť a\nzaúčtovať", '#', 'big', null, 'post' => ['act' => 'close'],
               'confirm' => 'Uzavrieť inventúru? Vytvoria sa doklady inventúrneho prebytku/manka a zrealizujú sa na sklad.'];
 }
+$ifA[] = ['print', 'Hárok na počítanie', url('inventory_print', ['id' => $id, 't' => 'count']), 'small', null, 'target' => '_blank'];
+$ifA[] = ['print', 'Inventúrny súpis', url('inventory_print', ['id' => $id, 't' => 'result']), 'small', null, 'target' => '_blank'];
 $ifA[] = ['arrow-left', 'Späť na zoznam', url('inventory'), 'small', null];
 $RIBBON['actions'] = [['Inventúra', $ifA]];
 include __DIR__ . '/../views/header.php';

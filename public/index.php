@@ -61,6 +61,7 @@ $ROUTES = [
     'movements'      => ['movements.php',      'movement.view'],
     'inventory'      => ['inventory.php',      'inventory.view'],
     'inventory_form' => ['inventory_form.php', 'inventory.view'],
+    'inventory_print'=> ['inventory_print.php','inventory.view'],
     'orders'         => ['orders.php',         'order.view'],
     'order_form'     => ['order_form.php',     'order.edit'],
     'order_view'     => ['order_view.php',     'order.view'],
