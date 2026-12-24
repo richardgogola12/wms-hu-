@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -70,6 +71,8 @@ public class SettingsActivity extends Activity {
         box.addView(label("Názov údaja s kódom (nepovinné)"));
         extra = field(prefs.extra(), InputType.TYPE_CLASS_TEXT);
         box.addView(extra);
+
+        buildTriggerAndSound(box);
 
         screen = new Switch(this);
         screen.setText("Obrazovka nezhasne, kým je skener otvorený");
@@ -248,5 +251,136 @@ public class SettingsActivity extends Activity {
         if (AppUpdater.current == this) {
             AppUpdater.current = null;
         }
+    }
+
+    /* ---------------- spúšť, režim kamery, zvuky ---------------- */
+
+    private Switch sw(String t, boolean on, android.widget.CompoundButton.OnCheckedChangeListener l) {
+        Switch w = new Switch(this);
+        w.setText(t);
+        w.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        w.setChecked(on);
+        w.setPadding(0, dp(10), 0, dp(10));
+        w.setOnCheckedChangeListener(l);
+        return w;
+    }
+
+    static String keyName(int code) {
+        switch (code) {
+            case 0: return "nenastavené";
+            case KeyEvent.KEYCODE_VOLUME_DOWN: return "Hlasitosť dole (−)";
+            case KeyEvent.KEYCODE_VOLUME_UP: return "Hlasitosť hore (+)";
+            case KeyEvent.KEYCODE_CAMERA: return "Tlačidlo fotoaparátu";
+            case KeyEvent.KEYCODE_FOCUS: return "Zaostrenie fotoaparátu";
+            case KeyEvent.KEYCODE_HEADSETHOOK: return "Tlačidlo na slúchadlách";
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return "Prehrať / pozastaviť";
+            default:
+                String n = KeyEvent.keyCodeToString(code).replace("KEYCODE_", "");
+                return n.matches("\\d+") ? "Tlačidlo č. " + n : n;
+        }
+    }
+
+    private void buildTriggerAndSound(LinearLayout box) {
+        /* ---- spúšť ---- */
+        box.addView(label("Spúšť skenera – hardvérové tlačidlo"));
+        TextView cur = text("Tlačidlo: " + keyName(prefs.triggerKey()), 18, INK, true);
+        cur.setPadding(0, dp(4), 0, dp(4));
+        box.addView(cur);
+        box.addView(button("Nastaviť tlačidlo", false, v -> {
+            TextView msg = text("Stlačte tlačidlo, ktoré má spúšťať skener – napríklad hlasitosť, bočné tlačidlo "
+                    + "alebo spúšť čítačky.\n\nSpäť = zrušiť.", 18, INK, false);
+            msg.setPadding(dp(22), dp(10), dp(22), dp(10));
+            AlertDialog d = new AlertDialog.Builder(this)
+                    .setTitle("Nastaviť spúšť")
+                    .setView(msg)
+                    .setNegativeButton("Zrušiť", null)
+                    .create();
+            d.setOnKeyListener((dlg, code, ev) -> {
+                if (code == KeyEvent.KEYCODE_BACK) {
+                    return false;
+                }
+                if (ev.getAction() != KeyEvent.ACTION_UP) {
+                    return true;
+                }
+                prefs.triggerKey(code);
+                cur.setText("Tlačidlo: " + keyName(code));
+                Sound.play(this, "ok");
+                Toast.makeText(this, "Spúšť: " + keyName(code), Toast.LENGTH_SHORT).show();
+                dlg.dismiss();
+                return true;
+            });
+            d.show();
+        }));
+        box.addView(button("Zrušiť spúšť", false, v -> {
+            prefs.triggerKey(0);
+            cur.setText("Tlačidlo: " + keyName(0));
+        }));
+        box.addView(hint("Krátke stlačenie: kamera číta, kým neprečíta kód (najviac 8 s). Podržanie: číta, kým "
+                + "tlačidlo držíte. Tlačidlo hlasitosti potom v skeneri nemení hlasitosť. Ak spúšť čítačky "
+                + "posiela kód sama (DataWedge, Honeywell), netreba ju nastavovať."));
+
+        /* ---- režim kamery ---- */
+        box.addView(label("Kamera"));
+        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+        String[] modes = {
+                "Bublina stále zobrazená, číta stále",
+                "Bublina stále zobrazená, číta len po stlačení spúšte",
+                "Kamera sa ukáže len po stlačení spúšte"};
+        for (int i = 0; i < modes.length; i++) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setId(1000 + i);
+            rb.setText(modes[i]);
+            rb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            rb.setPadding(dp(6), dp(10), 0, dp(10));
+            rg.addView(rb);
+        }
+        rg.check(1000 + prefs.camMode());
+        rg.setOnCheckedChangeListener((g, id) -> {
+            prefs.camMode(id - 1000);
+            if (id - 1000 != 2) {
+                prefs.bubbleOn(true);
+                if (bubbleSw != null) {
+                    bubbleSw.setChecked(true);
+                }
+            }
+        });
+        box.addView(rg);
+        box.addView(hint("Bez nastaveného tlačidla slúži ako spúšť ťuknutie do kamery alebo tlačidlo s fotoaparátom "
+                + "vedľa poľa na sken. „Len po stlačení“ zabráni, aby kamera prečítala susedný kód."));
+
+        /* ---- zvuky ---- */
+        box.addView(label("Zvuky a vibrácie"));
+        box.addView(sw("Zvuky", prefs.soundOn(), (b2, on) -> prefs.soundOn(on)));
+        TextView vl = text("Hlasitosť: " + prefs.soundVol() + " %", 17, INK, false);
+        box.addView(vl);
+        android.widget.SeekBar vol = new android.widget.SeekBar(this);
+        vol.setMax(90);
+        vol.setProgress(prefs.soundVol() - 10);
+        vol.setPadding(dp(8), dp(14), dp(8), dp(14));
+        vol.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar b2, int v, boolean u) {
+                vl.setText("Hlasitosť: " + (v + 10) + " %");
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar b2) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar b2) {
+                prefs.soundVol(b2.getProgress() + 10);
+                Sound.play(SettingsActivity.this, "ok");
+            }
+        });
+        box.addView(vol);
+        box.addView(sw("Vibrácie", prefs.vibrateOn(), (b2, on) -> prefs.vibrateOn(on)));
+        box.addView(sw("Klik pri stlačení spúšte", prefs.triggerClick(), (b2, on) -> prefs.triggerClick(on)));
+        box.addView(button("Vyskúšať zvuky (OK · upozornenie · chyba)", false, v -> {
+            Sound.play(this, "ok");
+            v.postDelayed(() -> Sound.play(this, "warn"), 700);
+            v.postDelayed(() -> Sound.play(this, "err"), 1400);
+        }));
+        box.addView(hint("Zvuk ide cez hlasitosť médií telefónu – keď je stlmená, skener je tichý."));
     }
 }

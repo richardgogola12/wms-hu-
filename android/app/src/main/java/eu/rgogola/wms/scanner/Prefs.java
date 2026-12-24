@@ -130,6 +130,62 @@ final class Prefs {
         p.edit().putBoolean("bMin", v).apply();
     }
 
+    /**
+     * Režim kamery: 0 = bublina stále a číta stále,
+     * 1 = bublina stále, číta len pri stlačení spúšte,
+     * 2 = kamera sa ukáže len na stlačenie spúšte.
+     */
+    int camMode() {
+        return p.getInt("camMode", 0);
+    }
+
+    void camMode(int v) {
+        p.edit().putInt("camMode", v).apply();
+    }
+
+    /** Hardvérové tlačidlo ako spúšť skenera (kód klávesu Androidu), 0 = žiadne. */
+    int triggerKey() {
+        return p.getInt("trigKey", 0);
+    }
+
+    void triggerKey(int code) {
+        p.edit().putInt("trigKey", code).apply();
+    }
+
+    /* zvuky a vibrácie */
+    boolean soundOn() {
+        return p.getBoolean("sndOn", true);
+    }
+
+    void soundOn(boolean v) {
+        p.edit().putBoolean("sndOn", v).apply();
+    }
+
+    int soundVol() {
+        return p.getInt("sndVol", 90);
+    }
+
+    void soundVol(int v) {
+        p.edit().putInt("sndVol", Math.max(10, Math.min(100, v))).apply();
+    }
+
+    boolean vibrateOn() {
+        return p.getBoolean("vibOn", true);
+    }
+
+    void vibrateOn(boolean v) {
+        p.edit().putBoolean("vibOn", v).apply();
+    }
+
+    /** Krátky zvuk pri stlačení spúšte. */
+    boolean triggerClick() {
+        return p.getBoolean("trigClick", true);
+    }
+
+    void triggerClick(boolean v) {
+        p.edit().putBoolean("trigClick", v).apply();
+    }
+
     boolean torch() {
         return p.getBoolean("torch", false);
     }

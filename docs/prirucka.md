@@ -1064,6 +1064,32 @@ Poloha, veľkosť, svetlo aj priehľadnosť sa pamätajú. Bublina sa ukazuje
 na každej obrazovke so skenovaním, kým ju v *Nastaveniach* nevypnete;
 zbalená kamera je naozaj vypnutá a nemíňa batériu.
 
+### Spúšť a režim kamery (aplikácia)
+
+V *Nastaveniach* sa dá ľubovoľné **hardvérové tlačidlo** zvoliť ako spúšť
+skenera – tlačidlo hlasitosti, tlačidlo fotoaparátu, bočné tlačidlo alebo
+spúšť čítačky. Po ťuknutí na *Nastaviť tlačidlo* stačí to tlačidlo
+stlačiť. V skeneri potom tlačidlo nemení hlasitosť ani nič iné.
+
+- **krátke stlačenie** – kamera číta, kým neprečíta jeden kód (najviac
+  8 sekúnd),
+- **podržanie** – číta, kým tlačidlo držíte.
+
+Režim kamery:
+
+| Režim | Ako to vyzerá |
+|---|---|
+| *Bublina stále zobrazená, číta stále* | ako doteraz – prečíta všetko, čo je pred kamerou |
+| *Bublina stále zobrazená, číta len po stlačení spúšte* | bublina je vidieť, ale prečíta kód až po stlačení; susedný kód nevezme omylom |
+| *Kamera sa ukáže len po stlačení spúšte* | bez bubliny; po stlačení sa kamera ukáže, prečíta jeden kód a schová sa |
+
+Bez nastaveného tlačidla je spúšťou **ťuknutie do kamery** alebo tlačidlo
+s fotoaparátom vedľa poľa na sken. Kým kamera čaká, je v nej nápis
+*Stlačte spúšť* a zameriavacia čiara je bledá; po stlačení zčervenie.
+
+Ak spúšť ručnej čítačky posiela kód sama (Zebra DataWedge, Honeywell),
+netreba ju nastavovať – kód príde ako doteraz.
+
 ## 13.10 Zadanie bez skenovania
 
 Keď štítok chýba, je poškodený alebo ho čítačka neprečíta, ťuknite na
@@ -1335,6 +1361,9 @@ z obrazovky *Zmena skladu* alebo z prihlasovacej obrazovky.
 | Adresa servera | áno | — | kam sa skener pripája |
 | Systémové správy čítačky, názov údaja | áno | — | pre čítačky, ktoré neposielajú kód ako klávesnicu |
 | Obrazovka nezhasína | áno | áno | počas práce displej nezhasne |
+| Spúšť – hardvérové tlačidlo | áno | — | ktoré tlačidlo spúšťa skener (kapitola 13.9) |
+| Režim kamery | áno | — | stále / stále, ale číta po spúšti / len na spúšť |
+| Zvuky, hlasitosť, vibrácie | áno | — | zvuk pri úspechu, upozornení a chybe; klik pri spúšti; *Vyskúšať zvuky* |
 | Kamera v bubline | áno | áno | bublina na obrazovkách so skenovaním |
 | Priehľadnosť kamery | áno | áno | posuvník 0–70 % |
 | Celá obrazovka | áno | áno | skryje horný a dolný pruh (vrátia sa potiahnutím od okraja) |

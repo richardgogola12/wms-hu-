@@ -82,11 +82,6 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         Log.init(this);
         Log.add("obrazovka " + getClass().getSimpleName().replace("Activity", ""));
         Ui.screen(this, prefs.fullScreen());
-        try {
-            tones = new ToneGenerator(AudioManager.STREAM_MUSIC, 95);
-        } catch (RuntimeException e) {
-            tones = null;
-        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -209,21 +204,22 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         cam.setBackground(Ui.press(this, Ui.INK, 14, 0));
         cam.setContentDescription("Kamera");
         cam.setOnClickListener(v -> {
+            if (prefs.camMode() == 2) {
+                ensureBubble();
+                bubble.shot();          // jeden sken: kamera sa ukáže, prečíta kód a schová sa
+                return;
+            }
             if (bubble == null) {
                 prefs.bubbleOn(true);
-                bubble = new CameraBubble(this, prefs, layer, this::deliver);
-                bubble.onResume();
+                ensureBubble();
             }
             bubble.setMinimized(false);
         });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(64), dp(64));
         cp.leftMargin = dp(8);
         row.addView(cam, cp);
-        if (prefs.bubbleOn() && bubble == null) {
-            bubble = new CameraBubble(this, prefs, layer, this::deliver);
-            if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                bubble.onResume();
-            }
+        if ((prefs.bubbleOn() || prefs.camMode() == 2) && bubble == null) {
+            ensureBubble();
         }
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -324,37 +320,18 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         message.setVisibility(View.VISIBLE);
     }
 
+    /** Bublina s kamerou pre túto obrazovku (vytvorí sa raz). */
+    private void ensureBubble() {
+        if (bubble == null) {
+            bubble = new CameraBubble(this, prefs, layer, this::deliver);
+            if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                bubble.onResume();
+            }
+        }
+    }
+
     protected void beep(String type) {
-        Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        long[] pattern;
-        int tone;
-        int ms;
-        if ("err".equals(type)) {
-            pattern = new long[]{0, 90, 70, 180};
-            tone = ToneGenerator.TONE_CDMA_ABBR_REORDER;
-            ms = 450;
-        } else if ("warn".equals(type)) {
-            pattern = new long[]{0, 50, 50, 50};
-            tone = ToneGenerator.TONE_PROP_BEEP2;
-            ms = 180;
-        } else {
-            pattern = new long[]{0, 40};
-            tone = ToneGenerator.TONE_PROP_BEEP;
-            ms = 90;
-        }
-        if (tones != null) {
-            try {
-                tones.startTone(tone, ms);
-            } catch (RuntimeException ignored) {
-            }
-        }
-        if (v != null && v.hasVibrator()) {
-            if (Build.VERSION.SDK_INT >= 26) {
-                v.vibrate(VibrationEffect.createWaveform(pattern, -1));
-            } else {
-                v.vibrate(pattern, -1);
-            }
-        }
+        Sound.play(this, type);
     }
 
     /* ---------------- server ---------------- */
@@ -486,9 +463,6 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
 
     @Override
     protected void onDestroy() {
-        if (tones != null) {
-            tones.release();
-        }
         if (bubble != null) {
             bubble.destroy();
         }
@@ -498,6 +472,18 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
     /** Čítačky v režime klávesnice: Enter mimo poľa = odoslanie toho, čo je v poli. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        /* hardvérová spúšť skenera (nastavuje sa v Nastaveniach) */
+        int trig = prefs != null ? prefs.triggerKey() : 0;
+        if (trig != 0 && e.getKeyCode() == trig && scan != null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                ensureBubble();
+                beep("trigger");
+                bubble.triggerDown();
+            } else if (e.getAction() == KeyEvent.ACTION_UP && bubble != null) {
+                bubble.triggerUp();
+            }
+            return true;               // tlačidlo nemení hlasitosť ani nič iné
+        }
         if (scan != null && e.getAction() == KeyEvent.ACTION_DOWN && getCurrentFocus() != scan
                 && e.getUnicodeChar() > 0 && !(getCurrentFocus() instanceof EditText)) {
             scan.requestFocus();
