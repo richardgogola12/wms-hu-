@@ -368,13 +368,28 @@ switch ($a) {
                 api_err('Pri príjme naskenujte lokáciu, kam tovar ukladáte.', 'needloc');
             }
         }
-        if ($newLoc > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w',
+        if ($newLoc > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w AND is_active = 1',
                                           ['i' => $newLoc, 'w' => $whId])) {
-            api_err('Lokácia nepatrí tomuto skladu.', 'location');
+            api_err('Regál nepatrí tomuto skladu alebo je vyradený.', 'location');
         }
         $planned   = (float)$item['quantity'];
         $remaining = max(0, $planned - (float)$item['picked_quantity']);
         $addQty    = $mode === 'set' ? max(0, $new - (float)$item['picked_quantity']) : $qty;
+        /* výdaj: na regáli, odkiaľ sa berie, musí tovar naozaj byť */
+        if ($dir !== 'in' && $newLoc > 0 && $addQty > 0) {
+            $atLoc = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM stock_items WHERE company_id = :c
+                                       AND warehouse_id = :w AND product_id = :p AND location_id = :l',
+                                    ['c' => $cid, 'w' => $whId, 'p' => (int)$item['product_id'], 'l' => $newLoc], 0.0);
+            $pickedHere = (float)DB::val('SELECT COALESCE(SUM(picked_quantity),0) FROM document_items
+                                            WHERE document_id = :d AND product_id = :p AND location_id = :l AND id <> :i',
+                                         ['d' => $docId, 'p' => (int)$item['product_id'], 'l' => $newLoc, 'i' => $itemId], 0.0);
+            $mine = $newLoc === (int)$item['location_id'] ? $new : $addQty;
+            if ($pickedHere + $mine > $atLoc + 0.0000001) {
+                $lc = (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $newLoc], '');
+                api_err('Na regáli ' . $lc . ' je ' . $item['product_code'] . ' len ' . fmt_qty(max(0, $atLoc - $pickedHere))
+                        . ' ' . $item['unit_code'] . '. Naskenujte iný regál.', 'stockloc');
+            }
+        }
         /* časť na inú lokáciu = nový riadok, zvyšok zostane */
         if ($addQty > 0 && $addQty < $remaining - 0.0000001 && $newLoc !== (int)$item['location_id']) {
             DB::begin();
@@ -503,31 +518,98 @@ switch ($a) {
         $need('MAN');
         $q = trim((string)($_GET['q'] ?? ''));
         $kind = (string)($_GET['kind'] ?? 'any');
-        if (mb_strlen($q) < 1) {
-            api_out(['ok' => true, 'rows' => []]);
+        $ctx = (string)($_GET['ctx'] ?? '');
+        $ctxId = (int)($_GET['ctx_id'] ?? 0);
+        $atLoc = (int)($_GET['loc_id'] ?? 0);
+        if ($q === '') {
+            api_out(['ok' => true, 'rows' => [], 'scope' => '']);
         }
-        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $esc = addcslashes($q, '%_\\');
+        $like = '%' . $esc . '%';
+        $pre = $esc . '%';
+
+        /* Rozsah hľadania podľa toho, čo človek práve robí:
+           inventúra  – len tovar a regály z tejto inventúry,
+           doklad     – len tovar z dokladu; regály z dokladu (pri príjme všetky regály skladu),
+           presun     – len tovar, ktorý na sklade leží, a regály skladu. */
+        $pWhere = 'p.company_id = :c AND p.is_active = 1';
+        $lWhere = 'l.warehouse_id = :w AND l.is_active = 1';
+        $pPar = ['c' => $cid];
+        $lPar = ['w' => $whId];
+        $pOrder = '';
+        $lOrder = '';
+        $scope = 'sklad';
+        if ($ctx === 'inv' && $ctxId > 0) {
+            $ok = (int)DB::val("SELECT COUNT(*) FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                                 AND status IN ('OPEN','COUNTING')", ['i' => $ctxId, 'c' => $cid, 'w' => $whId], 0);
+            if (!$ok) {
+                api_err('Inventúra už nie je otvorená.');
+            }
+            $pWhere .= ' AND p.id IN (SELECT product_id FROM inventory_items WHERE inventory_id = :ii)';
+            $invRow = DB::one('SELECT scope, scope_value FROM inventories WHERE id = :i', ['i' => $ctxId]);
+            $sc = (string)($invRow['scope'] ?? 'FULL');
+            $sv = (string)($invRow['scope_value'] ?? '');
+            if (($sc === 'ZONE' || $sc === 'RACK') && $sv !== '') {
+                // aj prázdne regály z tejto zóny / regálu – tovar sa môže nájsť aj tam
+                $lWhere .= ' AND (l.id IN (SELECT location_id FROM inventory_items WHERE inventory_id = :ii2) OR l.'
+                         . ($sc === 'ZONE' ? 'zone' : 'rack') . ' = :isv)';
+                $lPar['isv'] = $sv;
+            } else {
+                $lWhere .= ' AND l.id IN (SELECT location_id FROM inventory_items WHERE inventory_id = :ii2)';
+            }
+            $pPar['ii'] = $ctxId;
+            $lPar['ii2'] = $ctxId;
+            if ($atLoc > 0) {   // tovar z naskenovaného regála ako prvý
+                $pOrder = '(p.id IN (SELECT product_id FROM inventory_items WHERE inventory_id = :io AND location_id = :lo)) DESC, ';
+                $pPar['io'] = $ctxId;
+                $pPar['lo'] = $atLoc;
+            }
+            $scope = 'inventúra';
+        } elseif ($ctx === 'task' && $ctxId > 0) {
+            $doc = scan_load_task($ctxId);
+            if (!$doc) {
+                api_err('Doklad nie je dostupný.');
+            }
+            $pWhere .= ' AND p.id IN (SELECT product_id FROM document_items WHERE document_id = :d)';
+            $pPar['d'] = $ctxId;
+            $docLocs = '(SELECT location_id FROM document_items WHERE document_id = :d2
+                         UNION SELECT target_location_id FROM document_items WHERE document_id = :d3)';
+            if (doc_type_dir((string)$doc['doc_type']) === 'in') {
+                $lOrder = '(l.id IN ' . $docLocs . ') DESC, ';   // pri príjme sa ukladá kamkoľvek
+            } else {
+                $lWhere .= ' AND l.id IN ' . $docLocs;
+            }
+            $lPar['d2'] = $ctxId;
+            $lPar['d3'] = $ctxId;
+            $scope = 'doklad';
+        } elseif ($ctx === 'stock') {
+            $pWhere .= ' AND p.id IN (SELECT product_id FROM stock_items WHERE company_id = :sc AND warehouse_id = :sw
+                                       AND quantity > 0)';
+            $pPar['sc'] = $cid;
+            $pPar['sw'] = $whId;
+            $scope = 'zásoba';
+        }
+
         $out = [];
         if ($kind !== 'product') {
-            foreach (DB::all('SELECT code, name FROM locations WHERE warehouse_id = :w AND is_active = 1
-                               AND (code LIKE :l OR name LIKE :l2) ORDER BY (code LIKE :p) DESC, code LIMIT 15',
-                             ['w' => $whId, 'l' => $like, 'l2' => $like, 'p' => addcslashes($q, '%_\\') . '%']) as $r) {
+            foreach (DB::all("SELECT l.code, l.name FROM locations l WHERE $lWhere
+                                AND (l.code LIKE :l OR l.name LIKE :l2)
+                              ORDER BY {$lOrder}(l.code LIKE :p) DESC, l.code LIMIT 20",
+                             $lPar + ['l' => $like, 'l2' => $like, 'p' => $pre]) as $r) {
                 $out[] = ['kind' => 'location', 'code' => (string)$r['code'],
                           'title' => 'Regál ' . $r['code'], 'sub' => (string)($r['name'] ?? '')];
             }
         }
         if ($kind !== 'location') {
-            foreach (DB::all('SELECT p.code, p.name, p.ean, u.code AS unit FROM products p JOIN units u ON u.id = p.unit_id
-                               WHERE p.company_id = :c AND p.is_active = 1
-                                 AND (p.code LIKE :l OR p.name LIKE :l2 OR p.ean LIKE :l3)
-                               ORDER BY (p.code LIKE :p) DESC, p.code LIMIT 25',
-                             ['c' => $cid, 'l' => $like, 'l2' => $like, 'l3' => $like,
-                              'p' => addcslashes($q, '%_\\') . '%']) as $r) {
+            foreach (DB::all("SELECT p.code, p.name, p.ean, u.code AS unit FROM products p JOIN units u ON u.id = p.unit_id
+                               WHERE $pWhere AND (p.code LIKE :l OR p.name LIKE :l2 OR p.ean LIKE :l3)
+                               ORDER BY {$pOrder}(p.code LIKE :p) DESC, p.code LIMIT 25",
+                             $pPar + ['l' => $like, 'l2' => $like, 'l3' => $like, 'p' => $pre]) as $r) {
                 $out[] = ['kind' => 'product', 'code' => (string)$r['code'], 'title' => $r['code'] . ' – ' . $r['name'],
                           'sub' => ($r['ean'] ? 'EAN ' . $r['ean'] . ' · ' : '') . $r['unit']];
             }
         }
-        api_out(['ok' => true, 'rows' => $out]);
+        api_out(['ok' => true, 'rows' => $out, 'scope' => $scope]);
 
     case 'lookup_used':
         $need('MAN');
@@ -675,6 +757,9 @@ switch ($a) {
                           WHERE ii.inventory_id = :i AND ii.location_id = :l ORDER BY p.code',
                         ['i' => $invId, 'l' => $locId]));
         };
+        if ($loc && ($e = Inventory::scopeError($inv, $locId, null))) {
+            api_err($e, 'scope');
+        }
         if ($loc) {
             api_out(['ok' => true, 'kind' => 'location', 'location_id' => $locId, 'loc' => (string)$loc['code'],
                      'items' => $items($locId)]);
@@ -690,6 +775,9 @@ switch ($a) {
                            JOIN units u ON u.id = p.unit_id
                           WHERE ii.inventory_id = :i AND ii.product_id = :p AND ii.location_id = :l LIMIT 1',
                         ['i' => $invId, 'p' => (int)$prod['id'], 'l' => $locId]);
+        if (!$item && ($e = Inventory::scopeError($inv, null, (int)$prod['id']))) {
+            api_err($e, 'scope');
+        }
         $pack = (float)($prod['scanned_factor'] ?? 0);
         if ($item && $pack > 0) {
             DB::q('UPDATE inventory_items SET counted_quantity = counted_quantity + :q, is_counted = 1,
@@ -715,6 +803,16 @@ switch ($a) {
             }
             api_err('Kód ' . post_str('code') . ' nebol nájdený.', 'notfound');
         }
+        if (post_int('inv_id') > 0) {
+            $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                              AND status IN ('OPEN','COUNTING')", ['i' => post_int('inv_id'), 'c' => $cid, 'w' => $whId]);
+            if (!$inv) {
+                api_err('Inventúra už nie je otvorená.');
+            }
+            if ($e = Inventory::scopeError($inv, null, (int)$prod['id'])) {
+                api_err($e, 'scope');
+            }
+        }
         api_out(['ok' => true, 'product_id' => (int)$prod['id'], 'code' => (string)$prod['code'],
                  'name' => (string)$prod['name'], 'unit' => (string)$prod['unit_code'],
                  'pack' => (float)($prod['scanned_factor'] ?? 0)]);
@@ -734,10 +832,16 @@ switch ($a) {
         }
         $pid = post_int('product_id');
         $prod = DB::one('SELECT p.*, u.code AS unit_code FROM products p JOIN units u ON u.id = p.unit_id
-                          WHERE p.id = :i AND p.company_id = :c', ['i' => $pid, 'c' => $cid]);
+                          WHERE p.id = :i AND p.company_id = :c AND p.is_active = 1', ['i' => $pid, 'c' => $cid]);
         $qty = post_num('qty');
-        if (!$prod || $qty <= 0) {
-            api_err('Neplatný tovar alebo množstvo.');
+        if (!$prod) {
+            api_err('Tovar neexistuje alebo je vyradený.', 'notfound');
+        }
+        if ($qty <= 0) {
+            api_err('Množstvo musí byť väčšie ako 0.');
+        }
+        if ($e = Inventory::scopeError($inv, (int)$loc['id'], $pid)) {
+            api_err($e, 'scope');
         }
         if (!scan_token_consume(post_str('token'))) {
             api_out(['ok' => true, 'message' => 'Už zapísané.']);
@@ -832,9 +936,9 @@ switch ($a) {
     case 'inv_count':
         $need('INV');
         $invId = post_int('inv_id');
-        $ok = (int)DB::val("SELECT COUNT(*) FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
-                              AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId], 0);
-        if (!$ok) {
+        $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w
+                          AND status IN ('OPEN','COUNTING')", ['i' => $invId, 'c' => $cid, 'w' => $whId]);
+        if (!$inv) {
             api_err('Inventúra už nie je otvorená.');
         }
         if (!scan_token_consume(post_str('token'))) {
@@ -860,10 +964,20 @@ switch ($a) {
         /* tovar navyše – nový riadok inventúry na lokácii */
         $pid = post_int('product_id');
         $locId = post_int('location_id');
-        $prod = DB::one('SELECT * FROM products WHERE id = :i AND company_id = :c', ['i' => $pid, 'c' => $cid]);
-        if (!$prod || $qty <= 0 || !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :l AND warehouse_id = :w',
-                                                  ['l' => $locId, 'w' => $whId], 0)) {
-            api_err('Neplatný tovar, lokácia alebo množstvo.');
+        $prod = DB::one('SELECT * FROM products WHERE id = :i AND company_id = :c AND is_active = 1',
+                        ['i' => $pid, 'c' => $cid]);
+        if (!$prod) {
+            api_err('Tovar neexistuje alebo je vyradený.', 'notfound');
+        }
+        if ($qty <= 0) {
+            api_err('Množstvo musí byť väčšie ako 0.');
+        }
+        if (!(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :l AND warehouse_id = :w AND is_active = 1',
+                          ['l' => $locId, 'w' => $whId], 0)) {
+            api_err('Regál na tomto sklade neexistuje alebo je vyradený.', 'location');
+        }
+        if ($e = Inventory::scopeError($inv, $locId, $pid)) {
+            api_err($e, 'scope');
         }
         $sys = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM stock_items WHERE company_id = :c
                                  AND warehouse_id = :w AND product_id = :p AND location_id = :l',

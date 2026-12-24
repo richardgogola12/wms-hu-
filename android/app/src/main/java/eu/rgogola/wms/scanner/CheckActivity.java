@@ -64,4 +64,12 @@ public class CheckActivity extends BaseActivity {
             }
         });
     }
+
+    @Override
+    protected void lookupScope(JSONObject q) {
+        try {
+            q.put("ctx", "stock");
+        } catch (Exception ignored) {
+        }
+    }
 }

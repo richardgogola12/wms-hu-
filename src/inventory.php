@@ -8,6 +8,41 @@ final class Inventory
      * $mode: 'stock' = len karty so stavom, 'all' = všetok aktívny tovar
      */
 
+
+    /**
+     * Patrí regál / tovar do rozsahu tejto inventúry? (zóna, regál, skupina, ABC)
+     * Vráti text chyby alebo null. Kontroluje skener pri každom zápise.
+     */
+    public static function scopeError(array $inv, ?int $locationId, ?int $productId): ?string
+    {
+        $scope = (string)($inv['scope'] ?? 'FULL');
+        $value = (string)($inv['scope_value'] ?? '');
+        if ($value === '' || $scope === 'FULL') {
+            return null;
+        }
+        if ($locationId !== null && ($scope === 'ZONE' || $scope === 'RACK')) {
+            $col = $scope === 'ZONE' ? 'zone' : 'rack';
+            $l = DB::one("SELECT code, $col AS v FROM locations WHERE id = :i", ['i' => $locationId]);
+            if (!$l || (string)$l['v'] !== $value) {
+                return 'Regál ' . ($l['code'] ?? '') . ' nepatrí do tejto inventúry ('
+                     . ($scope === 'ZONE' ? 'zóna ' : 'regál ') . $value . ').';
+            }
+        }
+        if ($productId !== null && ($scope === 'CATEGORY' || $scope === 'ABC')) {
+            $in = $scope === 'CATEGORY'
+                ? (int)DB::val('SELECT COUNT(*) FROM products WHERE id = :i AND category_id = :c',
+                               ['i' => $productId, 'c' => (int)$value], 0) > 0
+                : in_array($productId, self::abcProducts((int)$inv['company_id'], $value), false)
+                  || (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :v AND product_id = :p',
+                                  ['v' => (int)$inv['id'], 'p' => $productId], 0) > 0;
+            if (!$in) {
+                return 'Tento tovar nepatrí do tejto inventúry ('
+                     . ($scope === 'CATEGORY' ? 'iná skupina tovaru' : 'nie je v triede ' . $value) . ').';
+            }
+        }
+        return null;
+    }
+
     /**
      * Karty v danej triede ABC podľa hodnoty výdaja za posledných 12
      * mesiacov. A = prvých 80 % hodnoty, B = do 95 %, C = zvyšok

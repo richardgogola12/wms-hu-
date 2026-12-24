@@ -97,7 +97,7 @@ final class AppUpdater {
                     return;
                 }
                 if (fc > BuildConfig.VERSION_CODE && fu.startsWith("https://")) {
-                    download(a, fu, fv, fn);
+                    download(a, fc, fu, fv, fn);
                 } else if (manual) {
                     Toast.makeText(a, fc == 0 ? "Aktualizáciu sa nepodarilo overiť" + (fe.isEmpty() ? "." : ": " + fe)
                             : "Máte najnovšiu verziu " + BuildConfig.VERSION_NAME + ".", Toast.LENGTH_LONG).show();
@@ -141,30 +141,129 @@ final class AppUpdater {
         }
     }
 
-    private static void download(Activity a, String url, String ver, String notes) {
-        /* Android 8+: aplikácia musí mať povolené inštalovať aplikácie. */
-        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(a)
-                    .setTitle("Povoľte aktualizácie")
-                    .setMessage("Na ďalšej obrazovke zapnite „Povoliť z tohto zdroja“, vráťte sa späť "
-                            + "a aktualizácia sa ponúkne znova.")
-                    .setPositiveButton("Otvoriť nastavenia", (d, w) -> {
-                        new Prefs(a).lastUpdateCheck(0);
-                        a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:" + a.getPackageName())));
-                    })
-                    .setNegativeButton("Zrušiť", null)
-                    .show();
+    /* ---------- ponuka inštalácie: nedá sa zavrieť, vráti sa, kým sa nová verzia nenainštaluje ---------- */
+
+    private static AlertDialog shown;
+    private static Activity shownIn;
+
+    /** Volá každá obrazovka pri zobrazení: ak je stiahnutá novšia verzia, ponúkne ju znova. */
+    static void showPending(Activity a) {
+        Prefs p = new Prefs(a);
+        long id = p.updId();
+        if (id <= 0) {
+            return;
+        }
+        if (p.updCode() <= BuildConfig.VERSION_CODE) {
+            p.updClear();          // už nainštalované
             return;
         }
         DownloadManager dm = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
+        int st = status(dm, id);
+        if (st == DownloadManager.STATUS_RUNNING || st == DownloadManager.STATUS_PENDING
+                || st == DownloadManager.STATUS_PAUSED) {
+            return;                // ešte sa sťahuje – ponúkne sa po dokončení
+        }
+        Uri apk = st == DownloadManager.STATUS_SUCCESSFUL ? dm.getUriForDownloadedFile(id) : null;
+        if (apk == null) {
+            p.updClear();          // súbor zmizol alebo sťahovanie zlyhalo – stiahne sa pri ďalšej kontrole
+            p.lastUpdateCheck(0);
+            return;
+        }
+        if (shown != null && shown.isShowing() && shownIn == a) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+            askPermission(a);
+            return;
+        }
+        Intent install = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(apk, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        String notes = p.updNotes();
+        shown = new AlertDialog.Builder(a)
+                .setTitle("Nová verzia skenera " + p.updVer())
+                .setMessage((notes.isEmpty() ? "" : notes + "\n\n")
+                        + "Máte verziu " + BuildConfig.VERSION_NAME + ". Aktualizácia je už stiahnutá, "
+                        + "inštalácia trvá pár sekúnd a prihlásenie zostane.\n\n"
+                        + "Kým ju nenainštalujete, táto ponuka sa bude vracať.")
+                .setCancelable(false)
+                .setPositiveButton("Inštalovať", (d, w) -> {
+                    try {
+                        a.startActivity(install);
+                    } catch (RuntimeException e) {
+                        Toast.makeText(a, "Inštaláciu sa nepodarilo otvoriť.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .create();
+        shown.setCanceledOnTouchOutside(false);
+        shownIn = a;
+        shown.show();
+    }
+
+    /** Obrazovka odchádza – ponuka sa ukáže na ďalšej. */
+    static void hide(Activity a) {
+        if (shown != null && shownIn == a) {
+            try {
+                shown.dismiss();
+            } catch (RuntimeException ignored) {
+            }
+            shown = null;
+            shownIn = null;
+        }
+    }
+
+    private static void askPermission(Activity a) {
+        shown = new AlertDialog.Builder(a)
+                .setTitle("Povoľte aktualizácie skenera")
+                .setMessage("Nová verzia je stiahnutá. Na ďalšej obrazovke zapnite „Povoliť z tohto zdroja“ "
+                        + "a vráťte sa späť – inštalácia sa ponúkne hneď.")
+                .setCancelable(false)
+                .setPositiveButton("Otvoriť nastavenia", (d, w) -> {
+                    try {
+                        a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + a.getPackageName())));
+                    } catch (RuntimeException e) {
+                        a.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                    }
+                })
+                .create();
+        shown.setCanceledOnTouchOutside(false);
+        shownIn = a;
+        shown.show();
+    }
+
+    private static int status(DownloadManager dm, long id) {
+        try (android.database.Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+            if (c != null && c.moveToFirst()) {
+                return c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return 0;
+    }
+
+    private static void download(Activity a, int code, String url, String ver, String notes) {
+        Prefs p = new Prefs(a);
+        DownloadManager dm = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
+        if (p.updId() > 0 && p.updCode() == code) {
+            int st = status(dm, p.updId());
+            if (st == DownloadManager.STATUS_SUCCESSFUL) {
+                showPending(a);
+                return;
+            }
+            if (st == DownloadManager.STATUS_RUNNING || st == DownloadManager.STATUS_PENDING
+                    || st == DownloadManager.STATUS_PAUSED) {
+                return;
+            }
+        }
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
                 .setTitle("RGA WMS Skener " + ver)
                 .setDescription("Sťahuje sa aktualizácia")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "rga-wms-skener-" + ver + ".apk");
+                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "rga-wms-skener-" + code + ".apk");
         long id = dm.enqueue(r);
+        p.updSet(id, code, ver, notes == null ? "" : notes);
         Toast.makeText(a, "Sťahuje sa nová verzia skenera " + ver + "…", Toast.LENGTH_SHORT).show();
 
         BroadcastReceiver done = new BroadcastReceiver() {
@@ -177,26 +276,10 @@ final class AppUpdater {
                     ctx.unregisterReceiver(this);
                 } catch (IllegalArgumentException ignored) {
                 }
-                Uri apk = dm.getUriForDownloadedFile(id);
-                if (apk == null) {
-                    Toast.makeText(ctx, "Aktualizáciu sa nepodarilo stiahnuť.", Toast.LENGTH_LONG).show();
-                    return;
+                Activity cur = current;
+                if (cur != null && !cur.isFinishing()) {
+                    showPending(cur);
                 }
-                Intent install = new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(apk, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (a.isFinishing()) {
-                    ctx.startActivity(install);
-                    return;
-                }
-                new AlertDialog.Builder(a)
-                        .setTitle("Aktualizácia " + ver + " je pripravená")
-                        .setMessage((notes == null || notes.isEmpty() ? "" : notes + "\n\n")
-                                + "Máte verziu " + BuildConfig.VERSION_NAME + ". Inštalácia trvá pár sekúnd, "
-                                + "prihlásenie zostane.")
-                        .setPositiveButton("Inštalovať", (d, w) -> ctx.startActivity(install))
-                        .setNegativeButton("Neskôr", null)
-                        .show();
             }
         };
         IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
@@ -206,4 +289,7 @@ final class AppUpdater {
             a.getApplicationContext().registerReceiver(done, f);
         }
     }
+
+    /** Obrazovka, ktorá je práve navrchu (nastavuje BaseActivity / Nastavenia). */
+    static Activity current;
 }

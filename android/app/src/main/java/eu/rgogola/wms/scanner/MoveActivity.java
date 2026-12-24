@@ -135,4 +135,12 @@ public class MoveActivity extends BaseActivity {
     protected String expectKind() {
         return what.isEmpty() ? "any" : "location";
     }
+
+    @Override
+    protected void lookupScope(JSONObject q) {
+        try {
+            q.put("ctx", "stock");
+        } catch (Exception ignored) {
+        }
+    }
 }

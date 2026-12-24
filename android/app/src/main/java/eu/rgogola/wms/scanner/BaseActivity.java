@@ -261,6 +261,10 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         return "any";
     }
 
+    /** Kde sa má ručne hľadať (inventúra, doklad, zásoba) – obrazovka doplní parametre. */
+    protected void lookupScope(JSONObject q) {
+    }
+
     /** Kód vybraný v ručnom zadaní – spracuje sa ako naskenovaný, server si použitie zapíše. */
     void deliverManual(String code) {
         api.post("lookup_used", Api.o("code", code, "where", getClass().getSimpleName().replace("Activity", "")), r -> { });
@@ -436,6 +440,8 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             registerReceiver(hw, f);
         }
         ui.postDelayed(this::focusScan, 150);
+        AppUpdater.current = this;
+        AppUpdater.showPending(this);
         if (bubble != null) {
             bubble.onResume();
         }
@@ -460,6 +466,10 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        AppUpdater.hide(this);
+        if (AppUpdater.current == this) {
+            AppUpdater.current = null;
+        }
         if (bubble != null) {
             bubble.onPause();
         }

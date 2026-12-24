@@ -88,7 +88,9 @@ final class ManualDialog {
                 hint.setText("Napíšte aspoň časť kódu alebo názvu.");
                 return;
             }
-            a.api.get("lookup", Api.o("q", text, "kind", kind[0]), r -> {
+            JSONObject query = Api.o("q", text, "kind", kind[0]);
+            a.lookupScope(query);
+            a.api.get("lookup", query, r -> {
                 if (!d.isShowing() || !text.equals(q.getText().toString().trim())) {
                     return;
                 }
@@ -99,8 +101,12 @@ final class ManualDialog {
                 }
                 JSONArray rows = r.optJSONArray("rows");
                 int n = rows == null ? 0 : rows.length();
-                hint.setText(n == 0 ? "Nič sa nenašlo. Skúste inú časť kódu alebo názvu."
-                        : "Ťuknite na správnu položku:");
+                String sc = r.optString("scope");
+                String where = "inventúra".equals(sc) ? " v tejto inventúre"
+                        : "doklad".equals(sc) ? " na tomto doklade"
+                        : "zásoba".equals(sc) ? " medzi tovarom na sklade" : "";
+                hint.setText(n == 0 ? "Nič sa nenašlo" + where + ". Skúste inú časť kódu alebo názvu."
+                        : "Hľadá sa" + (where.isEmpty() ? " na sklade" : where) + ". Ťuknite na správnu položku:");
                 for (int i = 0; i < n; i++) {
                     JSONObject o = rows.optJSONObject(i);
                     boolean loc = "location".equals(o.optString("kind"));

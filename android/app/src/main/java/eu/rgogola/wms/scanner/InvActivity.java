@@ -153,7 +153,7 @@ public class InvActivity extends BaseActivity {
     /** Postup tovar → množstvo → regál. */
     private void flowScan(String code) {
         if (pProd == 0) {
-            post("inv_product", Api.o("code", code), r -> {
+            post("inv_product", Api.o("code", code, "inv_id", invId), r -> {
                 if (failed(r)) {
                     return;
                 }
@@ -324,5 +324,18 @@ public class InvActivity extends BaseActivity {
             return pProd > 0 ? "location" : "product";
         }
         return locId == 0 ? "location" : "product";
+    }
+
+    @Override
+    protected void lookupScope(JSONObject q) {
+        if (invId == 0) {
+            return;
+        }
+        try {
+            q.put("ctx", "inv");
+            q.put("ctx_id", invId);
+            q.put("loc_id", prefs.invMode() == 0 ? locId : 0);
+        } catch (Exception ignored) {
+        }
     }
 }

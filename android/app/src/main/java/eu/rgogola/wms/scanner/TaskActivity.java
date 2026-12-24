@@ -350,4 +350,13 @@ public class TaskActivity extends BaseActivity {
     protected String expectKind() {
         return pendingItem > 0 ? "location" : "product";
     }
+
+    @Override
+    protected void lookupScope(JSONObject q) {
+        try {
+            q.put("ctx", "task");
+            q.put("ctx_id", id);
+        } catch (Exception ignored) {
+        }
+    }
 }

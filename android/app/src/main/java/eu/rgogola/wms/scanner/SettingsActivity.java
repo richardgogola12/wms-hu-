@@ -226,4 +226,20 @@ public class SettingsActivity extends Activity {
             Ui.screen(this, prefs.fullScreen());
         }
     }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppUpdater.current = this;
+        AppUpdater.showPending(this);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        AppUpdater.hide(this);
+        if (AppUpdater.current == this) {
+            AppUpdater.current = null;
+        }
+    }
 }

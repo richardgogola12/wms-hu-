@@ -183,6 +183,32 @@ final class Prefs {
         p.edit().putInt("invMode", v).apply();
     }
 
+    /* stiahnutá aktualizácia, ktorá čaká na inštaláciu */
+    long updId() {
+        return p.getLong("updId", 0);
+    }
+
+    int updCode() {
+        return p.getInt("updCode", 0);
+    }
+
+    String updVer() {
+        return p.getString("updVer", "");
+    }
+
+    String updNotes() {
+        return p.getString("updNotes", "");
+    }
+
+    void updSet(long id, int code, String ver, String notes) {
+        p.edit().putLong("updId", id).putInt("updCode", code).putString("updVer", ver)
+                .putString("updNotes", notes).apply();
+    }
+
+    void updClear() {
+        p.edit().remove("updId").remove("updCode").remove("updVer").remove("updNotes").apply();
+    }
+
     long lastUpdateCheck() {
         return p.getLong("upd", 0);
     }
