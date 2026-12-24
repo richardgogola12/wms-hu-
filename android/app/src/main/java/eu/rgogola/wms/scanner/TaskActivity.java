@@ -27,6 +27,7 @@ public class TaskActivity extends BaseActivity {
     private String ctxLoc = "";
     private int pendingItem;          // čaká na naskenovanie lokácie (príjem)
     private TextView locBar;
+    private TextView next;
     private LinearLayout lines;
     private boolean force;
 
@@ -48,6 +49,13 @@ public class TaskActivity extends BaseActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(10);
         body.addView(locBar, lp);
+        next = Ui.text(this, "", 18, Color.WHITE, true);
+        next.setPadding(dp(14), dp(12), dp(14), dp(12));
+        next.setBackground(Ui.round(this, Ui.INK, 12, 0));
+        next.setVisibility(View.GONE);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
+        np.bottomMargin = dp(10);
+        body.addView(next, np);
         lines = new LinearLayout(this);
         lines.setOrientation(LinearLayout.VERTICAL);
         body.addView(lines);
@@ -107,7 +115,25 @@ public class TaskActivity extends BaseActivity {
         JSONArray ls = t.optJSONArray("lines");
         if (ls == null || ls.length() == 0) {
             lines.addView(empty("Doklad nemá položky."));
+            next.setVisibility(View.GONE);
             return;
+        }
+        /* trasa: prvý nevybavený riadok (server ich radí podľa poradia regálov) */
+        JSONObject nx = null;
+        for (int i = 0; i < ls.length() && nx == null; i++) {
+            JSONObject l = ls.optJSONObject(i);
+            if (l.optDouble("picked") < l.optDouble("qty") - 0.0005) {
+                nx = l;
+            }
+        }
+        if (nx != null) {
+            String nl = nx.optString("loc").isEmpty() ? nx.optString("suggest") : nx.optString("loc");
+            next.setText("Ďalej: " + (nl.isEmpty() ? "" : "regál " + nl + (nx.optString("loc").isEmpty() ? " (návrh)" : "") + " · ")
+                    + nx.optString("code") + " · zostáva " + Ui.qty(nx.optDouble("qty") - nx.optDouble("picked"))
+                    + " " + nx.optString("unit"));
+            next.setVisibility(View.VISIBLE);
+        } else {
+            next.setVisibility(View.GONE);
         }
         for (int i = 0; i < ls.length(); i++) {
             JSONObject l = ls.optJSONObject(i);
@@ -128,6 +154,8 @@ public class TaskActivity extends BaseActivity {
             }
             if (!where.trim().isEmpty()) {
                 left.addView(Ui.text(this, "Regál " + where.trim(), 16, Ui.MUTED, true));
+            } else if (!l.optString("suggest").isEmpty()) {
+                left.addView(Ui.text(this, "Návrh: regál " + l.optString("suggest"), 16, Ui.BACK, true));
             }
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
             TextView n = Ui.text(this, Ui.qty(p) + " / " + Ui.qty(q), 22, done ? Ui.OK : Ui.INK, true);
@@ -228,7 +256,8 @@ public class TaskActivity extends BaseActivity {
             if (lc.isEmpty() || "-".equals(lc)) {
                 pendingItem = itemId;
                 paintLoc();
-                msgWarn("Naskenujte regál, kam " + l.optString("code") + " ukladáte.");
+                msgWarn("Naskenujte regál, kam " + l.optString("code") + " ukladáte."
+                        + (l.optString("suggest").isEmpty() ? "" : " Návrh: regál " + l.optString("suggest") + "."));
                 return;
             }
         }

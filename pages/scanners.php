@@ -50,6 +50,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect(url('scanners'));
 }
 
+/* hlásenia problémov zo skenerov (Nastavenia → Diagnostika → Nahlásiť problém) */
+$repDir = Updater::root() . '/storage/scan_reports';
+if (isset($_GET['report_del']) && $edit && link_token_ok()) {
+    $f = basename(get_str('report_del'));
+    if (preg_match('/^[0-9]{8}-[0-9]{6}-[a-f0-9]{6}\.json$/', $f) && is_file($repDir . '/' . $f)) {
+        $r = json_decode((string)file_get_contents($repDir . '/' . $f), true);
+        if ((int)($r['company_id'] ?? 0) === $cid) {
+            @unlink($repDir . '/' . $f);
+            flash('success', 'Hlásenie bolo vymazané.');
+        }
+    }
+    redirect(url('scanners') . '#hlasenia');
+}
+$reports = [];
+foreach (array_reverse(glob($repDir . '/*.json') ?: []) as $f) {
+    $r = json_decode((string)file_get_contents($f), true);
+    if (is_array($r) && (int)($r['company_id'] ?? 0) === $cid) {
+        $r['file'] = basename($f);
+        $reports[] = $r;
+    }
+    if (count($reports) >= 30) {
+        break;
+    }
+}
+
 $ready = Scanners::ready();
 $whs = $ready ? DB::all(
     'SELECT w.id, w.code, w.name, w.max_scanners,
@@ -154,6 +179,34 @@ include __DIR__ . '/../views/header.php';
     <?php endif; ?>
   </div>
 <?php endforeach; ?>
+
+<div class="hx-panel mt-3" id="hlasenia">
+  <div class="hx-panel-head"><i class="fa-solid fa-life-ring"></i> <b>Hlásenia problémov zo skenerov</b>
+    <span class="text-muted" style="font-size:13px">– skladník ich pošle zo skenera: Nastavenia → Diagnostika → Nahlásiť problém</span></div>
+  <?php if (!$reports): ?>
+    <div class="hx-panel-body text-muted">Žiadne hlásenie.</div>
+  <?php else: ?>
+    <div class="hx-panel-body">
+    <?php foreach ($reports as $r): ?>
+      <details class="mb-2">
+        <summary><b><?= h(fmt_datetime((string)($r['at'] ?? ''))) ?></b> · <?= h((string)($r['user'] ?? '')) ?> ·
+          <?= h(mb_strimwidth((string)($r['text'] ?? ''), 0, 120, '…')) ?: '<span class="text-muted">bez popisu</span>' ?></summary>
+        <div class="mt-2" style="font-size:13px">
+          <?php if (($r['text'] ?? '') !== ''): ?><p style="white-space:pre-line"><?= h((string)$r['text']) ?></p><?php endif; ?>
+          <pre style="white-space:pre-wrap;background:#f4f6f8;padding:8px;border-radius:6px;max-height:340px;overflow:auto"><?=
+            h(trim((string)($r['info'] ?? '') . "\n\n" . (string)($r['log'] ?? ''))) ?></pre>
+          <div class="text-muted">Prehliadač / zariadenie: <?= h((string)($r['ua'] ?? '')) ?></div>
+          <?php if ($edit): ?>
+            <a class="hx-btn hx-btn-line hx-btn-sm hx-btn-danger mt-1"
+               href="<?= url('scanners', ['report_del' => $r['file'], 't' => csrf_token()]) ?>"
+               onclick="return confirm('Vymazať toto hlásenie?')">Vymazať</a>
+          <?php endif; ?>
+        </div>
+      </details>
+    <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+</div>
 
 <div class="text-muted small mt-3">
   Čo smie ktorý používateľ v skeneri robiť (Príjem, Výdaj, Zmena umiestnenia, Kontrola, Inventúra), nastavíte

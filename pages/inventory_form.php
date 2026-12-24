@@ -79,6 +79,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect(url('inventory_form', ['id' => $id]));
     }
 
+    if ($act === 'recount' || $act === 'recount_cancel') {
+        Auth::require('inventory.edit');
+        if (!$editable) {
+            flash('danger', 'Inventúra už nie je otvorená.');
+            redirect(url('inventory_form', ['id' => $id]));
+        }
+        if ($act === 'recount') {
+            $n = Inventory::startRecount($id, post_int('other', 1) === 1);
+            Audit::log('INVENTORY', $id, 'RECOUNT', 'Na prepočítanie poslaných rozdielov: ' . $n);
+            flash($n ? 'success' : 'info', $n
+                ? 'Na prepočítanie čaká ' . $n . ' položiek s rozdielom. Skladníci ich v skeneri nájdu pod tlačidlom „Prepočítanie rozdielov“.'
+                : 'Nie je čo prepočítať – žiadna zapísaná položka nemá rozdiel (alebo už bola prepočítaná).');
+        } else {
+            $n = Inventory::cancelRecount($id);
+            Audit::log('INVENTORY', $id, 'RECOUNT_CANCEL', 'Zrušené prepočítanie: ' . $n);
+            flash('info', 'Prepočítanie zrušené pri ' . $n . ' položkách – platí prvý počet.');
+        }
+        redirect(url('inventory_form', ['id' => $id]));
+    }
+
     if ($act === 'close') {
         Auth::require('inventory.close');
         $res = Inventory::close($id, $uid);
@@ -109,6 +129,10 @@ if ($f === 'uncounted') {
     $where[] = 'ii.difference_quantity <> 0';
 } elseif ($f === 'counted') {
     $where[] = 'ii.is_counted = 1';
+} elseif ($f === 'recount') {
+    $where[] = 'ii.recount = 1';
+} elseif ($f === 'recounted') {
+    $where[] = 'ii.recount = 2';
 }
 if ($q !== '') {
     $where[] = '(p.code LIKE :q1 OR p.name LIKE :q2)';
@@ -118,12 +142,13 @@ $whereSql = implode(' AND ', $where);
 
 $items = DB::all(
     "SELECT ii.*, p.code AS product_code, p.name AS product_name, u.code AS unit_code, l.code AS loc_code,
-            us.full_name AS counter_name
+            us.full_name AS counter_name, uf.full_name AS first_name
      FROM inventory_items ii
      JOIN products p ON p.id = ii.product_id
      JOIN units u ON u.id = p.unit_id
      LEFT JOIN locations l ON l.id = ii.location_id
      LEFT JOIN users us ON us.id = ii.counted_by
+     LEFT JOIN users uf ON uf.id = ii.first_by
      WHERE $whereSql
      ORDER BY p.code LIMIT 2000",
     $params
@@ -134,10 +159,13 @@ $stats = DB::one(
             COALESCE(SUM(CASE WHEN difference_quantity > 0 THEN difference_value END),0) AS surplus,
             COALESCE(SUM(CASE WHEN difference_quantity < 0 THEN difference_value END),0) AS shortage,
             COALESCE(SUM(difference_value),0) AS diff_total,
-            SUM(CASE WHEN difference_quantity <> 0 THEN 1 ELSE 0 END) AS diff_count
+            SUM(CASE WHEN difference_quantity <> 0 THEN 1 ELSE 0 END) AS diff_count,
+            SUM(CASE WHEN recount = 1 THEN 1 ELSE 0 END) AS recount_wait,
+            SUM(CASE WHEN recount = 2 THEN 1 ELSE 0 END) AS recount_done
      FROM inventory_items WHERE inventory_id = :i',
     ['i' => $id]
-) ?: ['total' => 0, 'counted' => 0, 'surplus' => 0, 'shortage' => 0, 'diff_total' => 0, 'diff_count' => 0];
+) ?: ['total' => 0, 'counted' => 0, 'surplus' => 0, 'shortage' => 0, 'diff_total' => 0, 'diff_count' => 0,
+      'recount_wait' => 0, 'recount_done' => 0];
 
 $PAGE_TITLE = 'Inventúra ' . $inv['number'];
 $PAGE_ICON  = 'list-check';
@@ -151,6 +179,16 @@ if ($editable && Auth::can('inventory.edit')) {
               'post' => ['act' => 'regenerate', 'mode' => 'stock'],
               'confirm' => 'Znovu načítať systémové stavy pre nezapísané položky?'];
     $ifA[] = ['file-arrow-up', 'Import zápisu', url('import'), 'small', null];
+    $ifA[] = ['rotate', "Prepočítať\nrozdiely", '#', 'big', null, 'post' => ['act' => 'recount', 'other' => 1],
+              'confirm' => 'Poslať všetky položky s rozdielom na prepočítanie? Prepočítať ich musí v skeneri iný skladník, '
+                         . 'než ktorý ich počítal prvýkrát. Kým sa neprepočítajú, inventúra sa nedá uzavrieť.'];
+    $ifA[] = ['user-check', 'Prepočítať rozdiely (aj ten istý človek)', '#', 'small', null,
+              'post' => ['act' => 'recount', 'other' => 0],
+              'confirm' => 'Poslať rozdiely na prepočítanie tak, aby ich mohol prepočítať ktokoľvek, aj ten, kto ich počítal prvýkrát?'];
+    if ((int)$stats['recount_wait'] > 0) {
+        $ifA[] = ['ban', 'Zrušiť prepočítanie', '#', 'small', null, 'post' => ['act' => 'recount_cancel'],
+                  'confirm' => 'Zrušiť čakajúce prepočítanie? Pri týchto položkách zostane platiť prvý počet.'];
+    }
 }
 if ($editable && Auth::can('inventory.close')) {
     $ifA[] = ['lock', "Uzavrieť a\nzaúčtovať", '#', 'big', null, 'post' => ['act' => 'close'],
@@ -171,6 +209,8 @@ include __DIR__ . '/../views/header.php';
       <option value="uncounted" <?= $f === 'uncounted' ? 'selected' : '' ?>>Nezapísané</option>
       <option value="counted"   <?= $f === 'counted' ? 'selected' : '' ?>>Zapísané</option>
       <option value="diff"      <?= $f === 'diff' ? 'selected' : '' ?>>Iba rozdiely</option>
+      <option value="recount"   <?= $f === 'recount' ? 'selected' : '' ?>>Čaká na prepočítanie</option>
+      <option value="recounted" <?= $f === 'recounted' ? 'selected' : '' ?>>Prepočítané</option>
     </select>
     <button class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i></button>
   </form>
@@ -184,6 +224,19 @@ include __DIR__ . '/../views/header.php';
   <div class="col-md-2"><div class="hx-kpi k-red"><span class="k-label">Manko</span><span class="k-value" style="font-size:16px"><?= fmt_money($stats['shortage']) ?></span></div></div>
   <div class="col-md-2"><div class="hx-kpi"><span class="k-label">Rozdiel spolu</span><span class="k-value" style="font-size:16px"><?= fmt_money($stats['diff_total']) ?></span></div></div>
 </div>
+
+<?php if ((int)$stats['recount_wait'] > 0 || (int)$stats['recount_done'] > 0): ?>
+  <div class="alert <?= (int)$stats['recount_wait'] > 0 ? 'alert-warning' : 'alert-success' ?> hx-alert">
+    <i class="fa-solid fa-rotate"></i>
+    <strong>Prepočítanie rozdielov:</strong>
+    čaká <?= (int)$stats['recount_wait'] ?>, prepočítané <?= (int)$stats['recount_done'] ?>.
+    <?php if ((int)$stats['recount_wait'] > 0): ?>
+      Skladníci ich nájdu v skeneri v inventúre pod tlačidlom „Prepočítanie rozdielov“<?= (int)$inv['recount_other'] === 1
+        ? '; prepočítať musí iný človek, než ktorý počítal prvýkrát' : '' ?>. Kým čakajú, inventúra sa nedá uzavrieť.
+    <?php endif; ?>
+    <a href="<?= url('inventory_form', ['id' => $id, 'f' => (int)$stats['recount_wait'] > 0 ? 'recount' : 'recounted']) ?>">Zobraziť</a>
+  </div>
+<?php endif; ?>
 
 <form method="post" id="cntForm" data-main class="hx-form hx-items" action="<?= url('inventory_form', ['id' => $id, 'f' => $f]) ?>">
   <?= csrf_field() ?>
@@ -239,7 +292,12 @@ include __DIR__ . '/../views/header.php';
             <?php else: ?><?= h((string)$it['note']) ?><?php endif; ?>
           </td>
           <td><?= h((string)($it['counter_name'] ?? '')) ?><br>
-              <small class="text-muted"><?= h(fmt_datetime($it['counted_at'])) ?></small></td>
+              <small class="text-muted"><?= h(fmt_datetime($it['counted_at'])) ?></small>
+              <?php if ((int)($it['recount'] ?? 0) === 1): ?>
+                <br><span class="badge text-bg-warning" title="1. počet <?= h(fmt_qty((float)$it['first_quantity'])) ?> – <?= h((string)($it['first_name'] ?? '')) ?>">čaká na prepočítanie</span>
+              <?php elseif ((int)($it['recount'] ?? 0) === 2): ?>
+                <br><span class="badge text-bg-success" title="1. počet <?= h(fmt_qty((float)$it['first_quantity'])) ?> – <?= h((string)($it['first_name'] ?? '')) ?>">prepočítané</span>
+              <?php endif; ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>

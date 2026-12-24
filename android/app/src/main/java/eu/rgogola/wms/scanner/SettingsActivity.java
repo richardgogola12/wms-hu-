@@ -116,6 +116,13 @@ public class SettingsActivity extends Activity {
         box.addView(fullSw);
 
         box.addView(button("Uložiť", true, v -> save()));
+        box.addView(button("Diagnostika a nahlásenie problému", false, v -> {
+            if (prefs.token().isEmpty()) {
+                android.widget.Toast.makeText(this, "Najprv sa prihláste.", android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            startActivity(new android.content.Intent(this, DiagActivity.class));
+        }));
         box.addView(button("Skontrolovať aktualizáciu", false, v -> {
             save(false);
             AppUpdater.check(this, prefs.url(), true);

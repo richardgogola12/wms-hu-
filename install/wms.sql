@@ -739,6 +739,7 @@ CREATE TABLE IF NOT EXISTS `inventories` (
   `scope`       ENUM('FULL','ZONE','RACK','CATEGORY','ABC') NOT NULL DEFAULT 'FULL',
   `scope_value` VARCHAR(60) NOT NULL DEFAULT '',
   `cycle_days`  INT NOT NULL DEFAULT 0,
+  `recount_other` TINYINT(1) NOT NULL DEFAULT 1,   -- rozdiely musí prepočítať iný človek než prvý počet
   `inventory_date` DATE         NOT NULL,
   `note`           TEXT             NULL,
   `document_id`    INT UNSIGNED     NULL DEFAULT NULL,
@@ -771,6 +772,9 @@ CREATE TABLE IF NOT EXISTS `inventory_items` (
   `counted_by`          INT UNSIGNED     NULL DEFAULT NULL,
   `counted_at`          DATETIME         NULL DEFAULT NULL,
   `note`                VARCHAR(255) NOT NULL DEFAULT '',
+  `recount`             TINYINT(1)   NOT NULL DEFAULT 0,   -- 1 = čaká na prepočítanie, 2 = prepočítané
+  `first_quantity`      DECIMAL(15,3)    NULL DEFAULT NULL, -- 1. napočítané množstvo pred prepočítaním
+  `first_by`            INT UNSIGNED     NULL DEFAULT NULL, -- kto počítal prvýkrát
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_invitem` (`inventory_id`,`product_id`,`location_id`,`batch_no`),
   KEY `idx_ii_prod` (`product_id`),
@@ -1951,7 +1955,8 @@ CALL wms_set_column('inventories', 'scope', 'ENUM(''FULL'',''ZONE'',''RACK'',''C
 CALL wms_add_column('inventories', 'scope_value', '`scope_value` VARCHAR(60) NOT NULL DEFAULT '''' AFTER `scope`');
 CALL wms_set_column('inventories', 'scope_value', 'VARCHAR(60)', 'VARCHAR(60) NOT NULL DEFAULT ''''');
 CALL wms_add_column('inventories', 'cycle_days', '`cycle_days` INT NOT NULL DEFAULT 0 AFTER `scope_value`');
-CALL wms_add_column('inventories', 'inventory_date', '`inventory_date` DATE         NOT NULL AFTER `cycle_days`');
+CALL wms_add_column('inventories', 'recount_other', '`recount_other` TINYINT(1) NOT NULL DEFAULT 1 AFTER `cycle_days`');
+CALL wms_add_column('inventories', 'inventory_date', '`inventory_date` DATE         NOT NULL AFTER `recount_other`');
 CALL wms_add_column('inventories', 'note', '`note` TEXT             NULL AFTER `inventory_date`');
 CALL wms_add_column('inventories', 'document_id', '`document_id` INT UNSIGNED     NULL DEFAULT NULL AFTER `note`');
 CALL wms_add_column('inventories', 'created_by', '`created_by` INT UNSIGNED NOT NULL AFTER `document_id`');
@@ -1983,6 +1988,9 @@ CALL wms_add_column('inventory_items', 'counted_by', '`counted_by` INT UNSIGNED 
 CALL wms_add_column('inventory_items', 'counted_at', '`counted_at` DATETIME         NULL DEFAULT NULL AFTER `counted_by`');
 CALL wms_add_column('inventory_items', 'note', '`note` VARCHAR(255) NOT NULL DEFAULT '''' AFTER `counted_at`');
 CALL wms_set_column('inventory_items', 'note', 'VARCHAR(255)', 'VARCHAR(255) NOT NULL DEFAULT ''''');
+CALL wms_add_column('inventory_items', 'recount', '`recount` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `note`');
+CALL wms_add_column('inventory_items', 'first_quantity', '`first_quantity` DECIMAL(15,3)    NULL DEFAULT NULL AFTER `recount`');
+CALL wms_add_column('inventory_items', 'first_by', '`first_by` INT UNSIGNED     NULL DEFAULT NULL AFTER `first_quantity`');
 CALL wms_add_index('inventory_items', 'uq_invitem', 'UNIQUE KEY `uq_invitem` (`inventory_id`,`product_id`,`location_id`,`batch_no`)');
 CALL wms_add_index('inventory_items', 'idx_ii_prod', 'KEY `idx_ii_prod` (`product_id`)');
 CALL wms_add_fk('inventory_items', 'fk_ii_inv', 'FOREIGN KEY (`inventory_id`) REFERENCES `inventories`(`id`) ON DELETE CASCADE');

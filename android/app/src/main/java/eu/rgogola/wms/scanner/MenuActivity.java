@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.Button;
 import android.widget.GridLayout;
 import android.widget.TextView;
 
@@ -44,6 +45,10 @@ public class MenuActivity extends BaseActivity {
         grid = new GridLayout(this);
         grid.setColumnCount(2);
         body.addView(grid);
+        Button set = Ui.secondary(this, "Nastavenia a diagnostika");
+        set.setTextSize(16);
+        set.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        body.addView(set);
     }
 
     @Override

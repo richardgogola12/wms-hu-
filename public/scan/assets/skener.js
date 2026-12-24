@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0';
+  var VERSION = '1.1';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -65,6 +65,29 @@
   }
 
   /* ------------------------------------------------------------------
+     DENNÍK UDALOSTÍ – posledných 150 záznamov pre hlásenie problému
+     ------------------------------------------------------------------ */
+  var LOG = (function () {
+    var a = [];
+    try { a = JSON.parse(localStorage.getItem('rgaSkenerLog') || '[]') || []; } catch (e) { a = []; }
+    var t = null;
+    return {
+      add: function (s) {
+        var d = new Date();
+        var ts = ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' '
+          + d.toTimeString().slice(0, 8);
+        a.push(ts + '  ' + String(s).slice(0, 300));
+        if (a.length > 150) { a = a.slice(-150); }
+        clearTimeout(t);
+        t = setTimeout(function () { try { localStorage.setItem('rgaSkenerLog', JSON.stringify(a)); } catch (e) { /* plné */ } }, 300);
+      },
+      text: function () { return a.join('\n'); },
+      count: function () { return a.length; }
+    };
+  })();
+  window.addEventListener('error', function (e) { LOG.add('CHYBA JS ' + (e.message || '') + ' @' + (e.lineno || '')); });
+
+  /* ------------------------------------------------------------------
      ZVUK A VIBRÁCIE
      ------------------------------------------------------------------ */
   var audio = null;
@@ -111,13 +134,19 @@
       opt.headers['Content-Type'] = 'application/json; charset=utf-8';
       opt.body = JSON.stringify(data || {});
     }
+    var t0 = Date.now();
+    var safe = action === 'login' ? '' : JSON.stringify(data || {}).replace(/"password":"[^"]*"/, '').slice(0, 120);
     return fetch(url, opt).then(function (r) {
       return r.text().then(function (t) {
-        try { return JSON.parse(t); } catch (e) {
-          return { ok: false, code: 'server', error: 'Server odpovedal neočakávane (' + r.status + ').' };
+        var j;
+        try { j = JSON.parse(t); } catch (e) {
+          j = { ok: false, code: 'server', error: 'Server odpovedal neočakávane (' + r.status + ').' };
         }
+        LOG.add(action + ' ' + safe + ' → ' + (j.ok ? 'OK' : (j.code || 'chyba') + ': ' + (j.error || '')) + ' (' + (Date.now() - t0) + ' ms)');
+        return j;
       });
     }).catch(function () {
+      LOG.add(action + ' ' + safe + ' → BEZ SPOJENIA (' + (Date.now() - t0) + ' ms)');
       return { ok: false, code: 'net', error: 'Bez spojenia so serverom. Skontrolujte sieť a skúste znova.' };
     });
   }
@@ -170,8 +199,8 @@
       this.msgEl.className = 'sk-msg on';
     },
     msgOk: function (s) { this.show(s, 'var(--ok-bg)', 'var(--ok)'); beep('ok'); },
-    msgErr: function (s) { this.show(s, 'var(--bad-bg)', 'var(--bad)'); beep('err'); },
-    msgWarn: function (s) { this.show(s, 'var(--warn-bg)', 'var(--mark-ink)'); beep('warn'); },
+    msgErr: function (s) { LOG.add('[' + (this.name || '') + '] chyba: ' + s); this.show(s, 'var(--bad-bg)', 'var(--bad)'); beep('err'); },
+    msgWarn: function (s) { LOG.add('[' + (this.name || '') + '] upozornenie: ' + s); this.show(s, 'var(--warn-bg)', 'var(--mark-ink)'); beep('warn'); },
     msgInfo: function (s) { this.show(s, '#fff', 'var(--ink)'); },
     msgClear: function () { this.msgEl.className = 'sk-msg'; },
     failed: function (r) {
@@ -256,6 +285,7 @@
       if (code === this.lastCode && now - this.lastAt < 400) { return; }   // dvojitý sken z čítačky
       this.lastCode = code;
       this.lastAt = now;
+      LOG.add('[' + (this.name || '') + '] sken ' + code);
       if (running > 0) {
         this.msgWarn('Počkajte, predchádzajúci sken sa ešte spracúva.');
         return;
@@ -303,6 +333,7 @@
      NAVIGÁCIA (aj tlačidlo Späť v prehliadači / telefóne)
      ------------------------------------------------------------------ */
   function setScreen(s, replace) {
+    LOG.add('obrazovka ' + (s.name || '?'));
     if (cur) { cur.onLeave(); }
     cur = s;
     app.innerHTML = '';
@@ -938,6 +969,7 @@
     s.note = el('div', 'sk-note');
     s.grid = el('div', 'sk-grid');
     add(s.body, s.note, s.grid);
+    s.body.appendChild(s.btn('Nastavenia a diagnostika', 'sec small', function () { push(new SettingsScreen()); }));
     s.actions = [];
   }
   inherit(MenuScreen);
@@ -1113,8 +1145,10 @@
     s.addScanField(s.body, 'Naskenujte regál alebo tovar');
     s.locBar = el('div', 'sk-bar click');
     s.locBar.onclick = function () { s.ctxLocId = 0; s.ctxLoc = ''; s.pendingItem = 0; s.paintLoc(); };
+    s.next = el('div', 'sk-bar ink');
+    s.next.style.display = 'none';
     s.lines = el('div');
-    add(s.body, s.locBar, s.lines);
+    add(s.body, s.locBar, s.next, s.lines);
     s.bottom.appendChild(s.btn('Ukončiť doklad', 'ok', function () { s.finishTask(false); }));
     s.paintLoc();
     s.loaded = false;
@@ -1151,14 +1185,26 @@
     s.setTitles((t.type_name || '') + ' ' + (t.number || ''), (t.partner ? t.partner + ' · ' : '') + (t.progress || 0) + ' % hotovo');
     s.lines.innerHTML = '';
     var ls = t.lines || [];
-    if (!ls.length) { s.lines.appendChild(s.empty('Doklad nemá položky.')); return; }
+    if (!ls.length) { s.lines.appendChild(s.empty('Doklad nemá položky.')); s.next.style.display = 'none'; return; }
+    /* trasa: prvý nevybavený riadok (server ich radí podľa regálov) */
+    var nx = null;
+    ls.forEach(function (l) { if (!nx && l.picked < l.qty - 0.0005) { nx = l; } });
+    if (nx) {
+      var nl = nx.loc || nx.suggest;
+      s.next.textContent = 'Ďalej: ' + (nl ? 'regál ' + nl + (nx.loc ? '' : ' (návrh)') + ' · ' : '') + nx.code
+        + ' · zostáva ' + qty(nx.qty - nx.picked) + ' ' + nx.unit;
+      s.next.style.display = 'block';
+    } else {
+      s.next.style.display = 'none';
+    }
     ls.forEach(function (l) {
       var q = Number(l.qty) || 0, p = Number(l.picked) || 0;
       var done = p >= q - 0.0005, part = p > 0 && !done;
       var card = s.card(done ? 'ok' : (part ? 'part' : ''));
       var where = (l.loc || '') + (l.target ? ' → ' + l.target : '');
       card.appendChild(s.row([el('div', 't20', l.code), el('div', 't16', l.name),
-        where.trim() ? el('div', 't16 b mut', 'Regál ' + where.trim()) : null],
+        where.trim() ? el('div', 't16 b mut', 'Regál ' + where.trim()) : null,
+        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest) : null],
         qty(p) + ' / ' + qty(q), 't22' + (done ? ' okc' : '')));
       var u = el('div', 't14 mut', l.unit);
       u.style.textAlign = 'right';
@@ -1238,7 +1284,7 @@
       if (!l.loc || l.loc === '-') {
         s.pendingItem = itemId;
         s.paintLoc();
-        s.msgWarn('Naskenujte regál, kam ' + l.code + ' ukladáte.');
+        s.msgWarn('Naskenujte regál, kam ' + l.code + ' ukladáte.' + (l.suggest ? ' Návrh: regál ' + l.suggest + '.' : ''));
         return;
       }
     }
@@ -1466,6 +1512,14 @@
       });
       s.modeBtn.style.margin = '0 0 10px';
       s.body.appendChild(s.modeBtn);
+      s.recount = inv.recount || 0;
+      if (s.recount > 0) {
+        var rb = s.btn('Prepočítanie rozdielov (' + s.recount + ')', '', function () {
+          push(new RecountScreen(s.invId, 'Inventúra ' + s.invName));
+        });
+        rb.style.cssText = 'background:var(--back);margin:0 0 10px';
+        s.body.appendChild(rb);
+      }
       s.addScanField(s.body, 'Naskenujte kód');
       s.out.innerHTML = '';
       s.body.appendChild(s.out);
@@ -1551,6 +1605,7 @@
     }
     if (r.kind === 'packed') { s.msgOk(r.message); s.items(r.items); return; }
     beep('ok');
+    s.lastRecount = !!r.recount;
     s.ask(r.item_id, r.product_id, r.code, r.name, r.unit,
       r.system_qty === null || r.system_qty === undefined ? -1 : r.system_qty,
       r.counted ? r.counted_qty : -1, r.kind === 'extra');
@@ -1564,13 +1619,15 @@
     s.out.appendChild(s.section('Na regáli: ' + done + ' z ' + l.length + ' spočítaných'));
     l.forEach(function (x) {
       var c = !!x.counted;
-      var right = c ? qty(x.counted_qty) : '—';
-      if (!s.blind && x.system_qty !== null && x.system_qty !== undefined) { right += ' / ' + qty(x.system_qty); }
-      var card = s.card(c ? 'ok' : '', function () {
+      var right = x.recount ? 'prepočítať' : (c ? qty(x.counted_qty) : '—');
+      if (!s.blind && !x.recount && x.system_qty !== null && x.system_qty !== undefined) { right += ' / ' + qty(x.system_qty); }
+      var card = s.card(x.recount ? 'part' : (c ? 'ok' : ''), function () {
+        s.lastRecount = !!x.recount;
         s.ask(x.item_id, 0, x.code, x.name, x.unit, x.system_qty === null || x.system_qty === undefined ? -1 : x.system_qty,
           c ? x.counted_qty : -1, false);
       });
-      card.appendChild(s.row([el('div', 't19', x.code), el('div', 't15 mut', x.name)], right + ' ' + x.unit, 't20' + (c ? ' okc' : '')));
+      card.appendChild(s.row([el('div', 't19', x.code), el('div', 't15 mut', x.name)],
+        x.recount ? right : right + ' ' + x.unit, 't20' + (x.recount ? ' backc' : (c ? ' okc' : ''))));
       s.out.appendChild(card);
     });
   };
@@ -1578,6 +1635,7 @@
     var s = this;
     var info = name + '\nRegál ' + s.loc;
     if (extra) { info += '\nPodľa systému tu tento tovar nemá byť – zapíše sa ako nález.'; }
+    if (this.lastRecount) { info += '\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.'; }
     if (!s.blind && sys >= 0) { info += '\nPodľa systému: ' + qty(sys) + ' ' + unit; }
     if (counted >= 0) { info += '\nUž zapísané: ' + qty(counted) + ' (prepíše sa)'; }
     qtyDialog(code + ' – koľko je na regáli?', info, counted >= 0 ? counted : 0, 0, null, function (q) {
@@ -1678,12 +1736,178 @@
     });
   };
 
+  /* ---------------- PREPOČÍTANIE ROZDIELOV ---------------- */
+  function RecountScreen(invId, name) {
+    Screen.call(this);
+    var s = this;
+    s.name = 'Recount';
+    s.invId = invId;
+    s.locId = 0;
+    s.loc = '';
+    s.setTitles('Prepočítanie rozdielov', name);
+    s.bar = el('div', 'sk-bar back');
+    s.body.appendChild(s.bar);
+    s.addScanField(s.body, 'Naskenujte regál alebo tovar');
+    s.out = el('div');
+    s.body.appendChild(s.out);
+    s.bottom.appendChild(s.btn('Všetky regály', 'sec', function () { s.locId = 0; s.loc = ''; s.load(); }));
+  }
+  inherit(RecountScreen);
+  RecountScreen.prototype.onResume = function () { this.load(); };
+  RecountScreen.prototype.load = function () {
+    var s = this;
+    s.bar.textContent = s.locId ? 'Regál ' + s.loc + ' · naskenujte tovar alebo ťuknite naň'
+      : 'Naskenujte regál alebo ťuknite na položku';
+    s.bar.className = 'sk-bar ' + (s.locId ? 'mark' : 'back');
+    s.get('inv_recount', { inv_id: s.invId, location_id: s.locId }, function (r) {
+      s.out.innerHTML = '';
+      if (s.failed(r)) { return; }
+      s.rows = r.rows || [];
+      if (!s.rows.length) {
+        s.out.appendChild(s.empty(s.locId ? 'Na regáli ' + s.loc + ' nič nečaká na prepočítanie.'
+          : 'Všetko je prepočítané (' + (r.done || 0) + ' položiek). Vedúci môže inventúru uzavrieť.'));
+        return;
+      }
+      s.out.appendChild(s.section(s.rows.length + ' čaká · ' + (r.done || 0) + ' prepočítaných'
+        + (r.other ? ' · prepočítava iný človek než prvý počet' : '')));
+      var lastLoc = null;
+      s.rows.forEach(function (x) {
+        if (!s.locId && x.loc !== lastLoc) { s.out.appendChild(s.section('Regál ' + (x.loc || '—'))); lastLoc = x.loc; }
+        var card = s.card(x.blocked ? '' : 'part', function () { s.ask(x); });
+        if (x.blocked) { card.style.opacity = '.55'; }
+        card.appendChild(s.row([el('div', 't19', x.code), el('div', 't15 mut', x.name),
+          x.blocked ? el('div', 't14 b backc', 'Počítali ste vy – prepočíta iný skladník') : null],
+          'prepočítať', 't18 backc'));
+        s.out.appendChild(card);
+      });
+    });
+  };
+  RecountScreen.prototype.ask = function (x) {
+    var s = this;
+    if (x.blocked) { s.msgWarn('Tento rozdiel ste počítali vy – prepočítať ho musí iný skladník.'); return; }
+    qtyDialog(x.code + ' – koľko je na regáli?', x.name + '\nRegál ' + (x.loc || '—')
+      + '\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.', 0, 0, null, function (q) {
+      s.post('inv_count', { inv_id: s.invId, item_id: x.item_id, qty: q, token: scanToken() }, function (r) {
+        if (s.failed(r)) { return; }
+        s.msgOk(x.code + ' prepočítané: ' + qty(q) + ' ' + x.unit);
+        s.load();
+      });
+    });
+  };
+  RecountScreen.prototype.onScan = function (code) {
+    var s = this;
+    s.post('inv_scan', { inv_id: s.invId, location_id: s.locId, code: code }, function (r) {
+      if (s.failed(r)) { return; }
+      if (r.kind === 'location') { beep('ok'); s.locId = r.location_id; s.loc = r.loc; s.msgClear(); s.load(); return; }
+      var hitRow = null;
+      (s.rows || []).forEach(function (x) { if (x.item_id === r.item_id) { hitRow = x; } });
+      if (!hitRow) { s.msgWarn(r.code + ' na tomto regáli nečaká na prepočítanie.'); return; }
+      beep('ok');
+      s.ask(hitRow);
+    });
+  };
+  RecountScreen.prototype.expectKind = function () { return this.locId ? 'product' : 'location'; };
+  RecountScreen.prototype.lookupScope = function (q) { q.ctx = 'inv'; q.ctx_id = this.invId; q.loc_id = this.locId; };
+
+  /* ---------------- DIAGNOSTIKA ---------------- */
+  function DiagScreen() {
+    Screen.call(this);
+    var s = this;
+    s.name = 'Diag';
+    s.setTitles('Diagnostika', 'skúška skenera a spojenia');
+    s.body.appendChild(s.section('Spojenie so serverom'));
+    s.net = el('div', 't16');
+    s.body.appendChild(s.net);
+    s.body.appendChild(s.btn('Skúsiť spojenie znova', 'sec small', function () { s.test(); }));
+    s.body.appendChild(s.section('Skúška čítačky a kamery'));
+    s.body.appendChild(el('div', 't15 mut', 'Naskenujte ľubovoľný kód čítačkou alebo kamerou. Ukáže sa presne to, čo skener prijal.'));
+    s.addScanField(s.body, 'Naskenujte skúšobný kód');
+    s.got = el('div', 'sk-card');
+    s.got.style.cursor = 'default';
+    s.got.textContent = 'Zatiaľ nič.';
+    s.body.appendChild(s.got);
+    s.body.appendChild(s.section('Zariadenie'));
+    var dev = el('div', 't15 mut');
+    dev.style.whiteSpace = 'pre-line';
+    dev.textContent = s.info();
+    s.body.appendChild(dev);
+    s.bottom.appendChild(s.btn('Nahlásiť problém', '', function () { s.report(); }));
+  }
+  inherit(DiagScreen);
+  DiagScreen.prototype.info = function () {
+    return 'Webový skener ' + VERSION + '\n' + navigator.userAgent
+      + '\nObrazovka ' + window.innerWidth + '×' + window.innerHeight + ' · hustota ' + (window.devicePixelRatio || 1)
+      + '\nČítanie kódov kamerou: ' + ('BarcodeDetector' in window ? 'vstavané v prehliadači (rýchle)' : 'priložená knižnica')
+      + '\nKamera: ' + (navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? 'dostupná' : 'nedostupná (treba HTTPS)')
+      + '\nSieť: ' + (navigator.onLine ? 'pripojené' : 'bez siete')
+      + '\nZáznamov v denníku: ' + LOG.count();
+  };
+  DiagScreen.prototype.onResume = function () { this.test(); };
+  DiagScreen.prototype.test = function () {
+    var s = this;
+    s.net.textContent = 'Skúšam…';
+    var t0 = Date.now();
+    request('diag', 'GET', {}).then(function (r) {
+      var ms = Date.now() - t0;
+      if (!r.ok) {
+        s.net.innerHTML = '';
+        s.net.appendChild(el('div', 't18 b', '✗ ' + (r.error || 'Server neodpovedá.')));
+        s.net.firstChild.style.color = 'var(--bad)';
+        return;
+      }
+      var rights = Object.keys(r.rights || {}).filter(function (k) { return r.rights[k]; });
+      s.net.innerHTML = '';
+      var ok = el('div', 't18 b okc', '✓ Server odpovedá za ' + ms + ' ms' + (ms > 1500 ? ' – pomalé spojenie' : ''));
+      var det = el('div', 't15');
+      det.style.whiteSpace = 'pre-line';
+      det.textContent = r.system + ' · čas servera ' + r.server_time
+        + '\nPrihlásený: ' + r.user + '\nSklad: ' + (r.warehouse || '—')
+        + '\nZariadenie: ' + (r.device || 'nezaregistrované') + ' · ' + r.device_id
+        + '\nPovolené: ' + (rights.join(', ') || 'nič');
+      add(s.net, ok, det);
+      if (r.device_error) {
+        var de = el('div', 't16 b', '✗ ' + r.device_error);
+        de.style.color = 'var(--bad)';
+        s.net.appendChild(de);
+      }
+    });
+  };
+  DiagScreen.prototype.onScan = function (code) {
+    beep('ok');
+    var shown = code.replace(/[\x00-\x1f]/g, function (c) { return '<' + c.charCodeAt(0) + '>'; });
+    this.got.innerHTML = '';
+    add(this.got, el('div', 't22', shown), el('div', 't15 mut', code.length + ' znakov · prijaté ' + new Date().toLocaleTimeString('sk-SK')));
+    this.msgOk('Skener funguje – kód prijatý.');
+  };
+  DiagScreen.prototype.report = function () {
+    var s = this;
+    var box = el('div');
+    box.style.padding = '0 8px';
+    box.appendChild(el('div', 'sk-dlg-info', 'Opíšte, čo sa stalo a kedy. K hláseniu sa pripojí denník posledných krokov skenera (bez hesiel).'));
+    var ta = el('textarea', 'sk-field');
+    ta.style.cssText = 'height:140px;padding:10px 12px;font-family:inherit;font-size:18px;resize:vertical';
+    ta.placeholder = 'Napr. pri výdaji PR26-0012 nejde naskenovať regál A-03…';
+    box.appendChild(ta);
+    var d = dialog({ title: 'Nahlásiť problém', content: box, buttons: [['Zrušiť', null], ['Odoslať', function () {
+      var text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      d.close();
+      s.post('report', { text: text, info: s.info() + '\nObrazovka pred diagnostikou: ' + (stack.length ? stack[stack.length - 1].name : ''),
+        log: LOG.text() }, function (r) {
+        if (s.failed(r)) { return; }
+        s.msgOk(r.message);
+      });
+    }, 'keep']] });
+    setTimeout(function () { ta.focus(); }, 50);
+  };
+
   /* ---------------- NASTAVENIA ---------------- */
   function SettingsScreen() {
     Screen.call(this);
     var s = this;
     s.name = 'Settings';
     s.setTitles('Nastavenia', 'webový skener ' + VERSION);
+    s.body.appendChild(s.btn('Diagnostika a nahlásenie problému', '', function () { push(new DiagScreen()); }));
     function sw(label, key, def, after) {
       var l = el('label', 'sk-switch');
       var c = el('input');

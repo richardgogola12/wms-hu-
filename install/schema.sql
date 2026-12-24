@@ -699,6 +699,7 @@ CREATE TABLE `inventories` (
   `scope`       ENUM('FULL','ZONE','RACK','CATEGORY','ABC') NOT NULL DEFAULT 'FULL',
   `scope_value` VARCHAR(60) NOT NULL DEFAULT '',
   `cycle_days`  INT NOT NULL DEFAULT 0,
+  `recount_other` TINYINT(1) NOT NULL DEFAULT 1,   -- rozdiely musí prepočítať iný človek než prvý počet
   `inventory_date` DATE         NOT NULL,
   `note`           TEXT             NULL,
   `document_id`    INT UNSIGNED     NULL DEFAULT NULL,
@@ -731,6 +732,9 @@ CREATE TABLE `inventory_items` (
   `counted_by`          INT UNSIGNED     NULL DEFAULT NULL,
   `counted_at`          DATETIME         NULL DEFAULT NULL,
   `note`                VARCHAR(255) NOT NULL DEFAULT '',
+  `recount`             TINYINT(1)   NOT NULL DEFAULT 0,   -- 1 = čaká na prepočítanie, 2 = prepočítané
+  `first_quantity`      DECIMAL(15,3)    NULL DEFAULT NULL, -- 1. napočítané množstvo pred prepočítaním
+  `first_by`            INT UNSIGNED     NULL DEFAULT NULL, -- kto počítal prvýkrát
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_invitem` (`inventory_id`,`product_id`,`location_id`,`batch_no`),
   KEY `idx_ii_prod` (`product_id`),

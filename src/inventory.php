@@ -207,10 +207,11 @@ final class Inventory
     }
 
     /** Zápis nameraného množstva */
-    public static function saveCount(int $itemId, float $countedQty, int $userId, string $note = ''): void
+    public static function saveCount(int $itemId, float $countedQty, int $userId, string $note = '',
+                                     bool $fromScanner = false): void
     {
         $it = DB::one(
-            'SELECT ii.*, i.status FROM inventory_items ii
+            'SELECT ii.*, i.status, i.recount_other FROM inventory_items ii
              JOIN inventories i ON i.id = ii.inventory_id
              WHERE ii.id = :id',
             ['id' => $itemId]
@@ -221,15 +222,60 @@ final class Inventory
         if (in_array($it['status'], ['CLOSED', 'CANCELLED'], true)) {
             throw new RuntimeException('Inventúra je uzavretá.');
         }
+        $recount = (int)($it['recount'] ?? 0);
+        if ($recount === 1) {
+            /* Prepočítanie rozdielu: druhý počet má urobiť iný človek, inak
+               by len potvrdil vlastnú chybu. Vedúci na webe to smie prepísať. */
+            if ($fromScanner && (int)($it['recount_other'] ?? 1) === 1 && (int)$it['first_by'] === $userId) {
+                throw new RuntimeException('Tento rozdiel ste počítali vy – prepočítať ho musí iný skladník.');
+            }
+            $first = DB::val('SELECT full_name FROM users WHERE id = :u', ['u' => (int)$it['first_by']], '');
+            $note = trim('1. počet ' . fmt_qty((float)$it['first_quantity']) . ($first ? ' (' . $first . ')' : '')
+                    . ', prepočítané ' . fmt_qty($countedQty) . ($note !== '' ? ' · ' . $note : ''));
+        }
         $diff = round($countedQty - (float)$it['system_quantity'], 3);
         DB::q(
             'UPDATE inventory_items
              SET counted_quantity = :cq, difference_quantity = :dq, difference_value = :dv,
-                 is_counted = 1, counted_by = :u, counted_at = NOW(), note = :n
+                 is_counted = 1, counted_by = :u, counted_at = NOW(), note = :n,
+                 recount = IF(recount = 1, 2, recount)
              WHERE id = :id',
             ['cq' => round($countedQty, 3), 'dq' => $diff, 'dv' => round($diff * (float)$it['unit_price'], 2),
              'u' => $userId, 'n' => mb_substr($note, 0, 255), 'id' => $itemId]
         );
+    }
+
+    /**
+     * Pošle všetky zapísané položky s rozdielom na prepočítanie. Prvý počet
+     * sa odloží (first_quantity), položka čaká, kým ju niekto spočíta znova.
+     * $other = 1 → prepočítať musí iný človek než ten, kto počítal prvýkrát.
+     */
+    public static function startRecount(int $inventoryId, bool $other): int
+    {
+        DB::q('UPDATE inventories SET recount_other = :o WHERE id = :i', ['o' => $other ? 1 : 0, 'i' => $inventoryId]);
+        return DB::q(
+            'UPDATE inventory_items
+                SET recount = 1, first_quantity = counted_quantity, first_by = counted_by
+              WHERE inventory_id = :i AND is_counted = 1 AND difference_quantity <> 0 AND recount = 0',
+            ['i' => $inventoryId]
+        )->rowCount();
+    }
+
+    /** Zruší čakajúce prepočítanie – platí prvý počet. */
+    public static function cancelRecount(int $inventoryId): int
+    {
+        return DB::q('UPDATE inventory_items SET recount = 0 WHERE inventory_id = :i AND recount = 1',
+                     ['i' => $inventoryId])->rowCount();
+    }
+
+    public static function recountPending(int $inventoryId): int
+    {
+        try {
+            return (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i AND recount = 1',
+                                ['i' => $inventoryId], 0);
+        } catch (Throwable $e) {
+            return 0;   // databáza ešte bez stĺpca – do najbližšej aktualizácie
+        }
     }
 
     /**
@@ -253,6 +299,11 @@ final class Inventory
             $uncounted = (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i AND is_counted = 0', ['i' => $inventoryId]);
             if ($uncounted > 0) {
                 throw new RuntimeException('Inventúra obsahuje ' . $uncounted . ' nezapísaných položiek. Zapíšte ich alebo použite hromadné potvrdenie.');
+            }
+            $pend = self::recountPending($inventoryId);
+            if ($pend > 0) {
+                throw new RuntimeException($pend . ' položiek s rozdielom čaká na prepočítanie. Prepočítajte ich v skeneri '
+                    . 'alebo prepočítanie zrušte – potom sa dá inventúra uzavrieť.');
             }
 
             $companyId = (int)$inv['company_id'];

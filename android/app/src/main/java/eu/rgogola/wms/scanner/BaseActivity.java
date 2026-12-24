@@ -79,6 +79,8 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         super.onCreate(b);
         prefs = new Prefs(this);
         api = new Api(prefs);
+        Log.init(this);
+        Log.add("obrazovka " + getClass().getSimpleName().replace("Activity", ""));
         Ui.screen(this, prefs.fullScreen());
         try {
             tones = new ToneGenerator(AudioManager.STREAM_MUSIC, 95);
@@ -279,6 +281,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         }
         lastCode = code;
         lastCodeAt = now;
+        Log.add("[" + getClass().getSimpleName().replace("Activity", "") + "] sken " + code);
         if (running > 0) {
             beep("warn");
             msgWarn("Počkajte, predchádzajúci sken sa ešte spracúva.");
@@ -295,11 +298,13 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
     }
 
     protected void msgErr(String s) {
+        Log.add("[" + getClass().getSimpleName().replace("Activity", "") + "] chyba: " + s);
         show(s, Ui.BAD_BG, Ui.BAD);
         beep("err");
     }
 
     protected void msgWarn(String s) {
+        Log.add("[" + getClass().getSimpleName().replace("Activity", "") + "] upozornenie: " + s);
         show(s, Ui.WARN_BG, Ui.MARK_INK);
         beep("warn");
     }

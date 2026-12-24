@@ -26,6 +26,7 @@ public class InvActivity extends BaseActivity {
     private LinearLayout out;
     private TextView locBar;
     private Button modeBtn;
+    private boolean lastRecount;
     /* postup tovar → množstvo → regál */
     private int pProd;
     private String pCode = "";
@@ -95,6 +96,15 @@ public class InvActivity extends BaseActivity {
             LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, dp(56));
             mp.bottomMargin = dp(10);
             body.addView(modeBtn, mp);
+            int rc = inv.optInt("recount");
+            if (rc > 0) {
+                Button rb = Ui.button(this, "Prepočítanie rozdielov (" + rc + ")", Ui.BACK, Color.WHITE);
+                rb.setOnClickListener(v -> startActivity(new android.content.Intent(this, RecountActivity.class)
+                        .putExtra("inv_id", invId).putExtra("name", "Inventúra " + invName)));
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(64));
+                rp.bottomMargin = dp(10);
+                body.addView(rb, rp);
+            }
             addScanField(body, "Naskenujte kód");
             out.removeAllViews();
             body.addView(out);
@@ -221,6 +231,7 @@ public class InvActivity extends BaseActivity {
             return;
         }
         beep("ok");
+        lastRecount = r.optBoolean("recount");
         ask(r.optInt("item_id"), r.optInt("product_id"), r.optString("code"), r.optString("name"),
                 r.optString("unit"), r.isNull("system_qty") ? -1 : r.optDouble("system_qty"),
                 r.optBoolean("counted") ? r.optDouble("counted_qty") : -1, "extra".equals(kind));
@@ -242,7 +253,8 @@ public class InvActivity extends BaseActivity {
         for (int i = 0; i < l.length(); i++) {
             JSONObject x = l.optJSONObject(i);
             boolean c = x.optBoolean("counted");
-            LinearLayout card = Ui.card(this, c ? Ui.OK_BG : Color.WHITE, c ? Ui.OK : Ui.LINE);
+            boolean rcx = x.optBoolean("recount");
+            LinearLayout card = Ui.card(this, rcx ? Ui.WARN_BG : (c ? Ui.OK_BG : Color.WHITE), c ? Ui.OK : Ui.LINE);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout left = new LinearLayout(this);
@@ -254,13 +266,17 @@ public class InvActivity extends BaseActivity {
             if (!blind && !x.isNull("system_qty")) {
                 right = right + " / " + Ui.qty(x.optDouble("system_qty"));
             }
-            TextView q = Ui.text(this, right + " " + x.optString("unit"), 20, c ? Ui.OK : Ui.INK, true);
+            TextView q = Ui.text(this, rcx ? "prepočítať" : right + " " + x.optString("unit"), 20,
+                    rcx ? Ui.BACK : (c ? Ui.OK : Ui.INK), true);
             q.setGravity(Gravity.END);
             row.addView(q);
             card.addView(row);
-            card.setOnClickListener(v -> ask(x.optInt("item_id"), 0, x.optString("code"), x.optString("name"),
+            card.setOnClickListener(v -> {
+                lastRecount = rcx;
+                ask(x.optInt("item_id"), 0, x.optString("code"), x.optString("name"),
                     x.optString("unit"), x.isNull("system_qty") ? -1 : x.optDouble("system_qty"),
-                    c ? x.optDouble("counted_qty") : -1, false));
+                    c ? x.optDouble("counted_qty") : -1, false);
+            });
             out.addView(card);
         }
     }
@@ -274,6 +290,9 @@ public class InvActivity extends BaseActivity {
         }
         if (!blind && sys >= 0) {
             info.append("\nPodľa systému: ").append(Ui.qty(sys)).append(' ').append(unit);
+        }
+        if (lastRecount) {
+            info.append("\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.");
         }
         if (counted >= 0) {
             info.append("\nUž zapísané: ").append(Ui.qty(counted)).append(" (prepíše sa)");

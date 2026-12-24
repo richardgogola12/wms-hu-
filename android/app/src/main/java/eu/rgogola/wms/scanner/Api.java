@@ -56,6 +56,9 @@ final class Api {
         final String token = prefs.token();
         final int cid = prefs.companyId();
         final int wid = prefs.warehouseId();
+        final long t0 = System.currentTimeMillis();
+        String safe0 = "login".equals(action) ? "" : String.valueOf(body != null ? body : (query != null ? query : ""));
+        final String safe = safe0.length() > 120 ? safe0.substring(0, 120) : safe0;
         POOL.execute(() -> {
             JSONObject res;
             HttpURLConnection c = null;
@@ -115,6 +118,9 @@ final class Api {
                 }
             }
             final JSONObject out = res;
+            Log.add(action + " " + safe + " → " + (out.optBoolean("ok") ? "OK"
+                    : out.optString("code", "chyba") + ": " + out.optString("error")) + " ("
+                    + (System.currentTimeMillis() - t0) + " ms)");
             MAIN.post(() -> done.result(out));
         });
     }
