@@ -29,6 +29,9 @@ Kľúč si uložte bezpečne mimo repozitára.
 - **Používatelia → tlačidlo s čiarovým kódom** – čo smie používateľ v skeneri:
   Príjem, Výdaj, Zmena umiestnenia, Kontrola, Inventúra (rola platí stále).
 - Dlaždica Inventúra sa v skeneri ukáže, len keď na sklade beží inventúra.
+- Aplikácia je natívna (vlastné obrazovky, nie web): prihlásenie, menu dlaždíc,
+  Príjem, Výdaj, Zmena umiestnenia, Kontrola, Inventúra. S serverom komunikuje
+  cez `scan/api.php` (prihlásenie tokenom – v profile ako prihlásené zariadenie).
 - Čítačky v režime klávesnice fungujú hneď; čítačky so systémovými správami
   (Zebra DataWedge, Honeywell, Urovo, Newland, Sunmi…) aplikácia počúva sama,
   ďalšie sa dajú doplniť v Nastaveniach aplikácie.
