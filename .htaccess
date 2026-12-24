@@ -1,0 +1,8 @@
+# Ak je DocumentRoot omylom nastavený na koreň projektu,
+# zablokuj prístup ku všetkému okrem public/
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(src|pages|views|install|tools|config\.php) - [F,L]
+    RewriteCond %{REQUEST_URI} !^/public
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

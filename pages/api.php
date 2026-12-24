@@ -1,0 +1,345 @@
+<?php
+declare(strict_types=1);
+/**
+ * Malé JSON rozhranie pre obrazovky.
+ *
+ * Sem patria len drobnosti, ktoré stránka potrebuje bez prekreslenia –
+ * vygenerovať kód, uložiť zostavu mriežky, zistiť cenu. Nič, čo mení
+ * sklad; tie operácie idú cez bežné formuláre, aby po nich zostala
+ * stopa v audite a aby sa dali potvrdiť.
+ *
+ * Každá akcia, ktorá zapisuje, overuje CSRF token rovnako ako formulár.
+ */
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+
+/** Odošle odpoveď a skončí. */
+$send = static function (array $data, int $code = 200): never {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+};
+
+/**
+ * Prepíše zoznam ľudí, ktorí smú vidieť uloženú zostavu.
+ *
+ * Zoznam sa vždy postaví nanovo – rozdielové ukladanie by pri súbežnej
+ * úprave nechalo v tabuľke niekoho, kto už prístup mať nemá. Mimo režimu
+ * „vybraní" sa zoznam len vyprázdni, aby sa pri prepnutí späť neobjavili
+ * staré mená.
+ *
+ * @param string $csv  id používateľov oddelené čiarkou (z formulára)
+ */
+$setAccess = static function (int $viewId, int $cid, int $shared, string $csv): void {
+    DB::q('DELETE FROM saved_view_users WHERE view_id = :v', ['v' => $viewId]);
+    if ($shared !== 2 || trim($csv) === '') {
+        return;
+    }
+    $ids = array_values(array_unique(array_filter(
+        array_map('intval', explode(',', $csv)),
+        static fn($i) => $i > 0
+    )));
+    if (!$ids) {
+        return;
+    }
+    /* Pustiť sa dá len na toho, kto do tejto spoločnosti patrí – inak by
+       sa dalo cez upravenú požiadavku sprístupniť komukoľvek v systéme. */
+    $ok = DB::all(
+        'SELECT uc.user_id FROM user_companies uc
+          WHERE uc.company_id = :c
+            AND uc.user_id IN (' . implode(',', $ids) . ')',
+        ['c' => $cid]
+    );
+    foreach ($ok as $r) {
+        DB::insert('saved_view_users', [
+            'view_id' => $viewId,
+            'user_id' => (int)$r['user_id'],
+        ]);
+    }
+};
+
+$act   = get_str('act') ?: post_str('act');
+$write = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($write) {
+    csrf_verify();
+}
+$cid = Auth::companyId();
+
+switch ($act) {
+
+    /* ---------------- vygenerovanie EAN-13 ---------------- */
+    case 'ean':
+        Auth::require('product.edit');
+        if (!$write) {
+            $send(['error' => 'Kód sa generuje odoslaním formulára.'], 405);
+        }
+        $code = Barcode::nextEan13($cid);
+        Audit::log('PRODUCT', 0, 'EAN_GEN', 'Vygenerovaný EAN ' . $code);
+        $send(['ean' => $code]);
+
+    /* ---------------- vygenerovanie SSCC ---------------- */
+    case 'sscc':
+        Auth::require('pallet.edit');
+        if (!$write) {
+            $send(['error' => 'Kód sa generuje odoslaním formulára.'], 405);
+        }
+        $code = Barcode::nextSscc($cid);
+        $send(['sscc' => $code, 'human' => Barcode::ssccHuman($code)]);
+
+    /* ---------------- cena karty ----------------
+       Doklad si pýta cenu po výbere tovaru a partnera. */
+    case 'price':
+        Auth::require('product.view');
+        $pid = get_int('product') ?: post_int('product');
+        if ($pid <= 0) {
+            $send(['error' => 'Chýba karta.'], 400);
+        }
+        $r = Pricing::sale($pid, [
+            'partner_id' => get_int('partner') ?: post_int('partner'),
+            'quantity'   => (float)(get_str('qty') ?: post_str('qty') ?: '1'),
+            'unit_id'    => get_int('unit') ?: post_int('unit'),
+        ]);
+        $send([
+            'price'  => $r['price'],
+            'source' => $r['source'],
+            'level'  => $r['level']['code'] ?? null,
+        ]);
+
+    /* ---------------- nastavenie mriežok ----------------
+       Ktoré stĺpce vidieť, podľa čoho triediť, zoskupenie. Chodí
+       zhromaždené po dávkach, nie po jednej zmene. */
+    case 'gridstate':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $send(['error' => 'Nastavenie sa ukladá metódou POST.'], 405);
+        }
+        csrf_verify();
+        $raw = json_decode(post_str('state'), true);
+        if (!is_array($raw)) {
+            $send(['error' => 'Nečitateľné nastavenie.'], 400);
+        }
+        $n = 0;
+        foreach ($raw as $k => $v) {
+            if (!is_string($k) || $n >= 60) {
+                continue;
+            }
+            /* Kľúč chodí z prehliadača – pustiť doň čokoľvek by znamenalo
+               nechať si zaplniť tabuľku nastavení. */
+            if (!preg_match('/^[A-Za-z0-9_:.\-]{1,110}$/', $k)) {
+                continue;
+            }
+            Settings::set('grid:' . $k, $v);
+            $n++;
+        }
+        $send(['ok' => true, 'saved' => $n]);
+
+    /* ---------------- pracovný sklad ----------------
+       Zoznam do okna v pätičke a jeho prepnutie. Prepnutie musí byť
+       POST s tokenom – je to zmena stavu, nie čítanie. */
+    case 'warehouses':
+        $send([
+            'current'    => Context::warehouseId(),
+            'warehouses' => array_map(static fn($w) => [
+                'id'        => (int)$w['id'],
+                'code'      => (string)$w['code'],
+                'name'      => (string)$w['name'],
+                'city'      => (string)($w['city'] ?? ''),
+                'loc_count' => (int)$w['loc_count'],
+                'qty'       => (float)$w['qty'],
+            ], Context::available()),
+        ]);
+
+    case 'setwarehouse':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $send(['error' => 'Prepnutie skladu sa posiela metódou POST.'], 405);
+        }
+        csrf_verify();
+        $whNew = post_int('warehouse');
+        if (!Context::setWarehouse($whNew)) {
+            $send(['error' => 'Na tento sklad nemáte prístup.'], 403);
+        }
+        $send(['ok' => true, 'warehouse' => Context::warehouseId(),
+               'label' => Context::label()]);
+
+    /* ---------------- merné jednotky karty ----------------
+       Doklad sa po výbere tovaru pýta, v čom sa dá vydávať:
+       v kusoch, v balení, na palety… aj s prepočtom na základnú MJ. */
+    case 'units':
+        Auth::require('product.view');
+        $pid = get_int('product') ?: post_int('product');
+        if ($pid <= 0) {
+            $send(['error' => 'Chýba karta.'], 400);
+        }
+        $purpose = get_str('purpose') ?: post_str('purpose');
+        $def     = Units::defaultFor($pid, $purpose !== '' ? $purpose : 'SALE');
+        $out     = [];
+        foreach (Units::options($pid) as $uid => $label) {
+            $out[] = [
+                'id'      => (int)$uid,
+                'label'   => (string)$label,
+                'factor'  => Units::factor($pid, (int)$uid),
+                'default' => (int)$uid === (int)$def,
+            ];
+        }
+        $send(['units' => $out]);
+
+    /* ---------------- uložené zostavy mriežky ---------------- */
+    case 'views':
+        $page = get_str('page') ?: post_str('page');
+        $grid = get_int('grid') ?: post_int('grid');
+        if ($page === '') {
+            $send(['error' => 'Chýba obrazovka.'], 400);
+        }
+
+        if (!$write) {
+            /* Prístup: vlastná zostava, zostava pre celú firmu, alebo
+               zostava, do ktorej ma vlastník menovite pustil. */
+            $rows = DB::all(
+                'SELECT v.id, v.name, v.config, v.is_shared, v.is_default, v.owner_id,
+                        u.full_name AS owner_name
+                   FROM saved_views v
+                   LEFT JOIN users u ON u.id = v.owner_id
+                  WHERE v.company_id = :c AND v.page = :p AND v.grid_index = :g
+                    AND (v.owner_id = :u OR v.is_shared = 1
+                         OR (v.is_shared = 2 AND EXISTS (
+                               SELECT 1 FROM saved_view_users a
+                                WHERE a.view_id = v.id AND a.user_id = :u2)))
+                  ORDER BY v.is_default DESC, v.name',
+                ['c' => $cid, 'p' => $page, 'g' => $grid,
+                 'u' => Auth::id(), 'u2' => Auth::id()]
+            );
+
+            /* Komu je ktorá moja zostava sprístupnená – aby sa to dalo
+               v ponuke upraviť bez druhého dotazu na každú zostavu. */
+            $mine = array_values(array_map(
+                static fn($r) => (int)$r['id'],
+                array_filter($rows, static fn($r) => (int)$r['owner_id'] === Auth::id())
+            ));
+            $acc = [];
+            if ($mine) {
+                foreach (DB::all(
+                    'SELECT view_id, user_id FROM saved_view_users
+                      WHERE view_id IN (' . implode(',', array_map('intval', $mine)) . ')'
+                ) as $a) {
+                    $acc[(int)$a['view_id']][] = (int)$a['user_id'];
+                }
+            }
+
+            /* Zoznam kolegov pre okno „komu sprístupniť". Len tí, ktorí
+               do tejto spoločnosti patria a nie sú vypnutí. */
+            $people = DB::all(
+                'SELECT u.id, u.full_name, u.username
+                   FROM users u
+                   JOIN user_companies uc ON uc.user_id = u.id AND uc.company_id = :c
+                  WHERE u.is_active = 1 AND u.id <> :me
+                  ORDER BY u.full_name',
+                ['c' => $cid, 'me' => Auth::id()]
+            );
+
+            $send([
+                'views' => array_map(static fn($r) => [
+                    'id'      => (int)$r['id'],
+                    'name'    => (string)$r['name'],
+                    'config'  => json_decode((string)$r['config'], true) ?: [],
+                    'shared'  => (int)$r['is_shared'],
+                    'default' => (int)$r['is_default'] === 1,
+                    'mine'    => (int)$r['owner_id'] === Auth::id(),
+                    'owner'   => (string)($r['owner_name'] ?? ''),
+                    'users'   => $acc[(int)$r['id']] ?? [],
+                ], $rows),
+                'people' => array_map(static fn($p) => [
+                    'id'   => (int)$p['id'],
+                    'name' => (string)($p['full_name'] ?: $p['username']),
+                ], $people),
+            ]);
+        }
+
+        $sub = post_str('op');
+
+        if ($sub === 'save') {
+            $name = trim(post_str('name'));
+            if ($name === '') {
+                $send(['error' => 'Zadajte názov zostavy.'], 400);
+            }
+            $cfg = post_str('config');
+            if (json_decode($cfg, true) === null) {
+                $send(['error' => 'Nastavenie zostavy sa nepodarilo prečítať.'], 400);
+            }
+            $id = DB::val(
+                'SELECT id FROM saved_views
+                  WHERE company_id = :c AND page = :p AND grid_index = :g
+                    AND name = :n AND owner_id = :u',
+                ['c' => $cid, 'p' => $page, 'g' => $grid, 'n' => $name, 'u' => Auth::id()]
+            );
+            /* 0 len ja, 1 všetci, 2 vybraní – iné číslo neprijímame, aby
+               sa do stĺpca nedostala hodnota, ktorú čítanie nepozná. */
+            $shared = post_int('shared');
+            if (!in_array($shared, [0, 1, 2], true)) {
+                $shared = 0;
+            }
+            $data = [
+                'config'     => $cfg,
+                'is_shared'  => $shared,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            if ($id) {
+                DB::update('saved_views', $data, 'id = :i AND owner_id = :u',
+                           ['i' => (int)$id, 'u' => Auth::id()]);
+            } else {
+                $id = DB::insert('saved_views', $data + [
+                    'company_id' => $cid,
+                    'page'       => $page,
+                    'grid_index' => $grid,
+                    'name'       => $name,
+                    'is_default' => 0,
+                    'owner_id'   => Auth::id(),
+                ]);
+            }
+            $setAccess((int)$id, $cid, $shared, post_str('users'));
+            $send(['ok' => true, 'id' => (int)$id]);
+        }
+
+        /* Zmena prístupu bez prepisovania nastavenia mriežky – na to je
+           v ponuke samostatná voľba „Komu sprístupniť". */
+        if ($sub === 'access') {
+            $vid    = post_int('id');
+            $shared = post_int('shared');
+            if (!in_array($shared, [0, 1, 2], true)) {
+                $send(['error' => 'Neznámy spôsob sprístupnenia.'], 400);
+            }
+            $own = (int)DB::val(
+                'SELECT COUNT(*) FROM saved_views
+                  WHERE id = :i AND company_id = :c AND owner_id = :u',
+                ['i' => $vid, 'c' => $cid, 'u' => Auth::id()], 0
+            );
+            if ($own === 0) {
+                $send(['error' => 'Prístup mení len ten, kto zostavu vytvoril.'], 403);
+            }
+            DB::update('saved_views', ['is_shared' => $shared],
+                       'id = :i AND owner_id = :u', ['i' => $vid, 'u' => Auth::id()]);
+            $setAccess($vid, $cid, $shared, post_str('users'));
+            $send(['ok' => true]);
+        }
+
+        if ($sub === 'delete') {
+            /* zmazať smie len vlastník – zdieľanú zostavu kolegovi nezmažeme */
+            DB::q('DELETE FROM saved_views WHERE id = :i AND company_id = :c AND owner_id = :u',
+                  ['i' => post_int('id'), 'c' => $cid, 'u' => Auth::id()]);
+            $send(['ok' => true]);
+        }
+
+        if ($sub === 'default') {
+            DB::q('UPDATE saved_views SET is_default = 0
+                    WHERE company_id = :c AND page = :p AND grid_index = :g AND owner_id = :u',
+                  ['c' => $cid, 'p' => $page, 'g' => $grid, 'u' => Auth::id()]);
+            DB::q('UPDATE saved_views SET is_default = 1
+                    WHERE id = :i AND company_id = :c AND owner_id = :u',
+                  ['i' => post_int('id'), 'c' => $cid, 'u' => Auth::id()]);
+            $send(['ok' => true]);
+        }
+
+        $send(['error' => 'Neznáma operácia so zostavou.'], 400);
+
+    default:
+        $send(['error' => 'Neznáma akcia.'], 404);
+}

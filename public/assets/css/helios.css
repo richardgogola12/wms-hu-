@@ -1,0 +1,919 @@
+/* =====================================================================
+   HELIOS-STYLE WMS – téma
+   Hustý dátový vzhľad podľa Helios iNuvio: modrý top panel, stromová
+   navigácia vľavo, kompaktné mriežky, toolbar nad tabuľkou, status bar.
+   ===================================================================== */
+:root{
+  /* Farby sú odmerané priamo zo záznamu obrazovky Helios Easy:
+     azúrový horný pruh a lišta kariet, svetlosivý pás, tmavý strom,
+     svetlomodrá hlavička mriežky a sivá plocha. */
+  --hx-azure:#0097dc;          /* horný pruh, lišta kariet */
+  --hx-azure-dark:#0079b4;
+  --hx-blue-dark:#1d3a52;      /* nadpisy, výrazný text */
+  --hx-blue:#176ba8;           /* odkazy a ikony */
+  --hx-blue-light:#6aafdd;
+  --hx-accent:#f0a30a;
+  --hx-green:#2e7d32;
+  --hx-red:#c0392b;
+
+  --hx-bg:#edefec;             /* plocha za obsahom */
+  --hx-panel:#ffffff;
+  --hx-border:#c6c9c4;
+
+  --hx-grid-head:#c7ddef;      /* hlavička mriežky */
+  --hx-grid-alt:#f3f5f2;       /* každý druhý riadok */
+  --hx-grid-hover:#e2ecf5;
+  --hx-grid-sel:#a8bdd0;       /* označený riadok */
+
+  --hx-sidebar:#323430;        /* tmavý strom */
+  --hx-sidebar-text:#d3d5d1;
+  --hx-sidebar-dim:#9b9e99;
+  --hx-sidebar-sel:#4c4f4a;
+  --hx-sidebar-head:#272925;
+
+  --hx-text:#272a27;
+  --hx-rb-bg:#f2f3f1;          /* pás kariet */
+  --hx-rb-tabbar:#0097dc;
+  --hx-rb-gname:#6f726e;
+
+  --hx-topbar-h:38px;
+  --hx-status-h:24px;
+  --hx-sidebar-w:228px;
+  --hx-ribbon-h:112px;      /* len orientačne; skutočnú výšku dáva obsah */
+  --hx-rb-btns-h:66px;      /* tri malé tlačidlá do stĺpca, štvrté vedľa */
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+/* Stránka je zvislý stoh: horná lišta, pás kariet, telo, stavová lišta.
+   Telo si vezme, čo zostane – preto sa pás kariet môže rozrásť do dvoch
+   radov (úzke okno) a nič sa neskryje ani nevznikne posuvník. */
+body{
+  margin:0;background:var(--hx-bg);color:var(--hx-text);
+  font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:12.5px;
+  overflow:hidden;display:flex;flex-direction:column;
+}
+
+/* ------------------------- TOP BAR ------------------------- */
+.hx-topbar{
+  height:var(--hx-topbar-h);flex:none;display:flex;align-items:center;gap:14px;
+  padding:0 12px;color:#fff;background:var(--hx-azure);
+  border-bottom:1px solid var(--hx-azure-dark);
+  position:relative;z-index:30;
+}
+.hx-brand{font-size:15px;font-weight:600;letter-spacing:.4px;display:flex;align-items:center;gap:7px}
+.hx-brand i{font-size:19px;color:var(--hx-accent)}
+.hx-brand small{font-size:10px;opacity:.7;font-weight:400}
+.hx-company{margin-left:8px}
+.hx-company-btn,.hx-user-btn{
+  background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);
+  font-size:12px;padding:3px 10px;border-radius:3px;
+}
+.hx-company-btn:hover,.hx-user-btn:hover{background:rgba(255,255,255,.22);color:#fff}
+.hx-user{margin-left:auto;display:flex;align-items:center;gap:12px}
+.hx-clock{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
+
+/* ------------------------- LAYOUT ------------------------- */
+/* Výšku neurčujeme výpočtom – telo si vezme, čo po lištách zostane.
+   Keby sa počítala, pás kariet v dvoch radoch by telo vytlačil mimo
+   obrazovku. min-height:0 dovolí vnútru riadne rolovať. */
+.hx-body{display:flex;flex:1 1 auto;min-height:0}
+.hx-sidebar{
+  width:var(--hx-sidebar-w);min-width:var(--hx-sidebar-w);background:var(--hx-sidebar);
+  color:var(--hx-sidebar-text);border-right:1px solid #1e201d;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.hx-main{flex:1;overflow-y:auto;padding:8px 10px 20px}
+
+/* ------------------------- STROM ------------------------- */
+.hx-tree-find{
+  display:flex;align-items:center;gap:6px;padding:6px 8px;
+  background:var(--hx-sidebar-head);border-bottom:1px solid #1e201d;flex:0 0 auto;
+}
+.hx-tree-find i{color:var(--hx-sidebar-dim);font-size:11px}
+.hx-tree-find input{
+  flex:1;min-width:0;background:#3c3f3a;border:1px solid #4c4f4a;border-radius:2px;
+  color:#e8eae6;font:inherit;font-size:12px;padding:3px 6px;
+}
+.hx-tree-find input::placeholder{color:#85887f}
+.hx-tree-find input:focus{outline:none;border-color:var(--hx-azure);background:#44473f}
+
+.hx-tree{font-size:12.5px;flex:1 1 auto;overflow-y:auto;padding:4px 0}
+.hx-group{margin:0}
+.hx-group-title{
+  padding:5px 10px;color:var(--hx-sidebar-text);cursor:pointer;background:none;
+  display:flex;align-items:center;gap:7px;user-select:none;font-size:12.5px;
+}
+.hx-group-title:hover{background:var(--hx-sidebar-sel)}
+.hx-group-title i:first-child{font-size:10px;width:9px;color:var(--hx-sidebar-dim);transition:transform .15s}
+.hx-group-title.collapsed i:first-child{transform:rotate(-90deg)}
+.hx-group-title .gi{font-size:12px;width:15px;text-align:center;color:var(--hx-blue-light)}
+.hx-group-items{padding:0 0 3px}
+.hx-group-items.hidden{display:none}
+.hx-node{
+  display:flex;align-items:center;gap:8px;padding:4px 10px 4px 34px;
+  color:var(--hx-sidebar-text);text-decoration:none;border-left:3px solid transparent;
+}
+.hx-node.root{padding-left:17px;font-weight:600}
+.hx-node:hover{background:var(--hx-sidebar-sel);color:#fff}
+.hx-node.active{
+  background:var(--hx-sidebar-sel);border-left-color:var(--hx-azure);
+  color:#fff;font-weight:600;
+}
+.hx-node i{font-size:12px;width:15px;text-align:center;color:var(--hx-blue-light)}
+.hx-node.active i{color:var(--hx-azure)}
+
+.hx-tree-foot{
+  flex:0 0 auto;display:flex;gap:2px;padding:5px 8px;
+  background:var(--hx-sidebar-head);border-top:1px solid #1e201d;
+}
+.hx-tree-foot a{
+  flex:1;text-align:center;padding:4px 0;color:var(--hx-sidebar-dim);
+  text-decoration:none;border-radius:2px;font-size:13px;
+}
+.hx-tree-foot a:hover{background:var(--hx-sidebar-sel);color:#fff}
+
+/* ------------------------- NADPIS STRÁNKY ------------------------- */
+.hx-pagetitle{
+  font-size:15px;font-weight:600;color:var(--hx-blue-dark);padding:4px 2px 8px;
+  display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--hx-azure);margin-bottom:8px;
+}
+.hx-pagetitle small{font-weight:400;color:#6b7c8d;font-size:12px;margin-left:6px}
+
+/* ------------------------- PANEL ------------------------- */
+.hx-panel{
+  background:var(--hx-panel);border:1px solid var(--hx-border);border-radius:2px;
+  box-shadow:0 1px 2px rgba(0,0,0,.08);margin-bottom:10px;
+}
+.hx-panel-head{
+  background:#e4e6e2;border-bottom:1px solid var(--hx-border);
+  padding:5px 10px;font-weight:600;color:var(--hx-blue-dark);font-size:12px;
+  display:flex;align-items:center;gap:7px;
+}
+.hx-panel-body{padding:10px}
+
+/* ------------------------- TOOLBAR ------------------------- */
+.hx-toolbar{
+  background:#f2f3f1;border:1px solid var(--hx-border);
+  border-bottom:none;padding:4px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;
+}
+.hx-toolbar .btn{font-size:12px;padding:2px 9px;border-radius:2px}
+.hx-toolbar .sep{width:1px;height:20px;background:var(--hx-border);margin:0 5px}
+.hx-toolbar form{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0}
+.hx-toolbar .form-control,.hx-toolbar .form-select{
+  font-size:12px;padding:2px 6px;height:26px;border-radius:2px;border-color:var(--hx-border);
+}
+
+/* ------------------------- MRIEŽKA ------------------------- */
+.hx-grid-wrap{border:1px solid var(--hx-border);background:#fff;overflow-x:auto}
+table.hx-grid{width:100%;border-collapse:collapse;font-size:12px;margin:0}
+table.hx-grid thead th{
+  background:var(--hx-grid-head);
+  border-right:1px solid #b2c6d6;border-bottom:1px solid #9fb4c6;
+  padding:5px 7px;text-align:left;font-weight:600;color:var(--hx-blue-dark);
+  white-space:nowrap;position:sticky;top:0;z-index:5;
+}
+table.hx-grid tbody td{
+  border-right:1px solid #e3e5e1;border-bottom:1px solid #e3e5e1;
+  padding:3px 7px;white-space:nowrap;
+}
+table.hx-grid tbody tr:nth-child(even){background:var(--hx-grid-alt)}
+table.hx-grid tbody tr:hover{background:var(--hx-grid-hover)}
+table.hx-grid tbody tr.hx-row-sel{background:#bcd8f0}
+table.hx-grid tfoot td{
+  background:#e4ebf2;font-weight:600;border-top:2px solid var(--hx-blue);padding:4px 7px;
+}
+.hx-num{text-align:right;font-variant-numeric:tabular-nums}
+.hx-grid a{color:var(--hx-blue);text-decoration:none}
+.hx-grid a:hover{text-decoration:underline}
+.hx-sort{color:var(--hx-blue-dark)!important;text-decoration:none}
+.hx-sort:hover{text-decoration:underline}
+.hx-empty{padding:24px;text-align:center;color:#8a99a8}
+
+/* ------------------------- STAVY ------------------------- */
+.hx-status{
+  display:inline-block;padding:1px 7px;border-radius:9px;font-size:10.5px;
+  font-weight:600;text-transform:uppercase;letter-spacing:.3px;border:1px solid;
+}
+.st-draft{background:#fff4d6;color:#8a6100;border-color:#e0c273}
+.st-confirmed{background:#dceeff;color:#0d4f80;border-color:#8fbde3}
+.st-posted{background:#dcf3de;color:#1e6b23;border-color:#8ccb92}
+.st-cancelled{background:#fadbd8;color:#922b21;border-color:#e0a09a}
+
+/* ------------------------- STRÁNKOVANIE ------------------------- */
+.hx-pager{
+  display:flex;align-items:center;gap:8px;padding:5px 8px;
+  background:linear-gradient(180deg,#f7f9fb,#e8eef4);border:1px solid var(--hx-border);border-top:none;
+}
+.hx-pager .page-link{font-size:11.5px;padding:2px 7px;color:var(--hx-blue)}
+.hx-pager .page-item.active .page-link{background:var(--hx-blue);border-color:var(--hx-blue)}
+
+/* ------------------------- FORMULÁRE ------------------------- */
+.hx-form label{font-size:11.5px;font-weight:600;color:#41576b;margin-bottom:1px}
+.hx-form .form-control,.hx-form .form-select,.hx-form textarea{
+  font-size:12.5px;padding:3px 7px;border-radius:2px;border-color:var(--hx-border);min-height:28px;
+}
+.hx-form .form-control:focus,.hx-form .form-select:focus{
+  border-color:var(--hx-blue-light);box-shadow:0 0 0 2px rgba(28,115,168,.18);
+}
+.hx-form .mb-r{margin-bottom:7px}
+.hx-req::after{content:" *";color:var(--hx-red)}
+.hx-fieldset{
+  border:1px solid var(--hx-border);padding:8px 10px 4px;margin-bottom:10px;background:#fafbf9;
+}
+.hx-fieldset legend{
+  font-size:11px;font-weight:700;color:var(--hx-blue-dark);text-transform:uppercase;
+  width:auto;padding:0 6px;margin:0;letter-spacing:.5px;
+}
+/* Helios číslu je oddiely formulára – „(1) Základné údaje", „(2) Ceny" –
+   aby sa dalo po telefóne povedať, kde má človek niečo prepísať.
+   Čísla idú zhora nadol v poradí, v akom sú oddiely napísané. */
+.hx-panel-body{counter-reset:hx-sec}
+.hx-fieldset>legend::before{
+  counter-increment:hx-sec;content:"(" counter(hx-sec) ") ";
+  color:var(--hx-azure);font-weight:700;letter-spacing:0;
+}
+
+/* ------------------------- KPI DLAŽDICE ------------------------- */
+.hx-kpi{
+  background:#fff;border:1px solid var(--hx-border);border-left:4px solid var(--hx-blue);
+  padding:8px 12px;display:flex;flex-direction:column;gap:1px;height:100%;
+}
+.hx-kpi .k-label{font-size:11px;color:#6b7c8d;text-transform:uppercase;letter-spacing:.4px}
+.hx-kpi .k-value{font-size:21px;font-weight:700;color:var(--hx-blue-dark);font-variant-numeric:tabular-nums}
+.hx-kpi .k-sub{font-size:11px;color:#8a99a8}
+.hx-kpi.k-green{border-left-color:var(--hx-green)}
+.hx-kpi.k-red{border-left-color:var(--hx-red)}
+.hx-kpi.k-amber{border-left-color:var(--hx-accent)}
+
+/* ------------------------- STATUS BAR ------------------------- */
+.hx-statusbar{
+  height:var(--hx-status-h);flex:none;background:#dee0dd;
+  border-top:1px solid var(--hx-border);display:flex;align-items:center;gap:18px;
+  padding:0 12px;font-size:11px;color:#4a4d49;
+}
+.hx-statusbar i{color:var(--hx-blue)}
+
+/* ------------------------- ALERT ------------------------- */
+.hx-alert{padding:6px 34px 6px 12px;font-size:12.5px;border-radius:2px;margin-bottom:8px}
+
+/* ------------------------- LOGIN ------------------------- */
+.hx-login-wrap{
+  height:100vh;display:flex;align-items:center;justify-content:center;overflow:auto;
+  background:linear-gradient(135deg,#0b3c66 0%,#12557f 45%,#1c73a8 100%);
+}
+.hx-login-card{
+  width:420px;background:#fff;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.4);overflow:hidden;
+}
+.hx-login-head{
+  background:linear-gradient(180deg,var(--hx-blue-light),var(--hx-blue-dark));color:#fff;
+  padding:18px 22px;text-align:center;
+}
+.hx-login-head i{font-size:34px;color:var(--hx-accent)}
+.hx-login-head h1{font-size:19px;margin:6px 0 2px;font-weight:600}
+.hx-login-head p{margin:0;font-size:11.5px;opacity:.8}
+.hx-login-body{padding:20px 24px 24px}
+.hx-login-body .form-control{height:34px;font-size:13px}
+
+/* ------------------------- POLOŽKY DOKLADU ------------------------- */
+.hx-items input.form-control,.hx-items select.form-select{
+  font-size:12px;padding:1px 5px;height:24px;border-radius:2px;
+}
+.hx-items td{padding:2px 4px!important}
+.hx-quickadd{background:#fffbe8;border:1px solid #e8d89a;padding:6px 8px;margin-bottom:0}
+
+/* autocomplete */
+.hx-ac{position:relative}
+.hx-ac-list{
+  position:absolute;z-index:60;background:#fff;border:1px solid var(--hx-border);
+  width:520px;max-height:280px;overflow-y:auto;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none;
+}
+.hx-ac-list div{padding:4px 8px;cursor:pointer;border-bottom:1px solid #eef2f6;font-size:12px}
+.hx-ac-list div:hover,.hx-ac-list div.sel{background:var(--hx-grid-hover)}
+.hx-ac-list .ac-code{font-weight:600;color:var(--hx-blue-dark);display:inline-block;min-width:90px}
+.hx-ac-list .ac-stock{float:right;color:#6b7c8d}
+
+/* ---------------------------------------------------------------------
+   TLAČ
+
+   Na papier patrí obsah, nie ovládanie. Preto ide preč pás kariet, strom,
+   horná aj stavová lišta, filtre a všetko, na čo sa dá len kliknúť.
+   Namiesto toho sa ukáže hlavička papiera s firmou, názvom zostavy,
+   skladom a dátumom, a hlavička tabuľky sa opakuje na každej strane.
+   --------------------------------------------------------------------- */
+.hx-printhead{display:none}
+
+@media print{
+  @page{size:A4 landscape;margin:11mm 9mm 13mm}
+
+  .hx-topbar,.hx-ribbon,.hx-sidebar,.hx-statusbar,.hx-toolbar,.hx-pagetitle,
+  .no-print,.hx-gx,.hx-gx-count,.hx-gx-menu,.hx-gx-hint,.hx-gx-dlg-back,
+  .hx-modal,.hx-sel-pop,.hx-grid-filter-form,.hx-pager,.hx-alert,
+  tr.hx-gx-filters,tr.hx-gx-ops,.hx-tree-foot{display:none!important}
+
+  html,body{height:auto;overflow:visible}
+  body{display:block;background:#fff;color:#000;font-size:9.5pt}
+  .hx-body{display:block;height:auto;min-height:0}
+  .hx-main{display:block;overflow:visible;padding:0;flex:none}
+
+  /* hlavička papiera */
+  .hx-printhead{display:block;margin:0 0 4mm}
+  .hx-printhead .ph-top{
+    display:flex;justify-content:space-between;font-size:8.5pt;color:#444;
+    border-bottom:.3mm solid #000;padding-bottom:1mm;
+  }
+  .hx-printhead .ph-co{font-weight:700}
+  .hx-printhead .ph-title{font-size:14pt;font-weight:700;margin-top:2.5mm}
+  .hx-printhead .ph-meta{font-size:8.5pt;color:#555;margin-top:.8mm}
+
+  .hx-panel{border:none;box-shadow:none;margin:0}
+  .hx-panel-head{
+    background:none;color:#000;border:none;border-bottom:.3mm solid #999;
+    font-size:10.5pt;font-weight:700;padding:0 0 1mm;margin-bottom:2mm;
+  }
+  .hx-grid-wrap{overflow:visible;border:none;max-height:none}
+
+  /* tabuľka: tenké linky, opakovaná hlavička, riadok sa nerozdelí */
+  table.hx-grid{width:100%;border-collapse:collapse;font-size:9pt}
+  table.hx-grid thead{display:table-header-group}
+  table.hx-grid tfoot{display:table-footer-group}
+  table.hx-grid tr{page-break-inside:avoid}
+  table.hx-grid th,table.hx-grid td{
+    border:.2mm solid #9a9a9a;padding:1.1mm 1.6mm;color:#000;background:none;
+  }
+  table.hx-grid th{
+    background:#e9e9e9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+    font-size:8pt;text-transform:uppercase;letter-spacing:.2px;
+  }
+  table.hx-grid tr:nth-child(even) td{background:none}
+
+  /* stavy sa na čiernobielej tlačiarni nerozlíšia farbou – rámčekom áno */
+  .hx-st,.hx-status,.st-draft,.st-confirmed,.st-posted,.st-cancelled{
+    background:none!important;color:#000!important;
+    border:.2mm solid #666!important;
+    padding:0 1mm;border-radius:1mm;font-size:7.5pt;
+  }
+
+  /* Modrý text na papieri nič neznamená – odkaz sa nedá kliknúť. */
+  a,.hx-grid a,.hx-main a{color:#000!important;text-decoration:none}
+
+  /* Tlačidlá v riadkoch (Upraviť, Zmazať) na papieri len zavadzajú. */
+  .hx-grid .btn,.hx-grid button,.hx-grid form,.hx-grid input[type="checkbox"]{
+    display:none!important;
+  }
+  .hx-kpi{border:.2mm solid #9a9a9a;break-inside:avoid}
+}
+@media (max-width:900px){
+  .hx-sidebar{position:absolute;left:-260px;height:100%;z-index:40;transition:left .2s}
+  /* Na mobile rozhoduje o ľavom paneli hamburger, nie tlačidlo Strom. */
+  body.hx-noside .hx-sidebar{display:block}
+  .hx-sidebar.open{left:0}
+}
+
+/* =====================================================================
+   PÁS KARIET (ribbon)
+
+   Rovnaká logika ako v Heliose: vodorovné karty, pod nimi skupiny
+   tlačidiel oddelené zvislou čiarou, každá skupina má dole svoj názov.
+   Prvé tlačidlo skupiny je veľké (ikona nad textom), ostatné malé
+   v stĺpcoch po troch – oko tak nájde hlavnú akciu skupiny okamžite.
+   Pás nikdy neroluje: čo sa nezmestí do šírky, zalomí sa pod to.
+   ===================================================================== */
+.hx-ribbon{
+  background:var(--hx-rb-bg);border-bottom:1px solid var(--hx-border);
+  position:relative;z-index:20;user-select:none;flex:none;
+}
+
+/* ---- lišta kariet: biely text na azúre, aktívna karta svetlá ---- */
+.hx-rb-tabs{
+  display:flex;align-items:stretch;gap:0;height:26px;padding:0 4px;
+  background:var(--hx-rb-tabbar);
+}
+.hx-rb-tab{
+  appearance:none;border:none;background:none;font:inherit;font-size:12.5px;
+  color:#fff;padding:0 15px;cursor:pointer;line-height:26px;
+}
+.hx-rb-tab:hover{background:rgba(255,255,255,.18)}
+.hx-rb-tab.active{background:var(--hx-rb-bg);color:var(--hx-text);font-weight:600}
+.hx-rb-sp{flex:1}
+.hx-rb-min{
+  appearance:none;background:none;border:none;color:#fff;
+  cursor:pointer;padding:0 8px;font-size:11px;
+}
+.hx-rb-min:hover{background:rgba(255,255,255,.18)}
+
+/* ---- panel karty ----
+   Žiadny posuvník: skupiny sa zalomia do ďalšieho radu (ako v Office pri
+   úzkom okne) a malé tlačidlá do ďalšieho stĺpca. Panel má len najmenšiu
+   výšku, nie pevnú – keď je radov viac, pás sa roztiahne a telo stránky
+   sa o to zmenší. Takto je vždy vidieť všetko. */
+.hx-rb-panel{
+  display:none;align-items:stretch;flex-wrap:wrap;gap:3px 0;
+  padding:5px 6px 2px;min-height:86px;overflow:visible;
+}
+.hx-rb-panel.active{display:flex}
+body.rb-min .hx-rb-panel{display:none}
+
+/* Zbalený pás: po kliknutí na kartu sa panel vysunie NAD obsah (ako v
+   Office) a po voľbe príkazu alebo kliknutí mimo sa opäť skryje. Nie je
+   súčasťou stohu, preto sa telo stránky neposunie. */
+body.rb-min .hx-ribbon.rb-peek .hx-rb-panel.active{
+  display:flex;position:absolute;left:0;right:0;top:26px;
+  background:var(--hx-rb-bg);border-bottom:1px solid var(--hx-border);
+  box-shadow:0 5px 12px rgba(0,0,0,.18);z-index:26;
+}
+
+.hx-rb-group{
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:0 8px;border-right:1px solid #dcdedb;min-width:0;
+}
+.hx-rb-group:last-child{border-right:none}
+.hx-rb-btns{display:flex;align-items:flex-start;gap:3px;flex:1;min-height:var(--hx-rb-btns-h)}
+/* Stĺpec malých tlačidiel: tri do stĺpca, štvrté začína nový stĺpec. */
+.hx-rb-stack{
+  display:flex;flex-flow:column wrap;gap:1px;
+  align-content:flex-start;max-height:var(--hx-rb-btns-h);
+}
+.hx-rb-gname{
+  text-align:center;font-size:10.5px;color:var(--hx-rb-gname);padding:2px 0 4px;
+  white-space:nowrap;
+}
+
+/* ---- tlačidlá pásu ---- */
+.hx-rb-btn{
+  display:flex;text-decoration:none;color:var(--hx-text);
+  border:1px solid transparent;border-radius:2px;cursor:pointer;
+}
+.hx-rb-btn:hover{background:#d4e9f7;border-color:#9ecbe8;color:var(--hx-text)}
+.hx-rb-btn:active{background:#bcdcf2}
+.hx-rb-btn.off{color:#a7aaa5;pointer-events:none}
+
+.hx-rb-btn.big{
+  flex-direction:column;align-items:center;justify-content:flex-start;
+  width:64px;padding:5px 2px 3px;text-align:center;line-height:1.2;
+}
+.hx-rb-btn.big i{font-size:20px;margin-bottom:4px;color:var(--hx-blue)}
+.hx-rb-btn.big.off i{color:#b8bbb6}
+.hx-rb-btn.big span{font-size:11px}
+
+.hx-rb-btn.small{
+  flex-direction:row;align-items:center;gap:5px;padding:2px 6px 2px 4px;
+  white-space:nowrap;font-size:11.5px;
+}
+.hx-rb-btn.small i{font-size:12px;width:14px;text-align:center;color:var(--hx-blue)}
+.hx-rb-btn.small.off i{color:#b8bbb6}
+
+@media (max-width:900px){
+  .hx-rb-group{border-right:none;border-bottom:1px solid #dcdedb}
+}
+
+/* =====================================================================
+   MRIEŽKA – rozšírenia (triedenie, filtre, zoskupovanie)
+   ===================================================================== */
+.hx-gx-group{
+  display:flex;align-items:center;gap:6px;min-height:26px;padding:3px 8px;
+  background:#e9ebe8;border:1px solid var(--hx-border);border-bottom:none;
+  font-size:11.5px;color:#6f726e;
+}
+.hx-gx-group.over{background:#d4e9f7;outline:1px dashed var(--hx-blue-light);outline-offset:-3px}
+.hx-gx-group .ph{font-style:italic}
+.hx-gx-group .chip{
+  display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--hx-text);
+  border:1px solid var(--hx-border);border-radius:3px;padding:1px 7px;font-size:11.5px;
+}
+.hx-gx-group .chip b{cursor:pointer;color:var(--hx-red);font-size:13px;line-height:1}
+.hx-gx-group .chip i{color:var(--hx-blue)}
+
+.hx-gx-th{cursor:pointer;user-select:none;position:relative}
+.hx-gx-th:hover{background:#b8d2e8}
+.hx-gx-th.srt-a::after{content:" \25B2";font-size:9px;color:var(--hx-blue)}
+.hx-gx-th.srt-d::after{content:" \25BC";font-size:9px;color:var(--hx-blue)}
+
+tr.hx-gx-filters th{background:#eaeeec;padding:2px 3px;border-top:1px solid var(--hx-border)}
+input.hx-gx-f{
+  width:100%;min-width:0;border:1px solid #c9d4df;border-radius:2px;
+  padding:1px 4px;font-size:11px;font-family:inherit;background:#fff;
+}
+input.hx-gx-f:focus{outline:none;border-color:var(--hx-blue-light);background:#fffef0}
+
+tr.hx-gx-grp td{
+  background:#d7e4ef;font-weight:600;color:var(--hx-blue-dark);
+  padding:3px 8px;cursor:pointer;border-top:1px solid var(--hx-border);
+}
+tr.hx-gx-grp td span{font-weight:400;color:#6b7c8d}
+tr.hx-gx-grp:hover td{background:#c9dced}
+
+.hx-gx-count{
+  padding:3px 8px;font-size:11.5px;color:#6f726e;
+  background:#f2f3f1;border:1px solid var(--hx-border);border-top:none;
+}
+
+.hx-gx-menu{
+  position:fixed;z-index:200;background:#fff;border:1px solid var(--hx-border);
+  box-shadow:0 4px 14px rgba(11,60,102,.22);border-radius:3px;
+  padding:4px 0;min-width:190px;max-height:70vh;overflow:auto;font-size:12px;
+}
+.hx-gx-menu .hd{
+  padding:4px 10px 5px;font-weight:600;color:var(--hx-blue-dark);
+  border-bottom:1px solid var(--hx-border);margin-bottom:3px;
+}
+.hx-gx-menu label{display:flex;align-items:center;gap:7px;padding:3px 10px;cursor:pointer}
+.hx-gx-menu label:hover{background:var(--hx-grid-hover)}
+.hx-gx-menu .all,.hx-gx-menu.actions button{
+  display:flex;align-items:center;gap:7px;width:100%;text-align:left;
+  background:none;border:none;font:inherit;padding:4px 10px;cursor:pointer;color:inherit;
+}
+.hx-gx-menu .all{border-top:1px solid var(--hx-border);margin-top:3px;color:var(--hx-blue)}
+.hx-gx-menu .all:hover,.hx-gx-menu.actions button:hover{background:var(--hx-grid-hover)}
+.hx-gx-menu.actions button i{width:14px;text-align:center;color:var(--hx-blue)}
+.hx-gx-menu.actions button b{
+  margin-left:auto;color:var(--hx-red);font-size:13px;line-height:1;padding:0 2px;
+}
+.hx-gx-menu .none{padding:4px 10px;font-style:italic;color:#6b7c8d}
+
+/* ---- uložené zostavy: riadok má názov vľavo a ikonky vpravo ---- */
+.hx-gx-menu.views{min-width:300px}
+.hx-gx-menu.views button .nm{flex:1;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.hx-gx-menu.views button small{color:#8a9199}
+.hx-gx-menu.views button i.sh{color:#9aa3ab;font-size:10px;width:12px}
+.hx-gx-menu.views button b{margin-left:0;color:#8a9199;font-size:12px;
+  padding:0 3px;border-radius:2px}
+.hx-gx-menu.views button b.df:hover{color:var(--hx-accent);background:#fff3d6}
+.hx-gx-menu.views button b.ac:hover{color:var(--hx-blue);background:#d9edfa}
+.hx-gx-menu.views button b.rm:hover{color:var(--hx-red);background:#fae2e2}
+
+/* ---- okno „uložiť zostavu / komu sprístupniť" ---- */
+.hx-gx-dlg-back{
+  position:fixed;inset:0;z-index:420;background:rgba(22,28,33,.42);
+  display:flex;align-items:flex-start;justify-content:center;padding:10vh 16px 16px;
+}
+.hx-gx-dlg{
+  background:#fff;border-radius:5px;width:360px;max-width:100%;
+  box-shadow:0 14px 42px rgba(11,60,102,.34);overflow:hidden;font-size:12.5px;
+}
+.hx-gx-dlg .hd{
+  padding:9px 14px;font-weight:600;color:#fff;background:var(--hx-azure);
+}
+.hx-gx-dlg .bd{padding:12px 14px}
+.hx-gx-dlg .fl{display:block;margin-bottom:10px;color:#4a4d49}
+.hx-gx-dlg .fl input{
+  display:block;width:100%;margin-top:4px;padding:6px 8px;font:inherit;
+  border:1px solid #c9d4df;border-radius:3px;
+}
+.hx-gx-dlg .fl input:focus{
+  outline:none;border-color:var(--hx-azure);box-shadow:0 0 0 2px rgba(0,151,220,.16);
+}
+.hx-gx-dlg .nmfix{font-weight:600;color:var(--hx-text)}
+.hx-gx-dlg .cap{
+  font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:#8a9199;
+  font-weight:600;margin:4px 0 5px;
+}
+.hx-gx-dlg label{display:flex;align-items:center;gap:8px;padding:4px 2px;cursor:pointer}
+.hx-gx-dlg label:hover{background:var(--hx-grid-hover)}
+.hx-gx-dlg .who{
+  display:none;margin:6px 0 0 22px;padding:5px 0;max-height:190px;overflow-y:auto;
+  border-top:1px solid var(--hx-border);scrollbar-width:thin;
+}
+.hx-gx-dlg .who.on{display:block}
+.hx-gx-dlg .who .none{font-style:italic;color:#8a9199;padding:4px 2px;display:block}
+.hx-gx-dlg .ft{
+  display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;
+  background:#f4f6f8;border-top:1px solid var(--hx-border);
+}
+.hx-gx-dlg .ft button{
+  font:inherit;padding:5px 16px;border-radius:3px;cursor:pointer;
+  border:1px solid #b9c3cc;background:#fff;color:var(--hx-text);
+}
+.hx-gx-dlg .ft .ok{background:var(--hx-azure);border-color:var(--hx-azure-dark);color:#fff}
+.hx-gx-dlg .ft .ok:hover{background:var(--hx-azure-dark)}
+.hx-gx-dlg .ft .no:hover{background:#eceff2}
+tr.hx-gx-ops.hidden,tr.hx-gx-filters.hidden{display:none}
+
+/* ---- riadok s voľbou porovnania (nad riadkom hodnôt) ---- */
+tr.hx-gx-ops th{
+  background:#dfe7ee;padding:2px 3px;border-top:1px solid var(--hx-border);
+  font-weight:400;
+}
+select.hx-gx-op{
+  width:100%;min-width:0;border:1px solid #c9d4df;border-radius:2px;
+  padding:0 2px;font-size:10.5px;font-family:inherit;color:#44586b;
+  background:#fff;height:19px;
+}
+select.hx-gx-op:focus{outline:none;border-color:var(--hx-blue-light)}
+/* stĺpec s tlačidlami – netriedi sa ani nefiltruje */
+.hx-gx-th.hx-gx-noflt{cursor:default}
+.hx-gx-th.hx-gx-noflt:hover{background:var(--hx-grid-head,#cfe0f0)}
+.hx-gx-th.hx-gx-noflt::after{content:none!important}
+
+/* ---- označený riadok ---- */
+tr.hx-gx-sel>td{background:var(--hx-grid-sel)!important;color:var(--hx-text)}
+tr.hx-gx-sel>td a{color:var(--hx-blue-dark)}
+tr.hx-gx-sel>td:first-child{box-shadow:inset 3px 0 0 var(--hx-azure)}
+table.hx-gx-on:focus{outline:2px solid var(--hx-blue-light);outline-offset:-2px}
+tr.hx-gx-row{cursor:default}
+
+/* ---- krátka hláška k akciám pásu ---- */
+.hx-gx-hint{
+  position:fixed;left:50%;bottom:34px;transform:translate(-50%,10px);
+  background:var(--hx-blue-dark);color:#fff;padding:6px 14px;border-radius:3px;
+  font-size:12px;box-shadow:0 4px 14px rgba(11,60,102,.3);z-index:300;
+  opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;
+}
+.hx-gx-hint.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---- „Strom": schová ľavý panel a mriežka dostane celú šírku ---- */
+body.hx-noside .hx-sidebar{display:none}
+
+/* zapnuté prepínacie tlačidlo pásu */
+.hx-rb-btn.on,
+body:not(.hx-noside) .hx-rb-btn[data-grid-act="tree"]{
+  background:#c9dced;box-shadow:inset 0 0 0 1px #9ecbe8;
+}
+
+/* ------------------------- KOMENTÁRE ------------------------- */
+.hx-note{
+  border:1px solid var(--hx-border);border-left:3px solid #c3ccd4;
+  background:#fff;padding:5px 8px;margin-bottom:6px;border-radius:2px;
+}
+.hx-note.pinned{border-left-color:var(--hx-accent);background:#fffaf0}
+.hx-note-head{
+  display:flex;align-items:center;gap:6px;font-size:11px;color:#6f726e;margin-bottom:3px;
+}
+.hx-note-head strong{color:var(--hx-blue-dark);font-size:11.5px}
+.hx-note-head i.fa-thumbtack{color:var(--hx-accent)}
+.hx-note-body{font-size:12.5px;line-height:1.45;white-space:pre-wrap}
+
+/* ------------------- MASTER x DETAIL A GRAF ------------------- */
+.hx-gx-detail{
+  border:1px solid var(--hx-border);border-top:none;background:#fafbf9;
+  max-height:220px;overflow:auto;
+}
+.hx-gx-detail .hd{
+  background:#e4e6e2;padding:4px 8px;font-size:11px;font-weight:600;
+  color:var(--hx-blue-dark);text-transform:uppercase;letter-spacing:.3px;
+  position:sticky;top:0;
+}
+.hx-gx-detail .none{padding:8px;font-size:12px;color:#6f726e;font-style:italic}
+.hx-gx-detail dl{
+  display:grid;grid-template-columns:170px 1fr;gap:0;margin:0;padding:4px 8px;font-size:12px;
+}
+.hx-gx-detail dt{
+  color:#6f726e;padding:2px 6px 2px 0;border-bottom:1px solid #eceee9;
+}
+.hx-gx-detail dd{
+  margin:0;padding:2px 0;border-bottom:1px solid #eceee9;color:var(--hx-text);
+}
+
+.hx-gx-panel{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(900px,94vw);max-height:86vh;overflow:auto;z-index:320;
+  background:#fff;border:1px solid var(--hx-border);
+  box-shadow:0 10px 40px rgba(0,0,0,.28);border-radius:3px;
+}
+.hx-gx-panel .hd{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--hx-azure);color:#fff;padding:5px 10px;font-size:12.5px;font-weight:600;
+}
+.hx-gx-panel .hd button{
+  appearance:none;background:none;border:none;color:#fff;font-size:18px;
+  line-height:1;cursor:pointer;padding:0 4px;
+}
+.hx-gx-panel .hd button:hover{background:rgba(255,255,255,.2);border-radius:2px}
+.hx-gx-panel .bd{padding:10px}
+@media print{.hx-gx-panel{position:static;transform:none;box-shadow:none;width:auto}}
+
+/* ===================== VYHĽADÁVACÍ COMBOBOX ===================== */
+.hx-sel-wrap{position:relative;display:block}
+select.hx-sel-native{
+  position:absolute;opacity:0;pointer-events:none;width:100%;height:100%;
+  left:0;top:0;margin:0;
+}
+.hx-sel-btn{
+  text-align:left;display:flex;align-items:center;justify-content:space-between;
+  gap:6px;width:100%;cursor:pointer;background-image:none;padding-right:26px;
+  position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hx-sel-btn::after{
+  content:"";position:absolute;right:9px;top:50%;margin-top:-2px;
+  border:4px solid transparent;border-top-color:#6f726e;
+}
+.hx-sel-wrap.open .hx-sel-btn{border-color:var(--hx-azure);box-shadow:0 0 0 2px rgba(0,151,220,.18)}
+.hx-sel-ph{color:#9b9e99}
+.hx-sel-btn.is-invalid{border-color:var(--hx-red)}
+
+/* Zoznam je aspoň taký široký ako pole, ale roztiahne sa na najdlhšiu
+   položku – inak sa názvy orežú troma bodkami práve tam, kde sa líšia. */
+.hx-sel-pop{
+  position:absolute;left:0;right:auto;top:calc(100% + 3px);z-index:260;
+  min-width:100%;width:max-content;max-width:min(520px,92vw);
+  background:#fff;border:1px solid #b9c3cc;border-radius:4px;
+  box-shadow:0 10px 28px rgba(22,28,33,.22);overflow:hidden;
+}
+.hx-sel-pop.up{top:auto;bottom:calc(100% + 3px)}
+.hx-sel-find{
+  display:flex;align-items:center;gap:7px;padding:7px 9px;
+  background:#f4f6f8;border-bottom:1px solid #dfe4e9;
+}
+.hx-sel-pop.nofind .hx-sel-find{display:none}
+.hx-sel-find i{color:#9b9e99;font-size:11px}
+.hx-sel-find input{
+  flex:1;min-width:150px;border:1px solid #c9d4df;border-radius:3px;
+  padding:5px 8px;font:inherit;font-size:12.5px;background:#fff;
+}
+.hx-sel-find input:focus{
+  outline:none;border-color:var(--hx-azure);box-shadow:0 0 0 2px rgba(0,151,220,.16);
+}
+.hx-sel-clear{
+  appearance:none;border:none;background:none;color:#9b9e99;cursor:pointer;
+  padding:2px 4px;font-size:11px;display:none;
+}
+.hx-sel-pop.has-q .hx-sel-clear{display:block}
+.hx-sel-clear:hover{color:var(--hx-red)}
+
+.hx-sel-list{max-height:320px;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#c3cbd3 transparent;padding:3px 0}
+.hx-sel-list::-webkit-scrollbar{width:9px}
+.hx-sel-list::-webkit-scrollbar-thumb{background:#c3cbd3;border-radius:5px;
+  border:2px solid #fff}
+.hx-sel-grp{
+  padding:6px 10px 3px;font-size:10.5px;text-transform:uppercase;
+  letter-spacing:.4px;color:#8a9199;font-weight:600;
+}
+.hx-sel-opt{
+  display:flex;align-items:center;gap:8px;padding:6px 11px;font-size:12.5px;
+  line-height:1.3;cursor:pointer;
+}
+.hx-sel-opt > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.hx-sel-opt i{width:12px;font-size:10px;color:var(--hx-azure);flex:0 0 12px}
+.hx-sel-opt.at{background:#d4e9f7}
+.hx-sel-opt.on{font-weight:600}
+.hx-sel-opt.off{color:#a7aaa5;cursor:default}
+.hx-sel-opt.off.at{background:#f1f2f0}
+.hx-sel-hit{background:#ffe9a8;font-weight:600;border-radius:2px}
+.hx-sel-none{padding:10px 11px;font-size:12px;color:#6f726e;font-style:italic}
+.hx-sel-foot{
+  padding:4px 10px;font-size:10.5px;color:#8a9199;
+  background:#f4f6f8;border-top:1px solid #dfe4e9;text-align:right;
+}
+.hx-sel-pop.nofind .hx-sel-foot{display:none}
+
+/* =====================================================================
+   PREPÍNACIE KARTY FORMULÁRA (hx-sheet)
+
+   Dlhý formulár rozdelený na karty – ako vlastnosti v Heliose alebo
+   Windows. Na obrazovke je naraz jeden okruh údajov, nie všetko naraz.
+   Používa sa aj v modálnom okne, preto sa nič nepočíta skriptom: karty
+   sú obyčajné tlačidlá a stránky obyčajné bloky.
+   ===================================================================== */
+.hx-sheet{display:flex;flex-direction:column;min-height:0}
+
+.hx-sheet-tabs{
+  display:flex;align-items:flex-end;gap:2px;flex-wrap:wrap;
+  border-bottom:1px solid var(--hx-border);padding:0 2px;background:transparent;
+}
+.hx-sheet-tab{
+  appearance:none;font:inherit;font-size:12px;cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  padding:5px 14px 4px;margin-bottom:-1px;
+  background:#eceeea;color:#555853;
+  border:1px solid var(--hx-border);border-bottom-color:var(--hx-border);
+  border-radius:4px 4px 0 0;
+}
+.hx-sheet-tab i{font-size:12px;color:#8a9199}
+.hx-sheet-tab:hover{background:#e3eaf0;color:var(--hx-text)}
+.hx-sheet-tab.active{
+  background:#fff;color:var(--hx-blue-dark);font-weight:600;
+  border-bottom-color:#fff;
+}
+.hx-sheet-tab.active i{color:var(--hx-blue)}
+/* Karta, na ktorej niečo chýba alebo je zle – aby sa nehľadalo. */
+.hx-sheet-tab.bad{color:var(--hx-red);border-color:#e0a09a;background:#fdeceb}
+.hx-sheet-tab.bad i{color:var(--hx-red)}
+.hx-sheet-tab .cnt{
+  font-size:10px;background:var(--hx-red);color:#fff;border-radius:8px;
+  padding:0 5px;line-height:14px;
+}
+
+.hx-sheet-body{
+  background:#fff;border:1px solid var(--hx-border);border-top:none;
+  padding:10px 12px 6px;
+}
+.hx-sheet-page{display:none}
+.hx-sheet-page.active{display:block}
+/* Vnútri karty už oddiely nečíslujeme – karta je oddiel sama. */
+.hx-sheet-page .hx-fieldset{border:none;background:none;padding:0;margin-bottom:4px}
+.hx-sheet-page .hx-fieldset>legend{display:none}
+.hx-sheet-page .hx-note{
+  font-size:11.5px;color:#6f726e;border-left:2px solid var(--hx-blue-light);
+  padding:2px 0 2px 8px;margin:2px 0 8px;
+}
+
+@media (max-width:700px){
+  .hx-sheet-tab{padding:5px 9px 4px;font-size:11.5px}
+  .hx-sheet-tab span{display:none}
+}
+@media print{
+  .hx-sheet-tabs{display:none}
+  .hx-sheet-page{display:block!important}
+  .hx-sheet-body{border:none;padding:0}
+}
+
+/* ===================== MODÁLNE OKNO ===================== */
+.hx-modal{
+  position:fixed;inset:0;z-index:400;background:rgba(22,28,33,.45);
+  display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px;
+  overflow:auto;
+}
+.hx-modal[hidden]{display:none}
+body.hx-modal-on{overflow:hidden}
+.hx-modal-box{
+  background:#fff;border:1px solid var(--hx-border);border-radius:3px;
+  box-shadow:0 14px 48px rgba(0,0,0,.32);width:min(720px,94vw);
+  max-height:88vh;display:flex;flex-direction:column;
+}
+.hx-modal-head{
+  display:flex;align-items:center;gap:8px;background:var(--hx-azure);color:#fff;
+  padding:7px 12px;font-size:13px;font-weight:600;flex:0 0 auto;
+}
+.hx-modal-x{
+  margin-left:auto;appearance:none;background:none;border:none;color:#fff;
+  font-size:21px;line-height:1;cursor:pointer;padding:0 5px;border-radius:2px;
+}
+.hx-modal-x:hover{background:rgba(255,255,255,.22)}
+.hx-modal-body{padding:12px;overflow:auto;flex:1 1 auto}
+.hx-modal-foot{
+  display:flex;justify-content:flex-end;gap:8px;padding:10px 0 0;
+  border-top:1px solid var(--hx-border);margin-top:10px;
+}
+.hx-modal-err{padding:14px;color:var(--hx-red);font-size:12.5px}
+
+/* tabuľka výberu skladu */
+.hx-wh-pick tbody tr{cursor:pointer}
+.hx-wh-pick tbody tr.sel>td{background:var(--hx-grid-sel)!important;color:var(--hx-text)}
+.hx-wh-pick tbody tr.sel>td:first-child{box-shadow:inset 3px 0 0 var(--hx-azure)}
+.hx-wh-pick tbody tr.wh-all td{font-style:italic;color:#4a4d49}
+
+/* sklad v stavovom riadku */
+.hx-sb-wh{cursor:pointer;padding:0 6px;border-radius:2px;user-select:none}
+.hx-sb-wh:hover{background:rgba(0,0,0,.08)}
+.hx-sb-wh b{color:var(--hx-blue-dark)}
+.hx-sb-wh.all b{color:#8a8d88}
+.hx-sb-wh.hint{animation:hxWhHint .6s ease-in-out 2}
+@keyframes hxWhHint{0%,100%{background:transparent}50%{background:#ffd98a}}
+
+/* ============ FILTER MRIEŽKY NA SERVERI ============ */
+.hx-grid-filter-form{display:none}
+select.hx-gx-op.hidden-native{display:none}
+tr.hx-gx-ops th{position:relative}
+.hx-op-btn{
+  appearance:none;width:100%;height:19px;padding:0;cursor:pointer;
+  border:1px solid #c9d4df;border-radius:2px;background:#fff;color:#6f726e;
+  font-size:10px;line-height:1;
+}
+.hx-op-btn:hover{border-color:var(--hx-azure);color:var(--hx-blue)}
+.hx-op-btn.set{background:#d4e9f7;border-color:#9ecbe8;color:var(--hx-blue-dark)}
+.hx-op-pop{
+  position:absolute;left:0;top:calc(100% + 1px);z-index:270;min-width:190px;
+  background:#fff;border:1px solid var(--hx-border);border-radius:2px;
+  box-shadow:0 6px 22px rgba(0,0,0,.18);padding:2px;
+}
+.hx-op-pop.up{top:auto;bottom:calc(100% + 1px)}
+.hx-op-pop button{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  appearance:none;border:none;background:none;font:inherit;font-size:12px;
+  padding:4px 8px;cursor:pointer;border-radius:2px;color:var(--hx-text);
+  font-weight:400;text-transform:none;letter-spacing:0;
+}
+.hx-op-pop button:hover{background:var(--hx-grid-hover)}
+.hx-op-pop button.on{font-weight:600;background:#eaf3fa}
+.hx-op-pop button i{width:13px;text-align:center;color:var(--hx-blue);font-size:11px}
+
+th.hx-sortable{cursor:pointer}
+th.hx-sortable a{color:inherit;text-decoration:none;display:block}
+th.hx-sortable:hover{background:#b8d2e8}
+th.sorted{background:#b8d2e8}
+th.sorted i{margin-left:3px;font-size:10px;color:var(--hx-blue-dark)}
+
+/* ============ EDITÁCIA V MODÁLNOM OKNE ============ */
+.hx-modal-load{padding:28px;text-align:center;color:#6f726e;font-size:12.5px}
+.hx-frag{min-width:0}
+/* Panely v okne nemajú dôvod mať vlastný rám – okno ho už má. */
+.hx-modal-body .hx-panel{border:none;box-shadow:none;margin:0}
+.hx-modal-body .hx-panel+.hx-panel{margin-top:10px;border-top:1px solid var(--hx-border)}
+.hx-modal-body .hx-toolbar{
+  position:sticky;bottom:-12px;background:#f2f3f1;margin:10px -12px -12px;
+  padding:8px 12px;border-top:1px solid var(--hx-border);border-bottom:none;z-index:2;
+}
+.hx-modal-body .hx-page-title{display:none}
+
+/* Sklad, na ktorom sa záznam zakladá – z pätičky, nie z výberu. */
+.hx-wh-badge{
+  display:inline-flex;align-items:center;gap:7px;padding:5px 10px;margin-bottom:8px;
+  background:#eaf4fb;border:1px solid #bcdcf0;border-radius:3px;font-size:12.5px;
+}
+.hx-wh-badge i{color:var(--hx-blue)}
+.hx-wh-badge span{color:#7a8590;font-size:11.5px}
+.hx-wh-badge.none{background:#fff6e0;border-color:#f0d58a;color:#7a5a00}
+.hx-wh-badge.none i{color:#c58a00}

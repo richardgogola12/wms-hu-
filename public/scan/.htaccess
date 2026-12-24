@@ -1,0 +1,5 @@
+Options -Indexes
+DirectoryIndex index.php
+<Files "_boot.php">
+    Require all denied
+</Files>

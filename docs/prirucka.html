@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skladový systém WMS — Kompletná používateľská a správcovská príručka</title>
+<style>
+:root{
+  --ink:#1a1d21; --muted:#5b6470; --rule:#d7dce2; --accent:#0d5fa6;
+  --code-bg:#f3f5f7; --note-bg:#f7f9fb;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; padding:0; background:#e9ecef; color:var(--ink);
+  font:11.5pt/1.62 "Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;
+  text-rendering:optimizeLegibility;
+}
+.sheet{
+  max-width:19cm; margin:0 auto; padding:2.2cm 2.1cm 2.6cm;
+  background:#fff; box-shadow:0 2px 18px rgba(0,0,0,.14);
+}
+
+/* --- titulná strana --- */
+.cover{text-align:center; padding:5.5cm 0 4cm}
+.cover .mark{
+  display:inline-block; border:2px solid var(--accent); color:var(--accent);
+  font-weight:700; letter-spacing:.22em; font-size:13pt;
+  padding:.45rem 1.1rem; border-radius:3px;
+}
+.cover h1{
+  font-size:30pt; line-height:1.15; margin:1.6rem 0 .5rem;
+  letter-spacing:-.01em; border:0; padding:0;
+}
+.cover .sub{font-size:14pt; color:var(--muted); margin:0 0 2.6rem}
+.cover .meta{font-size:10pt; color:var(--muted)}
+.cover .meta div{margin:.15rem 0}
+
+/* --- nadpisy --- */
+h1,h2,h3,h4{line-height:1.25; font-weight:600; page-break-after:avoid}
+h1.chapter{
+  font-size:20pt; margin:0 0 1.3rem; padding-bottom:.45rem;
+  border-bottom:2px solid var(--accent);
+}
+h2{font-size:14pt; margin:1.9rem 0 .6rem; color:#17202a}
+h3{font-size:12pt; margin:1.4rem 0 .4rem}
+h4{font-size:11.5pt; margin:1.1rem 0 .3rem; color:var(--muted)}
+
+/* --- oddeľovač častí --- */
+.part{
+  min-height:17cm; display:flex; align-items:center; justify-content:center;
+  text-align:center;
+}
+.part h1.part-title{
+  font-size:26pt; letter-spacing:.04em; color:var(--accent);
+  border:0; border-top:2px solid var(--accent); border-bottom:2px solid var(--accent);
+  padding:1.1rem 0; margin:0; max-width:14cm;
+}
+
+/* --- text --- */
+p{margin:.65rem 0; orphans:3; widows:3}
+ul,ol{margin:.6rem 0 .9rem 1.3rem; padding:0}
+li{margin:.22rem 0}
+li>ul,li>ol{margin:.2rem 0 .2rem 1.1rem}
+strong{font-weight:650}
+a{color:var(--accent); text-decoration:none}
+a:hover{text-decoration:underline}
+hr{border:0; border-top:1px solid var(--rule); margin:1.6rem 0}
+
+code{
+  font:10pt/1.45 "Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+  background:var(--code-bg); padding:.08em .32em; border-radius:3px;
+  white-space:nowrap;
+}
+pre{
+  background:var(--code-bg); border:1px solid var(--rule); border-left:3px solid var(--accent);
+  padding:.7rem .9rem; margin:.9rem 0; border-radius:3px;
+  font:9.5pt/1.5 "Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+  white-space:pre-wrap; word-wrap:break-word; page-break-inside:avoid;
+}
+pre code{background:none; padding:0; white-space:pre-wrap; font-size:inherit}
+
+blockquote{
+  margin:1rem 0; padding:.7rem 1rem; background:var(--note-bg);
+  border:1px solid var(--rule); border-left:3px solid #b0bcc8; border-radius:3px;
+  page-break-inside:avoid;
+}
+blockquote p{margin:.3rem 0}
+blockquote>p:first-child strong{color:#2d3b49}
+
+table{
+  border-collapse:collapse; width:100%; margin:1rem 0; font-size:10pt;
+  page-break-inside:avoid;
+}
+th,td{border:1px solid var(--rule); padding:.34rem .5rem; text-align:left; vertical-align:top}
+th{background:#eef2f6; font-weight:650}
+tbody tr:nth-child(even){background:#fafbfc}
+
+/* --- obsah --- */
+.toc ul{list-style:none; margin:0; padding:0}
+.toc li{margin:.1rem 0}
+.toc a{color:var(--ink); text-decoration:none}
+.toc .t-part{
+  margin:1.1rem 0 .35rem; font-weight:700; font-size:11pt;
+  color:var(--accent); letter-spacing:.03em;
+}
+.toc .t-part a{color:var(--accent)}
+.toc .t-chapter{margin-top:.4rem; font-weight:600}
+.toc .t-section{margin-left:1.1rem; font-size:10.5pt; color:var(--muted)}
+.toc .t-section a{color:var(--muted)}
+
+.pagebreak{height:0}
+
+/* --- lišta nad príručkou (len na obrazovke) --- */
+.bar{
+  position:sticky; top:0; z-index:9; background:#1f2730; color:#fff;
+  padding:.5rem 1rem; font-size:10pt; display:flex; gap:1rem;
+  align-items:center; justify-content:center; flex-wrap:wrap;
+}
+.bar b{font-weight:600}
+.bar button{
+  font:inherit; cursor:pointer; border:1px solid #4b5866; background:#2c3540;
+  color:#fff; padding:.25rem .7rem; border-radius:3px;
+}
+.bar button:hover{background:#3a4552}
+
+/* ================= TLAČ ================= */
+@media print{
+  @page{size:A4; margin:18mm 16mm 20mm}
+  html,body{background:#fff}
+  body{font-size:10.5pt}
+  .sheet{max-width:none; margin:0; padding:0; box-shadow:none}
+  .bar{display:none !important}
+  .pagebreak{page-break-before:always; break-before:page; height:0}
+  .part{min-height:0; padding:7cm 0 0; display:block}
+  a{color:var(--ink); text-decoration:none}
+  .toc a::after{content:""}
+  h1,h2,h3{page-break-after:avoid}
+  pre,table,blockquote,figure{page-break-inside:avoid}
+  .cover{padding:6cm 0 0; page-break-after:always}
+}
+</style>
+</head>
+<body>
+<div class="bar"><b>Skladový systém WMS</b><span>Príručku vytlačíte klávesmi Ctrl+P – formát A4, zlomy strán sú pripravené.</span><button onclick="window.print()">Vytlačiť</button></div>
+<div class="sheet">
+<section class="cover"><div class="mark">WMS</div><h1>Skladový systém WMS</h1><p class="sub">Kompletná používateľská a správcovská príručka</p><div class="meta"><div>Verzia dokumentu 10. 11. 2026</div><div>Skladový systém pre PHP a MySQL</div></div></section>
+<nav class="toc"><h1 class="chapter">Obsah</h1>
+<ul>
+<li class="t-chapter"><a href="#o-tejto-príručke">O tejto príručke</a></li>
+<li class="t-part"><a href="#časť-i-základy">ČASŤ I — ZÁKLADY</a></li>
+<li class="t-chapter"><a href="#čo-systém-robí">1. Čo systém robí</a></li>
+<li class="t-section"><a href="#hlavné-vlastnosti">1.1 Hlavné vlastnosti</a></li>
+<li class="t-section"><a href="#technické-požiadavky">1.2 Technické požiadavky</a></li>
+<li class="t-chapter"><a href="#inštalácia">2. Inštalácia</a></li>
+<li class="t-section"><a href="#nová-inštalácia">2.1 Nová inštalácia</a></li>
+<li class="t-section"><a href="#aktualizácia-existujúcej-inštalácie">2.2 Aktualizácia existujúcej inštalácie</a></li>
+<li class="t-section"><a href="#priečinky-a-práva">2.3 Priečinky a práva</a></li>
+<li class="t-chapter"><a href="#prihlásenie-používatelia-a-práva">3. Prihlásenie, používatelia a práva</a></li>
+<li class="t-section"><a href="#ako-sú-práva-usporiadané">3.1 Ako sú práva usporiadané</a></li>
+<li class="t-section"><a href="#pridanie-používateľa">3.2 Pridanie používateľa</a></li>
+<li class="t-section"><a href="#obmedzenie-na-sklady">3.3 Obmedzenie na sklady</a></li>
+<li class="t-section"><a href="#ochrana-prihlásenia">3.4 Ochrana prihlásenia</a></li>
+<li class="t-section"><a href="#zabudnuté-heslo">3.5 Zabudnuté heslo</a></li>
+<li class="t-section"><a href="#zmena-práv-platí-okamžite">3.6 Zmena práv platí okamžite</a></li>
+<li class="t-part"><a href="#časť-ii-práca-v-kancelárii">ČASŤ II — PRÁCA V KANCELÁRII</a></li>
+<li class="t-chapter"><a href="#ovládanie-systému">4. Ovládanie systému</a></li>
+<li class="t-section"><a href="#strom-vľavo">4.1 Strom vľavo</a></li>
+<li class="t-section"><a href="#pás-kariet">4.2 Pás kariet</a></li>
+<li class="t-section"><a href="#mriežka">4.3 Mriežka</a></li>
+<li class="t-chapter"><a href="#číselníky">5. Číselníky</a></li>
+<li class="t-section"><a href="#sklady">5.1 Sklady</a></li>
+<li class="t-section"><a href="#lokácie">5.2 Lokácie</a></li>
+<li class="t-section"><a href="#skladové-karty-tovar">5.3 Skladové karty (tovar)</a></li>
+<li class="t-section"><a href="#partneri">5.4 Partneri</a></li>
+<li class="t-section"><a href="#číselné-rady">5.5 Číselné rady</a></li>
+<li class="t-chapter"><a href="#doklady">6. Doklady</a></li>
+<li class="t-section"><a href="#typy-dokladov">6.1 Typy dokladov</a></li>
+<li class="t-section"><a href="#tri-stavy-dokladu">6.2 Tri stavy dokladu</a></li>
+<li class="t-section"><a href="#vytvorenie-dokladu">6.3 Vytvorenie dokladu</a></li>
+<li class="t-section"><a href="#rezervácie">6.4 Rezervácie</a></li>
+<li class="t-section"><a href="#uzávierka-obdobia">6.5 Uzávierka obdobia</a></li>
+<li class="t-chapter"><a href="#objednávky-u-dodávateľa">7. Objednávky u dodávateľa</a></li>
+<li class="t-section"><a href="#stavy-objednávky">7.1 Stavy objednávky</a></li>
+<li class="t-section"><a href="#návrh-z-podlimitných-zásob">7.2 Návrh z podlimitných zásob</a></li>
+<li class="t-section"><a href="#cenník-dodávateľov">7.3 Cenník dodávateľov</a></li>
+<li class="t-section"><a href="#odoslanie-e-mailom">7.4 Odoslanie e-mailom</a></li>
+<li class="t-section"><a href="#príjemka-z-objednávky">7.5 Príjemka z objednávky</a></li>
+<li class="t-chapter"><a href="#zásoby-pohyby-a-oceňovanie">8. Zásoby, pohyby a oceňovanie</a></li>
+<li class="t-section"><a href="#stav-zásob">8.1 Stav zásob</a></li>
+<li class="t-section"><a href="#oceňovanie-váženým-priemerom">8.2 Oceňovanie váženým priemerom</a></li>
+<li class="t-section"><a href="#fefo-a-fifo">8.3 FEFO a FIFO</a></li>
+<li class="t-section"><a href="#história-pohybov">8.4 História pohybov</a></li>
+<li class="t-section"><a href="#presun-medzi-lokáciami">8.5 Presun medzi lokáciami</a></li>
+<li class="t-chapter"><a href="#inventúra">9. Inventúra</a></li>
+<li class="t-section"><a href="#priebeh">9.1 Priebeh</a></li>
+<li class="t-section"><a href="#slepá-inventúra">9.2 Slepá inventúra</a></li>
+<li class="t-chapter"><a href="#prehľady-a-export">10. Prehľady a export</a></li>
+<li class="t-section"><a href="#dostupné-prehľady">10.1 Dostupné prehľady</a></li>
+<li class="t-section"><a href="#výkon-obsluhy">10.2 Výkon obsluhy</a></li>
+<li class="t-section"><a href="#export">10.3 Export</a></li>
+<li class="t-chapter"><a href="#tlač-a-etikety">11. Tlač a etikety</a></li>
+<li class="t-section"><a href="#tlač-dokladu">11.1 Tlač dokladu</a></li>
+<li class="t-section"><a href="#dodací-list-bez-cien">11.2 Dodací list bez cien</a></li>
+<li class="t-section"><a href="#etikety">11.3 Etikety</a></li>
+<li class="t-chapter"><a href="#import-z-excelu">12. Import z Excelu</a></li>
+<li class="t-part"><a href="#časť-iii-práca-v-hale">ČASŤ III — PRÁCA V HALE</a></li>
+<li class="t-chapter"><a href="#terminál">13. Terminál</a></li>
+<li class="t-section"><a href="#spustenie">13.1 Spustenie</a></li>
+<li class="t-section"><a href="#ovládanie">13.2 Ovládanie</a></li>
+<li class="t-section"><a href="#hlavné-menu">13.3 Hlavné menu</a></li>
+<li class="t-chapter"><a href="#príjem-a-výdaj-v-termináli">14. Príjem a výdaj v termináli</a></li>
+<li class="t-section"><a href="#výber-dokladu">14.1 Výber dokladu</a></li>
+<li class="t-section"><a href="#skenovanie">14.2 Skenovanie</a></li>
+<li class="t-section"><a href="#riadený-výber-pri-výdaji">14.3 Riadený výber pri výdaji</a></li>
+<li class="t-section"><a href="#automat">14.4 Automat</a></li>
+<li class="t-section"><a href="#zadanie-množstva">14.5 Zadanie množstva</a></li>
+<li class="t-section"><a href="#delenie-na-viac-lokácií">14.6 Delenie na viac lokácií</a></li>
+<li class="t-section"><a href="#skenovanie-balení">14.7 Skenovanie balení</a></li>
+<li class="t-section"><a href="#funkcie-a-oprava">14.8 Funkcie a oprava</a></li>
+<li class="t-section"><a href="#ukončenie-dokladu">14.9 Ukončenie dokladu</a></li>
+<li class="t-chapter"><a href="#zmena-umiestnenia">15. Zmena umiestnenia</a></li>
+<li class="t-chapter"><a href="#kontrola">16. Kontrola</a></li>
+<li class="t-section"><a href="#kontrola-čiarového-kódu-tovaru">16.1 Kontrola čiarového kódu tovaru</a></li>
+<li class="t-section"><a href="#kontrola-umiestnenia-tovaru">16.2 Kontrola umiestnenia tovaru</a></li>
+<li class="t-section"><a href="#kontrola-tovaru-na-umiestnení">16.3 Kontrola tovaru na umiestnení</a></li>
+<li class="t-section"><a href="#rozpracované-doklady">16.4 Rozpracované doklady</a></li>
+<li class="t-chapter"><a href="#inventúra-v-termináli">17. Inventúra v termináli</a></li>
+<li class="t-section"><a href="#výber-inventúry">17.1 Výber inventúry</a></li>
+<li class="t-section"><a href="#počítanie">17.2 Počítanie</a></li>
+<li class="t-section"><a href="#funkcie-inventúry">17.3 Funkcie inventúry</a></li>
+<li class="t-section"><a href="#ukončenie">17.4 Ukončenie</a></li>
+<li class="t-chapter"><a href="#terminál-ako-aplikácia-pwa">18. Terminál ako aplikácia (PWA)</a></li>
+<li class="t-part"><a href="#časť-iv-správa-a-údržba">ČASŤ IV — SPRÁVA A ÚDRŽBA</a></li>
+<li class="t-chapter"><a href="#nastavenia-config.php">19. Nastavenia (config.php)</a></li>
+<li class="t-section"><a href="#databáza">19.1 Databáza</a></li>
+<li class="t-section"><a href="#aplikácia">19.2 Aplikácia</a></li>
+<li class="t-section"><a href="#odosielanie-pošty-smtp">19.3 Odosielanie pošty (SMTP)</a></li>
+<li class="t-section"><a href="#obnova-hesla">19.4 Obnova hesla</a></li>
+<li class="t-section"><a href="#zálohovanie-a-audit">19.5 Zálohovanie a audit</a></li>
+<li class="t-chapter"><a href="#zabudnuté-heslo-1">20. Zabudnuté heslo</a></li>
+<li class="t-section"><a href="#ako-to-funguje">20.1 Ako to funguje</a></li>
+<li class="t-section"><a href="#bezpečnostné-zásady">20.2 Bezpečnostné zásady</a></li>
+<li class="t-section"><a href="#keď-e-mail-nepríde">20.3 Keď e-mail nepríde</a></li>
+<li class="t-chapter"><a href="#údržba-a-poistky">21. Údržba a poistky</a></li>
+<li class="t-section"><a href="#zálohovanie">21.1 Zálohovanie</a></li>
+<li class="t-section"><a href="#kontrola-integrity">21.2 Kontrola integrity</a></li>
+<li class="t-section"><a href="#archivácia-auditu">21.3 Archivácia auditu</a></li>
+<li class="t-section"><a href="#upozornenie-na-podlimitné-zásoby">21.4 Upozornenie na podlimitné zásoby</a></li>
+<li class="t-section"><a href="#testovacia-sada">21.5 Testovacia sada</a></li>
+<li class="t-section"><a href="#dymový-test-terminálu">21.6 Dymový test terminálu</a></li>
+<li class="t-chapter"><a href="#riešenie-problémov">22. Riešenie problémov</a></li>
+<li class="t-section"><a href="#biela-stránka-alebo-chyba-500">22.1 Biela stránka alebo chyba 500</a></li>
+<li class="t-section"><a href="#chyba-headers-already-sent">22.2 Chyba „headers already sent”</a></li>
+<li class="t-section"><a href="#nesedí-stav-zásob">22.3 Nesedí stav zásob</a></li>
+<li class="t-section"><a href="#terminál-nevidí-doklad">22.4 Terminál nevidí doklad</a></li>
+<li class="t-section"><a href="#nedá-sa-vydať-tovar">22.5 Nedá sa vydať tovar</a></li>
+<li class="t-section"><a href="#e-mail-sa-neodosiela">22.6 E-mail sa neodosiela</a></li>
+<li class="t-part"><a href="#časť-iv½-rozšírená-evidencia">ČASŤ IV½ — ROZŠÍRENÁ EVIDENCIA</a></li>
+<li class="t-chapter"><a href="#meny-a-kurzy">23. Meny a kurzy</a></li>
+<li class="t-chapter"><a href="#merné-jednotky-a-prepočet">24. Merné jednotky a prepočet</a></li>
+<li class="t-chapter"><a href="#cenové-úrovne-a-cenotvorba">25. Cenové úrovne a cenotvorba</a></li>
+<li class="t-chapter"><a href="#odberateľské-objednávky">26. Odberateľské objednávky</a></li>
+<li class="t-chapter"><a href="#vlnové-vychystávanie">27. Vlnové vychystávanie</a></li>
+<li class="t-chapter"><a href="#fifo-a-ocenenie-zásob">28. FIFO a ocenenie zásob</a></li>
+<li class="t-chapter"><a href="#súvisiace-náklady">29. Súvisiace náklady</a></li>
+<li class="t-chapter"><a href="#prílohy-a-komentáre">30. Prílohy a komentáre</a></li>
+<li class="t-chapter"><a href="#kapacita-lokácií">31. Kapacita lokácií</a></li>
+<li class="t-chapter"><a href="#cyklická-inventúra">32. Cyklická inventúra</a></li>
+<li class="t-chapter"><a href="#palety-a-sscc">33. Palety a SSCC</a></li>
+<li class="t-chapter"><a href="#export-do-účtovníctva">34. Export do účtovníctva</a></li>
+<li class="t-chapter"><a href="#pracovný-sklad">35. Pracovný sklad</a></li>
+<li class="t-chapter"><a href="#filtrovanie-v-tabuľkách">36. Filtrovanie v tabuľkách</a></li>
+<li class="t-chapter"><a href="#výbery-s-vyhľadávaním">37. Výbery s vyhľadávaním</a></li>
+<li class="t-chapter"><a href="#úpravy-v-okne">38. Úpravy v okne</a></li>
+<li class="t-chapter"><a href="#čo-si-systém-pamätá">39. Čo si systém pamätá</a></li>
+<li class="t-chapter"><a href="#blokovaná-zásoba-karanténa">40. Blokovaná zásoba (karanténa)</a></li>
+<li class="t-chapter"><a href="#riadené-zakladanie">41. Riadené zakladanie</a></li>
+<li class="t-chapter"><a href="#reklamácie-a-vratky">42. Reklamácie a vratky</a></li>
+<li class="t-chapter"><a href="#sériové-čísla">43. Sériové čísla</a></li>
+<li class="t-chapter"><a href="#montáž-sád">44. Montáž sád</a></li>
+<li class="t-chapter"><a href="#balenie-a-expedícia">45. Balenie a expedícia</a></li>
+<li class="t-chapter"><a href="#chyby-aplikácie">46. Chyby aplikácie</a></li>
+<li class="t-chapter"><a href="#nákupné-ceny-majú-vlastné-právo">47. Nákupné ceny majú vlastné právo</a></li>
+<li class="t-part"><a href="#časť-v-prílohy">ČASŤ V — PRÍLOHY</a></li>
+<li class="t-chapter"><a href="#príloha-a-prehľad-práv">Príloha A — Prehľad práv</a></li>
+<li class="t-chapter"><a href="#príloha-b-nástroje-príkazového-riadka">Príloha B — Nástroje príkazového riadka</a></li>
+<li class="t-section"><a href="#táto-príručka">Táto príručka</a></li>
+<li class="t-section"><a href="#migrácie">Migrácie</a></li>
+<li class="t-chapter"><a href="#príloha-c-hlavné-tabuľky-databázy">Príloha C — Hlavné tabuľky databázy</a></li>
+<li class="t-chapter"><a href="#príloha-d-pojmy">Príloha D — Pojmy</a></li>
+<li class="t-chapter"><a href="#rýchly-prehľad">Rýchly prehľad</a></li>
+<li class="t-section"><a href="#denná-prevádzka">Denná prevádzka</a></li>
+<li class="t-section"><a href="#správcovské-úkony">Správcovské úkony</a></li>
+</ul></nav>
+<div class="pagebreak"></div>
+<h1 id="o-tejto-príručke" class="chapter">O tejto príručke</h1>
+<p>Príručka opisuje skladový systém WMS – webovú aplikáciu na evidenciu zásob s terminálom pre ručné čítačky čiarových kódov.</p>
+<p>Je rozdelená do piatich častí. <strong>Časť I</strong> je pre každého, kto systém vidí prvýkrát. <strong>Časť II</strong> je pre kanceláriu, <strong>časť III</strong> pre skladníkov v hale. <strong>Časť IV</strong> patrí správcovi systému a <strong>časť V</strong> obsahuje prílohy, ktoré sa hodí mať poruke.</p>
+<p>Nemusíte ju čítať celú. Ak systém práve nasadzujete, prejdite si kapitoly 2 a 3, potom časť IV. Ak v ňom budete pracovať, stačí vám časť II alebo III podľa toho, kde sedíte.</p>
+<blockquote>
+<p><strong>Značenie v texte</strong></p>
+<p><code>Takto</code> sú zapísané príkazy, názvy súborov a hodnoty v nastaveniach. <em>Kurzívou</em> sú názvy tlačidiel a položiek menu. Bloky uvedené zvislou čiarou obsahujú upozornenia a vysvetlenia, prečo je niečo navrhnuté tak, ako je.</p>
+</blockquote>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-i-základy" class="part-title">ČASŤ I — ZÁKLADY</h1></div>
+<div class="pagebreak"></div>
+<h1 id="čo-systém-robí" class="chapter">1. Čo systém robí</h1>
+<p>Systém stráži tri veci: <strong>čo</strong> máte na sklade, <strong>kde</strong> to leží a <strong>kto</strong> s tým hýbal.</p>
+<p>Kancelária pripraví doklad – príjemku, výdajku alebo prevodku. Skladník ho v hale vybaví čítačkou: naskenuje tovar, potvrdí množstvo a regál. Stav zásob sa prepočíta sám, vrátane cien, šarží a expirácií. Každý pohyb zostane v histórii.</p>
+<h2 id="hlavné-vlastnosti">1.1 Hlavné vlastnosti</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Oblasť</th>
+<th>Čo systém vie</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Zásoby</td>
+<td>stav po skladoch, lokáciách a šaržách; rozlíšenie voľné / rezervované</td>
+</tr>
+<tr class="even">
+<td>Oceňovanie</td>
+<td>vážený priemer, automaticky pri každom príjme</td>
+</tr>
+<tr class="odd">
+<td>Doklady</td>
+<td>príjemky, výdajky, prevodky, inventúrne príjmy a manká</td>
+</tr>
+<tr class="even">
+<td>Objednávky</td>
+<td>u dodávateľa, s návrhom podľa podlimitných zásob</td>
+</tr>
+<tr class="odd">
+<td>Terminál</td>
+<td>príjem, výdaj, prevod, zmena umiestnenia, kontrola, inventúra</td>
+</tr>
+<tr class="even">
+<td>Šarže</td>
+<td>sledovanie šarží a expirácií, výdaj metódou FEFO</td>
+</tr>
+<tr class="odd">
+<td>Viac firiem</td>
+<td>jedna inštalácia obslúži viac spoločností oddelene</td>
+</tr>
+<tr class="even">
+<td>Prehľady</td>
+<td>podlimitné zásoby, ležiaky, obrátkovosť, hodnota skladu, výkon obsluhy</td>
+</tr>
+</tbody>
+</table>
+<h2 id="technické-požiadavky">1.2 Technické požiadavky</h2>
+<ul>
+<li>PHP 8.0 alebo novšie (odporúčané 8.2+)</li>
+<li>MySQL 5.7+ alebo MariaDB 10.3+</li>
+<li>Webový server Apache alebo Nginx</li>
+<li>Pre terminál: telefón alebo ručná čítačka s prehliadačom</li>
+<li>Pre obnovu hesla a upozornenia: prístup k SMTP serveru</li>
+</ul>
+<p>Systém nepoužíva Composer ani iné externé knižnice. Nasadenie znamená rozbaliť archív, vytvoriť databázu a upraviť jeden súbor s nastaveniami.</p>
+<div class="pagebreak"></div>
+<h1 id="inštalácia" class="chapter">2. Inštalácia</h1>
+<h2 id="nová-inštalácia">2.1 Nová inštalácia</h2>
+<p><strong>1. Databáza.</strong> Vytvorte prázdnu databázu a naimportujte schému:</p>
+<pre class="bash"><code>mysql -u root -p -e &quot;CREATE DATABASE wms_helios
+      CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci&quot;
+mysql -u root -p wms_helios &lt; install/schema.sql</code></pre>
+<p><strong>2. Nastavenia.</strong> Otvorte <code>config.php</code> a doplňte prístup k databáze:</p>
+<pre class="php"><code>&#39;db&#39; =&gt; [
+    &#39;host&#39; =&gt; &#39;localhost&#39;,
+    &#39;name&#39; =&gt; &#39;wms_helios&#39;,
+    &#39;user&#39; =&gt; &#39;wms&#39;,
+    &#39;pass&#39; =&gt; &#39;heslo&#39;,
+],</code></pre>
+<p><strong>3. Demonštračné dáta</strong> (voliteľné, na vyskúšanie):</p>
+<pre class="bash"><code>php install/demo_data.php      # vytvorí účet admin / admin123</code></pre>
+<p><strong>4. Webový server.</strong> Koreňom webu musí byť priečinok <code>public/</code>. Ostatné priečinky nesmú byť prístupné z internetu – obsahujú zdrojový kód a nastavenia s heslami.</p>
+<pre class="apache"><code>DocumentRoot /cesta/wms/public
+&lt;Directory /cesta/wms/public&gt;
+    AllowOverride All
+    Require all granted
+&lt;/Directory&gt;</code></pre>
+<p><strong>5. Prvé prihlásenie.</strong> Otvorte adresu v prehliadači. Po prihlásení vás privíta <em>Sprievodca systémom</em>, ktorý krok po kroku ukáže, čo ešte chýba.</p>
+<blockquote>
+<p><strong>Zmeňte predvolené heslo.</strong> Účet <code>admin</code> s heslom <code>admin123</code> z demo dát je verejne známy. Prvá vec po prihlásení je jeho zmena v <em>Profile</em>.</p>
+</blockquote>
+<h2 id="aktualizácia-existujúcej-inštalácie">2.2 Aktualizácia existujúcej inštalácie</h2>
+<p>Po nahratí novej verzie kódu treba <strong>vždy</strong> spustiť migrácie databázy:</p>
+<pre class="bash"><code>php tools/backup.php            # najprv záloha
+php tools/check_db.php          # vypíše, ktoré migrácie chýbajú
+mysql -u root -p wms_helios &lt; install/migrate_00X_….sql</code></pre>
+<p>Migrácie sú nezávislé, bezpečné na opakované spustenie a spúšťajú sa v poradí od 001. Prehľad je v prílohe B.</p>
+<blockquote>
+<p><strong>Čo sa stane, keď na migráciu zabudnete.</strong> Aplikácia to rozpozná sama a namiesto chybovej stránky zobrazí zoznam chýbajúcich migrácií aj s príkazmi na ich spustenie. Nehrozí teda tichá strata dát – len sa nedostanete ďalej, kým ich nespustíte.</p>
+</blockquote>
+<h2 id="priečinky-a-práva">2.3 Priečinky a práva</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Priečinok</th>
+<th>Obsah</th>
+<th>Prístup z webu</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>public/</code></td>
+<td>vstupný bod, obrázky, štýly</td>
+<td>áno (koreň webu)</td>
+</tr>
+<tr class="even">
+<td><code>public/scan/</code></td>
+<td>terminál pre čítačky</td>
+<td>áno</td>
+</tr>
+<tr class="odd">
+<td><code>src/</code></td>
+<td>jadro aplikácie</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="even">
+<td><code>pages/</code></td>
+<td>obrazovky</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="odd">
+<td><code>views/</code></td>
+<td>spoločné časti vzhľadu</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="even">
+<td><code>install/</code></td>
+<td>schéma a migrácie</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="odd">
+<td><code>tools/</code></td>
+<td>nástroje príkazového riadka</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="even">
+<td><code>storage/</code></td>
+<td>zálohy, archívy, importy</td>
+<td><strong>nie</strong></td>
+</tr>
+<tr class="odd">
+<td><code>config.php</code></td>
+<td>nastavenia vrátane hesiel</td>
+<td><strong>nie</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Priečinok <code>storage/</code> musí byť zapisovateľný pre používateľa webového servera:</p>
+<pre class="bash"><code>chmod -R 770 storage/
+chown -R www-data:www-data storage/</code></pre>
+<div class="pagebreak"></div>
+<h1 id="prihlásenie-používatelia-a-práva" class="chapter">3. Prihlásenie, používatelia a práva</h1>
+<h2 id="ako-sú-práva-usporiadané">3.1 Ako sú práva usporiadané</h2>
+<p>Systém pozná tri úrovne:</p>
+<ol type="1">
+<li><strong>Spoločnosť</strong> – jedna inštalácia môže obsluhovať viac firiem. Dáta sú medzi nimi oddelené; používateľ sa medzi spoločnosťami prepína v hlavičke.</li>
+<li><strong>Rola</strong> – súbor práv. Používateľ má v <strong>každej spoločnosti vlastnú rolu</strong>, takže ten istý človek môže byť v Bratislave manažér a v Košiciach čitateľ.</li>
+<li><strong>Sklad</strong> – voliteľné obmedzenie na konkrétne sklady v rámci spoločnosti.</li>
+</ol>
+<p>Roly sú systémové (Administrátor, Manažér, Skladník, Čitateľ – spoločné pre všetky firmy) alebo vlastné (patria konkrétnej spoločnosti).</p>
+<h2 id="pridanie-používateľa">3.2 Pridanie používateľa</h2>
+<ol type="1">
+<li>Prepnite sa do správnej <strong>spoločnosti</strong> – všetko, čo nastavíte, sa týka práve aktívnej firmy. Toto je najčastejší zdroj zmätku.</li>
+<li><em>Správa → Používatelia → Nový</em> alebo <em>Pripojiť existujúceho</em>, ak je človek už v systéme z inej firmy.</li>
+<li>Vyberte rolu pre túto spoločnosť.</li>
+<li>Voliteľne obmedzte prístup na sklady (ikona domčeka).</li>
+</ol>
+<h2 id="obmedzenie-na-sklady">3.3 Obmedzenie na sklady</h2>
+<p>Bez pridelenia vidí používateľ <strong>všetky</strong> sklady spoločnosti. Len čo mu zaškrtnete konkrétne, obmedzí sa výhradne na ne – v dokladoch, zásobách, pohyboch, inventúrach, objednávkach aj v termináli.</p>
+<p>Obmedzenie sa kontroluje na ôsmich miestach, nie len skrytím v rozhraní: v SQL dotazoch zoznamov, pri otvorení dokladu, v editore, pri tlači, pri objednávke, pri inventúre, vo výbere skladu a pri prepnutí v termináli.</p>
+<blockquote>
+<p><strong>Prečo príznak a nie počet pridelených skladov.</strong> Prvá verzia odvodzovala obmedzenie z toho, či má používateľ nejaké pridelené sklady. Lenže zmazaním prideleného skladu by sa mu ticho otvorili všetky ostatné. Preto o obmedzení rozhoduje samostatný príznak: ak je zapnutý a zoznam je prázdny, používateľ nevidí <strong>nič</strong>. Plný prístup sa vracia len vedomým zrušením zaškrtnutí.</p>
+</blockquote>
+<h2 id="ochrana-prihlásenia">3.4 Ochrana prihlásenia</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Vrstva</th>
+<th>Hranica</th>
+<th>Chráni pred</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Blokovanie účtu</td>
+<td>10 neúspešných pokusov / 15 minút</td>
+<td>hádaním hesla ku konkrétnemu účtu</td>
+</tr>
+<tr class="even">
+<td>Blokovanie IP</td>
+<td>25 neúspešných pokusov / 15 minút</td>
+<td>skúšaním rôznych mien z jednej adresy</td>
+</tr>
+</tbody>
+</table>
+<p>Zablokovaný účet odomkne správca v <em>Správe používateľov</em>, alebo sa odomkne sám po uplynutí času.</p>
+<h2 id="zabudnuté-heslo">3.5 Zabudnuté heslo</h2>
+<p>Na prihlasovacej obrazovke je odkaz <em>Zabudli ste heslo?</em>. Používateľ zadá meno alebo e-mail, systém mu pošle odkaz a na ňom si nastaví nové heslo.</p>
+<p>Podrobnosti o nastavení a bezpečnostných zásadách sú v kapitole 19.</p>
+<h2 id="zmena-práv-platí-okamžite">3.6 Zmena práv platí okamžite</h2>
+<p>Práva sa načítavajú do relácie, ale pri každej požiadavke sa porovná ich verzia. Zmena roly, zmena práv roly aj odobratie používateľa zo spoločnosti sa prejavia <strong>ihneď</strong>, bez odhlásenia.</p>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-ii-práca-v-kancelárii" class="part-title">ČASŤ II — PRÁCA V KANCELÁRII</h1></div>
+<div class="pagebreak"></div>
+<h1 id="ovládanie-systému" class="chapter">4. Ovládanie systému</h1>
+<h2 id="strom-vľavo">4.1 Strom vľavo</h2>
+<p>Vľavo je <strong>strom</strong> – šesť vetiev a nič viac: <em>Sklad</em>, <em>Doklady</em>, <em>Nákup a predaj</em>, <em>Číselníky</em>, <em>Prehľady</em> a <em>Správa systému</em>. Otvorená je vždy len tá, v ktorej práve ste; ostatné sa rozbalia ťuknutím a systém si to zapamätá.</p>
+<p>Nad stromom je políčko <strong>Hľadať v strome</strong>. Pri písaní sa vetvy s nájdenými položkami samy otvoria, Enter skočí na prvú nájdenú a Esc hľadanie zruší. Pri dvadsiatich obrazovkách je to rýchlejšie než klikanie.</p>
+<p>Dole sú štyri ikony: <em>Sprievodca</em>, <em>Príručka</em>, <em>Terminál</em> a <em>Môj profil</em>. Tlačidlo <strong>Strom</strong> v páse kariet celý panel schová, keď treba na mriežku viac miesta.</p>
+<h2 id="pás-kariet">4.2 Pás kariet</h2>
+<p>Hore je <strong>pás kariet</strong> – rovnaké ovládanie, aké poznáte z Heliosu. Karty sú štyri a vždy v tom istom poradí:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Karta</th>
+<th>Čo je na nej</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>HELIOS</strong></td>
+<td>samotný program – nástenka, sprievodca, príručka, terminál, prepnutie spoločnosti, odhlásenie</td>
+</tr>
+<tr class="even">
+<td><strong>Prehľad</strong></td>
+<td>ovládanie zoznamu, ktorý máte pred sebou; na každej obrazovke rovnaké</td>
+</tr>
+<tr class="odd">
+<td><strong>Akcie</strong></td>
+<td>to, čo vie práve táto obrazovka – tlač dokladu, etikety, terminál, súvisiace prehľady</td>
+</tr>
+<tr class="even">
+<td><strong>Systém</strong></td>
+<td>nastavenia a dohľad; vidí ju len ten, kto na ňu má právo</td>
+</tr>
+</tbody>
+</table>
+<p>Prechádzanie po moduloch je v strome vľavo, v páse sa už neopakuje. Karta, ktorú si vyberiete, vám zostane aj po prechode na inú obrazovku – pás sa sám nevracia na <em>Prehľad</em>.</p>
+<p>Po otvorení obrazovky je aktívna karta <strong>Prehľad</strong>, pretože s mriežkou sa pracuje najčastejšie. V každej skupine je prvé tlačidlo veľké s ikonou nad textom, ostatné malé v dvoch radoch. Zosvetlené tlačidlo znamená, že úkon tu nemá čo robiť – napríklad <em>Nový</em> v prehľade všetkých typov dokladov, kde systém nevie, aký doklad by mal založiť. Šípka vpravo pás zbalí a systém si to zapamätá.</p>
+<h3 id="karta-prehľad">Karta Prehľad</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Skupina</th>
+<th>Tlačidlá</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Základné</strong></td>
+<td><em>Nový</em>, <em>Oprava</em>, <em>Zrušiť</em>, <em>Obnoviť</em></td>
+</tr>
+<tr class="even">
+<td><strong>Zostavy</strong></td>
+<td><em>Nastav</em> (ktoré stĺpce vidieť), <em>Uložené zostavy</em>, <em>Jednoduchý rýchly filter</em>, <em>Kontingenčné tabuľky</em> (zoskupenie)</td>
+</tr>
+<tr class="odd">
+<td><strong>Výstupy dát</strong></td>
+<td><em>Tlač</em>, <em>MS Office</em> (export do Excelu), <em>Export</em></td>
+</tr>
+<tr class="even">
+<td><strong>Ostatné</strong></td>
+<td><em>Nájsť</em></td>
+</tr>
+<tr class="odd">
+<td><strong>Akcie</strong></td>
+<td><em>Strom</em> – schová alebo vráti ľavý panel</td>
+</tr>
+</tbody>
+</table>
+<p><em>Oprava</em> a <em>Zrušiť</em> pracujú s <strong>označeným riadkom</strong>. Riadok sa označí kliknutím; keď nie je označený žiadny, systém to pripomenie hláškou dole. <em>MS Office</em> vyexportuje presne to, čo máte pred sebou – aj s filtrom, ktorý je práve nastavený.</p>
+<h2 id="mriežka">4.3 Mriežka</h2>
+<p>Zoznamy sa ovládajú všade rovnako:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Úkon</th>
+<th>Ako</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>označiť riadok</td>
+<td>kliknutie; šípky hore/dole posúvajú, Enter otvorí</td>
+</tr>
+<tr class="even">
+<td>otvoriť záznam</td>
+<td>dvojklik na riadok, alebo <em>Prehľad → Oprava</em></td>
+</tr>
+<tr class="odd">
+<td>zoradiť</td>
+<td>ťuknutie na hlavičku stĺpca, druhé obráti poradie</td>
+</tr>
+<tr class="even">
+<td>filtrovať</td>
+<td>dva riadky pod hlavičkou – hore spôsob porovnania, dole hodnota</td>
+</tr>
+<tr class="odd">
+<td>vybrať stĺpce</td>
+<td>pravé tlačidlo na hlavičke, alebo <em>Prehľad → Nastav</em></td>
+</tr>
+<tr class="even">
+<td>zoskupiť</td>
+<td>potiahnutie hlavičky do pásu nad mriežkou, alebo <em>Kontingenčné tabuľky</em></td>
+</tr>
+<tr class="odd">
+<td>akcie riadku</td>
+<td>pravé tlačidlo nad riadkom</td>
+</tr>
+</tbody>
+</table>
+<h3 id="filtrovanie-so-spôsobom-porovnania">Filtrovanie so spôsobom porovnania</h3>
+<p>Nad každým stĺpcom je voľba, ako sa má hodnota porovnávať. Predvolené je <em>začína na</em>, pretože tak sa najčastejšie hľadá kód alebo názov.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Voľba</th>
+<th>Nájde</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>začína na</td>
+<td>všetko, čo sa začína napísaným textom</td>
+</tr>
+<tr class="even">
+<td>obsahuje</td>
+<td>text kdekoľvek v hodnote</td>
+</tr>
+<tr class="odd">
+<td>sa rovná / nerovná sa</td>
+<td>presnú zhodu, prípadne všetko ostatné</td>
+</tr>
+<tr class="even">
+<td>končí na</td>
+<td>koniec hodnoty</td>
+</tr>
+<tr class="odd">
+<td>je väčšie / menšie ako</td>
+<td>čísla, množstvá, ceny aj dátumy</td>
+</tr>
+<tr class="even">
+<td>je prázdne / nie je prázdne</td>
+<td>nevyplnené, prípadne vyplnené políčka</td>
+</tr>
+</tbody>
+</table>
+<p>Pri číselných porovnaniach sa hodnota prevedie na číslo, takže <em>je väčšie ako 100</em> funguje aj na stĺpec s cenou „1 250,00 €“. Diakritika a veľké písmená sa pri porovnávaní neriešia – <em>vrut</em> nájde aj <em>Vŕtaný</em>.</p>
+<p>Tlačidlo <em>Jednoduchý rýchly filter</em> oba riadky schová a zároveň zruší všetko, čo je nafiltrované.</p>
+<h3 id="uložené-zostavy">Uložené zostavy</h3>
+<p>Keď si nastavíte stĺpce, zoradenie a zoskupenie tak, ako ich potrebujete, <em>Prehľad → Uložené zostavy → Uložiť túto zostavu</em> si to zapamätá pod menom, ktoré zadáte. Z tej istej ponuky sa k nej kedykoľvek vrátite alebo ju krížikom zmažete. Zostavy sú uložené vo vašom prehliadači, takže na serveri netreba nič nastavovať – ale po prechode na iný počítač ich treba nastaviť znova.</p>
+<p>Nastavenie stĺpcov a zoskupenia si prehliadač pamätá pre každú obrazovku zvlášť aj bez ukladania, takže sa po návrate nemusí nastavovať znova. Súhrnné riadky dole sa nefiltrujú ani nezoraďujú – vždy zostávajú na mieste. Stĺpec s tlačidlami sa nedá triediť ani filtrovať, nie je v ňom čo porovnávať.</p>
+<div class="pagebreak"></div>
+<h1 id="číselníky" class="chapter">5. Číselníky</h1>
+<p>Číselníky sú základ – bez nich sa nedá vystaviť doklad.</p>
+<h2 id="sklady">5.1 Sklady</h2>
+<p>Sklad je miesto, kde tovar fyzicky leží. Väčšine firiem stačí jeden; viac ich má zmysel pri oddelených prevádzkach alebo pri sklade reklamácií.</p>
+<p><em>Číselníky → Sklady</em>. Jeden sklad môže byť označený ako predvolený.</p>
+<h2 id="lokácie">5.2 Lokácie</h2>
+<p>Lokácia je konkrétny regál, polica alebo paleta. Bez nej systém vie len to, že tovar „je na sklade”, nie kde ho hľadať.</p>
+<p>Pri zakladaní sa dajú použiť <strong>rozsahy</strong>: zápis <code>A1.01.01–A2.05.05</code> vytvorí naraz všetky lokácie medzi nimi. Pred vytvorením systém ukáže náhľad a počet, aby ste si omylom nezaložili tisícky regálov.</p>
+<blockquote>
+<p>Lokácia s kódom <code>-</code> má v systéme zvláštny význam: znamená „bez umiestnenia”. Pri príjme sa na ňu nedá naskladniť – taký tovar by v hale nikto nenašiel.</p>
+</blockquote>
+<h2 id="skladové-karty-tovar">5.3 Skladové karty (tovar)</h2>
+<p><em>Číselníky → Tovar</em>. Karta obsahuje:</p>
+<ul>
+<li><strong>kód</strong> – vaše interné označenie, musí byť jedinečné</li>
+<li><strong>názov</strong>, <strong>merná jednotka</strong>, <strong>sadzba DPH</strong></li>
+<li><strong>nákupná a predajná cena</strong> – nákupnú systém priebežne prepočítava sám</li>
+<li><strong>minimálna a maximálna zásoba</strong> – podklad pre návrh objednávky</li>
+<li><strong>balenie</strong> – koľko kusov je v kartóne</li>
+<li><strong>hlavný dodávateľ</strong> – podľa neho sa delí návrh objednávky</li>
+<li><strong>sledovanie šarží</strong> – zapnite pri tovare s expiráciou</li>
+<li><strong>čiarové kódy</strong> – ľubovoľný počet, každý s údajom koľko MJ predstavuje</li>
+<li><strong>ceny dodávateľov</strong> – s históriou a množstvennými pásmami</li>
+</ul>
+<p>Pri stovkách položiek ich nezadávajte ručne – použite import z Excelu (kapitola 11).</p>
+<h2 id="partneri">5.4 Partneri</h2>
+<p>Dodávatelia a odberatelia, ktorí sa objavia na dokladoch. U dodávateľa je dôležitý <strong>e-mail</strong> – bez neho sa nedá odoslať objednávka.</p>
+<h2 id="číselné-rady">5.5 Číselné rady</h2>
+<p>Určujú formát čísel dokladov, napríklad <code>PR2026-00001</code>. Každý typ dokladu má vlastný rad. Číslo sa prideľuje atomicky, takže ani pri súbežnej práci viacerých ľudí nevzniknú duplicity.</p>
+<div class="pagebreak"></div>
+<h1 id="doklady" class="chapter">6. Doklady</h1>
+<h2 id="typy-dokladov">6.1 Typy dokladov</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Skratka</th>
+<th>Názov</th>
+<th>Čo robí so zásobou</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PR</td>
+<td>Príjemka</td>
+<td>pridáva</td>
+</tr>
+<tr class="even">
+<td>VY</td>
+<td>Výdajka</td>
+<td>odoberá</td>
+</tr>
+<tr class="odd">
+<td>PP</td>
+<td>Prevodka</td>
+<td>presúva medzi skladmi</td>
+</tr>
+<tr class="even">
+<td>VO</td>
+<td>Vratka od odberateľa</td>
+<td>pridáva (reklamácia, vrátený tovar)</td>
+</tr>
+<tr class="odd">
+<td>VD</td>
+<td>Vratka dodávateľovi</td>
+<td>odoberá (vadný tovar ide späť)</td>
+</tr>
+<tr class="even">
+<td>IP</td>
+<td>Inventúrny prebytok</td>
+<td>pridáva (výsledok inventúry)</td>
+</tr>
+<tr class="odd">
+<td>IM</td>
+<td>Inventúrne manko</td>
+<td>odoberá (výsledok inventúry)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tri-stavy-dokladu">6.2 Tri stavy dokladu</h2>
+<p>Toto je najdôležitejší koncept celého systému.</p>
+<p><strong>Rozpracovaný</strong> – doklad sa dá ľubovoľne meniť, mazať riadky, prepisovať množstvá. So zásobou nerobí nič.</p>
+<p><strong>Potvrdený</strong> – doklad je hotový a čaká na realizáciu. Výdajka a prevodka v tomto stave <strong>rezervujú</strong> zásobu, aby ju medzitým nikto nevydal.</p>
+<p><strong>Zrealizovaný</strong> – doklad zmenil stav skladu. Opraviť sa dá už len stornom.</p>
+<blockquote>
+<p><strong>Prečo sa zrealizovaný doklad nedá upraviť.</strong> História musí sedieť. Keby sa dal spätne prepísať, nikdy by ste nevedeli, či stav zásob zodpovedá tomu, čo sa naozaj stalo. Storno nie je mazanie – je to protipohyb, ktorý pôvodný doklad ponechá v histórii.</p>
+</blockquote>
+<h2 id="vytvorenie-dokladu">6.3 Vytvorenie dokladu</h2>
+<p><em>Doklady → Nový príjem / výdaj / prevod</em>. V hlavičke vyberiete sklad, partnera a dátum, do riadkov tovar s množstvom a cenou.</p>
+<p>Užitočné drobnosti:</p>
+<ul>
+<li>tovar sa hľadá napovedaním podľa kódu, názvu aj EAN</li>
+<li>riadok sa dá <strong>rozdeliť</strong> na viac lokácií</li>
+<li>pri prevodke sa zadáva aj <strong>cieľová lokácia</strong></li>
+<li>súčty sa prepočítavajú priebežne</li>
+</ul>
+<h2 id="rezervácie">6.4 Rezervácie</h2>
+<p>Potvrdením výdajky alebo prevodky sa tovar rezervuje. Rezervácia sa uvoľní pri realizácii, storne, vrátení dokladu do rozpracovania aj pri jeho zmazaní.</p>
+<p>Rezervácia <strong>nie je len informatívna</strong>. Pri realizácii výdaja sa kontroluje a doklad sa odmietne, ak by siahol na kusy rezervované iným dokladom:</p>
+<pre><code>Zásoba je rezervovaná: Skrutka M8 – na sklade 100,
+z toho rezervované 30, voľné iba 70 (požadované 100).
+Rezervuje: VY2026-00042.</code></pre>
+<p>Vlastnú rezerváciu si doklad neblokuje – pred realizáciou ju uvoľní.</p>
+<h2 id="uzávierka-obdobia">6.5 Uzávierka obdobia</h2>
+<p><em>Správa → Spoločnosť → Uzávierka</em>. Zamkne doklady staršie než zvolený dátum – nedajú sa realizovať ani stornovať. Používajte ju po odovzdaní podkladov účtovníčke, inak sa vám môžu meniť už uzavreté mesiace.</p>
+<div class="pagebreak"></div>
+<h1 id="objednávky-u-dodávateľa" class="chapter">7. Objednávky u dodávateľa</h1>
+<h2 id="stavy-objednávky">7.1 Stavy objednávky</h2>
+<pre><code>DRAFT (rozpracovaná) → SENT (odoslaná) → PARTIAL (čiastočne dodaná)
+                                       → COMPLETED (dodaná)
+                                       → CANCELLED (zrušená)</code></pre>
+<h2 id="návrh-z-podlimitných-zásob">7.2 Návrh z podlimitných zásob</h2>
+<p><em>Objednávky → Nová → Návrh z podlimitných zásob</em>. Systém nájde tovar pod minimálnou zásobou a navrhne doplnenie po maximum. Návrh je <strong>rozdelený podľa hlavných dodávateľov</strong>, takže vidíte, čo objednať u koho.</p>
+<p>Keď má objednávka nastaveného dodávateľa, predvolene sa zaškrtnú len jeho položky – ostatné si objednáte samostatnou objednávkou.</p>
+<h2 id="cenník-dodávateľov">7.3 Cenník dodávateľov</h2>
+<p>Na karte tovaru je panel <em>Ceny dodávateľov</em>. Každý dodávateľ môže mať vlastnú cenu, voliteľne množstevnú (od 100 ks lacnejšie). Pri zadaní novej ceny sa predchádzajúca automaticky ukončí dňom pred jej platnosťou – vzniká <strong>história</strong>, takže viete, za koľko ste tovar kupovali vlani.</p>
+<p>Dá sa uložiť aj kód tovaru u dodávateľa; ten sa použije v e-maile objednávky.</p>
+<h2 id="odoslanie-e-mailom">7.4 Odoslanie e-mailom</h2>
+<p>V detaile objednávky tlačidlo <em>Odoslať e-mailom</em>. Odošle sa textová podoba so zoznamom položiek, množstvami, cenami, termínom a adresou dodania. Objednávka v stave <em>Rozpracovaná</em> sa odoslaním prepne na <em>Odoslanú</em>.</p>
+<p>Vyžaduje nastavené odosielanie pošty (kapitola 18.3).</p>
+<h2 id="príjemka-z-objednávky">7.5 Príjemka z objednávky</h2>
+<p>Tlačidlo <em>Vytvoriť príjemku</em> predvyplní zostávajúce množstvá a doklad naviaže na objednávku. Po jeho realizácii sa prepočíta dodané množstvo a stav objednávky. Storno príjemky objednávku vráti späť na <em>čiastočne dodanú</em>.</p>
+<p>Príjemku sa dá vytvoriť aj priamo z terminálu – skladník naskenuje číslo objednávky a začne prijímať.</p>
+<div class="pagebreak"></div>
+<h1 id="zásoby-pohyby-a-oceňovanie" class="chapter">8. Zásoby, pohyby a oceňovanie</h1>
+<h2 id="stav-zásob">8.1 Stav zásob</h2>
+<p><em>Sklad → Zásoby</em>. Stav sa eviduje v najjemnejšom členení:</p>
+<pre><code>sklad → lokácia → tovar → šarža</code></pre>
+<p>Pre každú kombináciu systém vedie množstvo, rezervované množstvo, priemernú cenu, dátum expirácie a čas posledného pohybu.</p>
+<h2 id="oceňovanie-váženým-priemerom">8.2 Oceňovanie váženým priemerom</h2>
+<p>Pri každom príjme sa cena prepočíta:</p>
+<pre><code>nová priemerná cena = (stav × stará cena + prijaté × nákupná cena)
+                      ÷ (stav + prijaté)</code></pre>
+<p>Príklad: 100 ks za 10 € a potom 100 ks za 20 € dá priemernú cenu 15 €. Výdaj cenu <strong>nemení</strong> – odpisuje sa priemernou cenou.</p>
+<blockquote>
+<p>Do nákupnej ceny nezasahujte ručne, pokiaľ presne neviete, čo robíte. Prepíšete tým základ, z ktorého sa počíta hodnota celého skladu.</p>
+</blockquote>
+<h2 id="fefo-a-fifo">8.3 FEFO a FIFO</h2>
+<p>Pri výdaji tovaru so šaržami systém navrhne šaržu s <strong>najbližšou expiráciou</strong> (FEFO – First Expired, First Out). Ak tovar expiráciu nemá, použije sa poradie podľa dátumu príjmu (FIFO).</p>
+<p>Návrh je odporúčanie, nie príkaz – skladník môže vybrať inú šaržu, ak je na to dôvod.</p>
+<h2 id="história-pohybov">8.4 História pohybov</h2>
+<p><em>Sklad → História pohybov</em>. Každý pohyb obsahuje: čo, koľko, odkiaľ, kam, kedy, kto a na základe akého dokladu. Nič sa nemaže ani neprepisuje.</p>
+<p>Typy pohybov zodpovedajú typom dokladov, plus <strong>Presun lokácie</strong> (PL), ktorý vzniká pri premiestnení v rámci skladu.</p>
+<h2 id="presun-medzi-lokáciami">8.5 Presun medzi lokáciami</h2>
+<p><em>Sklad → Presun lokácií</em>, v termináli <em>Zmena umiestnenia</em>.</p>
+<p>Nie je to doklad – celkové množstvo na sklade sa nemení, mení sa len umiestnenie. V histórii vzniknú dva pohyby typu PL (výdaj zo zdroja, príjem na cieľ), takže je dohľadateľné, kto a kedy tovar presunul.</p>
+<p><strong>Rezervované kusy zostávajú na pôvodnej lokácii</strong> – potvrdený doklad s nimi počíta práve tam. Presúva sa len voľné množstvo.</p>
+<div class="pagebreak"></div>
+<h1 id="inventúra" class="chapter">9. Inventúra</h1>
+<h2 id="priebeh">9.1 Priebeh</h2>
+<ol type="1">
+<li><em>Sklad → Inventúra → Nová</em>. Vyberiete sklad a dátum.</li>
+<li>Systém vygeneruje položky – všetko, čo na sklade podľa evidencie je.</li>
+<li>Skladníci počítajú – v termináli voľbou <em>6-Inventúra</em> (kapitola 16) alebo na papieri.</li>
+<li>Zapíšu sa napočítané množstvá.</li>
+<li>Uzavretím inventúry vzniknú doklady IP (prebytok) a IM (manko). Uzavrieť sa dá aj priamo z terminálu tlačidlom <em>Generuj</em>.</li>
+</ol>
+<h2 id="slepá-inventúra">9.2 Slepá inventúra</h2>
+<p>Pri zakladaní je <strong>predvolene zapnutá</strong> voľba <em>Slepá inventúra</em>. Počítajúci potom nevidí, koľko tovaru „má byť” – ani v termináli, ani v plnej verzii. Systémový stav aj rozdiel sa odhalia až <strong>po zapísaní</strong> napočítaného množstva.</p>
+<blockquote>
+<p><strong>Prečo na tom záleží.</strong> Keď skladník vidí <em>systém 40</em>, nepočíta – potvrdzuje. Inventúra tým stráca zmysel. Pri slepej inventúre je zároveň vypnuté hromadné <em>Zvyšok sedí so systémom</em>, inak by sa dala obísť jedným ťuknutím.</p>
+</blockquote>
+<p>Inventúry so slepým režimom sú v zozname označené ikonou prečiarknutého oka.</p>
+<div class="pagebreak"></div>
+<h1 id="prehľady-a-export" class="chapter">10. Prehľady a export</h1>
+<h2 id="dostupné-prehľady">10.1 Dostupné prehľady</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Prehľad</th>
+<th>Čo ukáže</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Podlimitné zásoby</td>
+<td>tovar pod minimom, podklad pre objednávku</td>
+</tr>
+<tr class="even">
+<td>Ležiaky</td>
+<td>tovar bez pohybu dlhšie než zvolený čas</td>
+</tr>
+<tr class="odd">
+<td>Obrátkovosť</td>
+<td>ako rýchlo sa tovar otáča</td>
+</tr>
+<tr class="even">
+<td>Hodnota skladu</td>
+<td>ocenenie zásob k dátumu</td>
+</tr>
+<tr class="odd">
+<td>Pohyby za obdobie</td>
+<td>súhrn príjmov a výdajov</td>
+</tr>
+<tr class="even">
+<td>Výkon obsluhy</td>
+<td>koľko kto vybavil</td>
+</tr>
+<tr class="odd">
+<td>Expirácie</td>
+<td>čo sa blíži ku koncu trvanlivosti</td>
+</tr>
+</tbody>
+</table>
+<h2 id="výkon-obsluhy">10.2 Výkon obsluhy</h2>
+<p>Prehľad ukazuje doklady, riadky, množstvo, minúty na doklad, riadkov za hodinu, storná a počet dokladov, kde sa skutočnosť líšila od predpisu.</p>
+<blockquote>
+<p><strong>Ako čísla čítať.</strong> <em>Min. na doklad</em> je rozpätie medzi prvým a posledným skenom; doklady s jediným riadkom sa do priemeru nerátajú. Vysoký počet úprav nemusí znamenať chybu skladníka – častejšie ukazuje na nepresné zadania z kancelárie alebo nepresný stav zásob. Kusový výdaj a paletový príjem sa porovnávať nedajú. Je to podklad na rozhovor, nie hodnotenie.</p>
+</blockquote>
+<h2 id="export">10.3 Export</h2>
+<p>Takmer každý zoznam má tlačidlo <em>Export CSV</em> – tovar, zásoby, pohyby, doklady (aj s položkami) a všetky prehľady. Súbor sa otvorí v Exceli s diakritikou aj správnym oddeľovačom.</p>
+<div class="pagebreak"></div>
+<h1 id="tlač-a-etikety" class="chapter">11. Tlač a etikety</h1>
+<h2 id="tlač-dokladu">11.1 Tlač dokladu</h2>
+<p>Formát A4 s hlavičkou, položkami, rekapituláciou DPH a podpisovými poľami. Číslo dokladu je vytlačené aj ako čiarový kód Code128, takže sa doklad dá v termináli otvoriť naskenovaním.</p>
+<p>Voľby: <em>Originál + kópia</em>, stornovaný doklad dostane vodoznak STORNO.</p>
+<h2 id="dodací-list-bez-cien">11.2 Dodací list bez cien</h2>
+<p>Vodičovi ani príjemcovi sa nákupné ceny ukazovať nemajú. Tlačidlo <em>Dodací list</em> vytlačí doklad bez cien, DPH aj súčtového bloku; namiesto nich pribudne stĺpec <em>Prevzal / poznámka</em> na ručné odškrtávanie. Zostáva celkové množstvo a počet položiek.</p>
+<h2 id="etikety">11.3 Etikety</h2>
+<p><strong>Lokácie</strong> – <em>Číselníky → Lokácie → Etikety</em>. Tri veľkosti, filter podľa zóny.</p>
+<p><strong>Tovar</strong> – <em>Číselníky → Tovar → Etikety</em>. Kód sa vytlačí ako Code128 z EAN alebo interného kódu.</p>
+<div class="pagebreak"></div>
+<h1 id="import-z-excelu" class="chapter">12. Import z Excelu</h1>
+<p><em>Nástroje → Import</em>. Systém číta <code>.xlsx</code> aj <code>.csv</code> natívne, bez knižníc.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Typ importu</th>
+<th>Na čo slúži</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Skladové karty</td>
+<td>hromadné založenie tovaru</td>
+</tr>
+<tr class="even">
+<td>Partneri</td>
+<td>dodávatelia a odberatelia</td>
+</tr>
+<tr class="odd">
+<td>Počiatočné stavy</td>
+<td>čo na sklade leží dnes</td>
+</tr>
+<tr class="even">
+<td>Položky dokladu</td>
+<td>riadky do rozpracovaného dokladu</td>
+</tr>
+<tr class="odd">
+<td>Inventúra</td>
+<td>napočítané množstvá z papiera</td>
+</tr>
+</tbody>
+</table>
+<p>Postup je vždy rovnaký: nahráte súbor, systém ukáže <strong>náhľad s kontrolou</strong> (zelené prejdú, červené nie, s uvedením dôvodu) a až po potvrdení sa dáta zapíšu. Chybné riadky sa dajú stiahnuť späť do Excelu, opraviť a nahrať znova.</p>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-iii-práca-v-hale" class="part-title">ČASŤ III — PRÁCA V HALE</h1></div>
+<div class="pagebreak"></div>
+<h1 id="terminál" class="chapter">13. Terminál</h1>
+<h2 id="spustenie">13.1 Spustenie</h2>
+<p>Terminál beží na adrese <code>.../scan/</code>. Funguje v prehliadači telefónu alebo ručnej čítačky – nič sa neinštaluje.</p>
+<p>Dá sa pridať na plochu a spúšťať ako aplikácia; v menu sa objaví tlačidlo <em>Nainštalovať na plochu</em> (podrobnosti v kapitole 17).</p>
+<h2 id="ovládanie">13.2 Ovládanie</h2>
+<p>Rozhranie je navrhnuté pre prácu v rukaviciach a v zlom svetle:</p>
+<ul>
+<li>veľké sivé tlačidlá s čiernym textom</li>
+<li>zelená hlavička tabuliek, <strong>oranžový vybraný riadok</strong></li>
+<li>spodné lišty držia dolný okraj obrazovky – na <em>Späť</em> sa vždy dosiahne</li>
+<li>päta ukazuje prihláseného a aktívny sklad</li>
+</ul>
+<p><strong>Výber v tabuľke</strong> je všade rovnaký: jedno ťuknutie riadok označí, <strong>dvojité ťuknutie ho potvrdí</strong>. Tlačidlá pod tabuľkou (<em>Výber</em>, <em>Vykryť</em>, <em>Presun</em>, <em>Zrušiť</em>) pracujú vždy s práve označeným riadkom – prepnú sa hneď, ako ťuknete na iný.</p>
+<p><strong>Hlavička tabuľky zoradí zoznam.</strong> Prvé ťuknutie zoradí vzostupne, druhé zostupne. Pri kontrole sa hodí zostupné poradie – posledný záznam je hore. Funguje na ľubovoľný stĺpec.</p>
+<p>Nad tabuľkou je lišta <code>&lt;&lt;</code> · názov a počet · <code>F</code> · <code>&gt;&gt;</code>. Počet sa číta ako <em>(celkom) [zobrazené]</em>, takže <code>(50) [31]</code> znamená 50 položiek, z toho 31 prejde cez zapnutý filter. Tlačidlo <code>F</code> filter zapína a vypína.</p>
+<p><strong>Klávesnica nevyskakuje.</strong> Skenovacie pole je pripravené pre pripojenú čítačku a systémovú klávesnicu nevyvoláva – obrazovku nič nezakryje.</p>
+<h2 id="hlavné-menu">13.3 Hlavné menu</h2>
+<pre><code>1-Príjem..        2-Výdaj..
+3-Objednávka..    4-Inventúra
+5-Zmena umiest..  6-Prevod..
+7-Kontrola..      8-Dokumenty..
+9-Zmena skladu    10-Odhlásenie</code></pre>
+<p>Každá dlaždica má ikonu, aby sa menu dalo prečítať aj letmým pohľadom. Voľby, na ktoré obsluha nemá právo, zostávajú viditeľné a zošednuté – skladník vidí rovnaké menu ako kolega a vie sa opýtať, prečo mu niečo nejde.</p>
+<p><strong>Farba tlačidla hovorí, čo sa stane</strong>, skôr než si skladník prečíta nápis:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Farba</th>
+<th>Význam</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>zelená</td>
+<td>potvrdiť – <em>OK</em>, <em>Výber</em>, <em>Generuj</em></td>
+</tr>
+<tr class="even">
+<td>oranžová</td>
+<td>späť</td>
+</tr>
+<tr class="odd">
+<td>červená</td>
+<td>zrušiť, zmazať</td>
+</tr>
+<tr class="even">
+<td>sivá</td>
+<td>ostatné voľby; svetlosivá = nedostupné</td>
+</tr>
+</tbody>
+</table>
+<p><em>Príjem</em> a <em>Výdaj</em> otvárajú podmenu, nie rovno zoznam dokladov – rovnako ako v SD Clientovi.</p>
+<p>Čísla sú <strong>klávesové skratky</strong> – na čítačke s fyzickou klávesnicou stačí stlačiť číslo. Číslovanie sa prispôsobí právam, takže rad je vždy súvislý.</p>
+<div class="pagebreak"></div>
+<h1 id="príjem-a-výdaj-v-termináli" class="chapter">14. Príjem a výdaj v termináli</h1>
+<h2 id="výber-dokladu">14.1 Výber dokladu</h2>
+<p><em>Príjem → Kontrola príjmu</em>, resp. <em>Výdaj → Kontrola výdaja</em>. Zobrazia sa doklady, ktoré má prihlásený skladník <strong>rozpracované</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Tlačidlo</th>
+<th>Čo ukáže</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Nový</strong></td>
+<td>doklady, ktoré ešte nikto neotvoril</td>
+</tr>
+<tr class="even">
+<td><strong>Všetky rozprac.</strong></td>
+<td>doklady rozpracované kýmkoľvek</td>
+</tr>
+<tr class="odd">
+<td><strong>Výber</strong></td>
+<td>otvorí označený doklad</td>
+</tr>
+<tr class="even">
+<td><strong>Zrušiť</strong></td>
+<td>vymaže všetky skeny na označenom doklade</td>
+</tr>
+</tbody>
+</table>
+<p><em>Zrušiť</em> vráti aj rozdelené riadky do pôvodných, takže doklad je presne v stave, v akom prišiel z kancelárie.</p>
+<p>Doklad sa dá otvoriť aj naskenovaním jeho čiarového kódu z tlače.</p>
+<h2 id="skenovanie">14.2 Skenovanie</h2>
+<p>Doklad sa otvára <strong>priamo na skenovacej obrazovke</strong>. Hore je detail aktuálnej položky – umiestnenie, kód, názov, naskenované/plánované množstvo a pozícia <code>(3/75)</code>. Pod ním štyri tlačidlá:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Tlačidlo</th>
+<th>Funkcia</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&lt;-</code> <code>-&gt;</code></td>
+<td>listovanie všetkými položkami dokladu</td>
+</tr>
+<tr class="even">
+<td><code>+</code></td>
+<td>pripočíta, ako keby sa položka naskenovala znova</td>
+</tr>
+<tr class="odd">
+<td><code>…</code></td>
+<td>výber lokácie pre túto položku</td>
+</tr>
+</tbody>
+</table>
+<p>Po otvorení dokladu sa terminál postaví na <strong>prvú nevybavenú</strong> položku.</p>
+<h2 id="riadený-výber-pri-výdaji">14.3 Riadený výber pri výdaji</h2>
+<p>Výdajka a prevodka sa neotvárajú na zozname položiek, ale na <strong>trase výberu</strong>. Terminál si pri otvorení spočíta mapu skladu a povie skladníkovi, kam ísť:</p>
+<pre><code>Umiestnenie:  C19.1.a1.01      ← veľkým modrým písmom
+600 UVC_6HR
+Pedal FP-803
+Množ.:  40 ks           (1/12)
+Šarža:  L2026-03  exp. 31.03.2027</code></pre>
+<p>Zásoby sa prechádzajú v poradí <strong>lokácia predpísaná kanceláriou → najskôr expirujúca šarža (FEFO) → najstarší príjem (FIFO)</strong> a kroky sa zoradia podľa kódu regálu, aby sa hala prešla jedným ťahom. Keď jedna položka leží na viacerých regáloch, rozpadne sa na toľko krokov, koľko je regálov.</p>
+<p>Pod detailom sú štyri tlačidlá: celá trasa, <code>+</code>, výber inej lokácie a prechod na listovanie položkami dokladu. Z listovania sa späť k riadenému výberu vráti tlačidlo <em>Späť na riadený výber</em>.</p>
+<p><em>Funkcie → Trasa výberu</em> ukáže celú trasu naraz; hotové kroky sú zelené.</p>
+<blockquote>
+<p><strong>Keď tovar na sklade chýba</strong>, terminál to napíše hneď na skenovacej obrazovke – aj s tým, koľko a čoho chýba. Doklad sa dá vybaviť čiastočne a zvyšok rieši kancelária.</p>
+</blockquote>
+<h2 id="automat">14.4 Automat</h2>
+<p>Pri skenovacom poli je prepínač <em>Automat</em>, <strong>predvolene vypnutý</strong>:</p>
+<ul>
+<li><strong>vypnutý</strong> – po každom skene sa terminál opýta na množstvo</li>
+<li><strong>zapnutý</strong> – sken rovno odpíše celé zostávajúce množstvo</li>
+</ul>
+<h2 id="zadanie-množstva">14.5 Zadanie množstva</h2>
+<p>Obrazovka ukazuje kód a názov tovaru, celkové množstvo na sklade a pod tým polia v tomto poradí:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pole</th>
+<th>Kedy sa vypĺňa</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Šarža</strong> s tlačidlom <code>…</code></td>
+<td>pri príjme tovaru vedeného po šaržiach; <code>…</code> ponúkne šarže, ktoré už na sklade sú</td>
+</tr>
+<tr class="even">
+<td><strong>Dátum expirácie</strong></td>
+<td>pri príjme; práve podľa neho sa potom vydáva (FEFO)</td>
+</tr>
+<tr class="odd">
+<td><strong>Popis šarže</strong></td>
+<td>pri príjme, voliteľný</td>
+</tr>
+<tr class="even">
+<td><strong>Umiestnenie</strong> s tlačidlom <code>…</code></td>
+<td>vždy; výber ponúka najprv regály, kde tovar leží</td>
+</tr>
+<tr class="odd">
+<td><strong>Množstvo</strong> s údajom <em>Požiadavka</em></td>
+<td>vždy</td>
+</tr>
+</tbody>
+</table>
+<p>Výber umiestnenia má prepínač <strong>Zobraziť všetky umiestnenia</strong> / <strong>Zobraziť len živé umiestnenia</strong> – predvolene sa ponúkajú len regály, na ktorých tovar naozaj je.</p>
+<blockquote>
+<p><strong>Tovar vedený po šaržiach sa bez šarže neprijme.</strong> Bez nej by systém nevedel, čo vydať ako prvé, a FEFO by stratilo zmysel.</p>
+</blockquote>
+<p><strong>Pri príjme musí byť zadaný skutočný regál.</strong> Naskladnenie bez umiestnenia alebo na kód <code>-</code> systém odmietne – taký tovar by v hale nikto nenašiel.</p>
+<p>Po vybavení položky sa terminál automaticky posunie na nasledujúcu nevybavenú.</p>
+<h2 id="delenie-na-viac-lokácií">14.6 Delenie na viac lokácií</h2>
+<p>Skladník nič neprepína – zadá množstvo a systém si odvodí, čo sa deje:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Zadané</th>
+<th>Lokácia</th>
+<th>Čo sa stane</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>≥ zostáva</td>
+<td>ľubovoľná</td>
+<td>riadok je hotový</td>
+</tr>
+<tr class="even">
+<td>&lt; zostáva</td>
+<td>iná než na riadku</td>
+<td>časť sa uloží tam a terminál sa vráti so zvyškom</td>
+</tr>
+<tr class="odd">
+<td>&lt; zostáva</td>
+<td>tá istá</td>
+<td>len čiastočný odpis, riadok sa nedelí</td>
+</tr>
+</tbody>
+</table>
+<p>Príjem 100 ks tak vybavíte tromi zadaniami (60 na A-01, 30 na B-02, 10 na C-05) bez jediného prepínača. Rozdelené riadky sú v <em>Položkách dokladu</em> označené a dajú sa dodatočne upraviť.</p>
+<h2 id="skenovanie-balení">14.7 Skenovanie balení</h2>
+<p>Ak má tovar čiarový kód kartóna s údajom „12 MJ”, naskenovaním kartóna sa započíta rovno 12 kusov. Dá sa skenovať opakovane; posledný sken sa oreže tak, aby sa neprekročilo plánované množstvo.</p>
+<h2 id="funkcie-a-oprava">14.8 Funkcie a oprava</h2>
+<p>Tlačidlo <em>Funkcie</em> otvorí menu dokladu:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Voľba</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Informácie hlavičky</td>
+<td>číslo dokladu, zdrojový doklad, organizácia, priebeh</td>
+</tr>
+<tr class="even">
+<td>Položky príjemky / výdajky</td>
+<td>všetky riadky dokladu s filtrom</td>
+</tr>
+<tr class="odd">
+<td>Nasnímané položky (N)</td>
+<td>len to, čo už bolo naskenované – množstvo, MJ, šarža a regál, s tlačidlami <em>Zrušiť</em> a <em>Oprava</em></td>
+</tr>
+<tr class="even">
+<td>Trasa výberu</td>
+<td>pri výdaji celá trasa naraz, hotové kroky zelené</td>
+</tr>
+<tr class="odd">
+<td>Nasnímané položky Σ</td>
+<td>súčet za celý doklad, jeden riadok na tovar</td>
+</tr>
+<tr class="even">
+<td>Nenasnímané (N)</td>
+<td>čo ešte zostáva</td>
+</tr>
+<tr class="odd">
+<td>Oprava položky</td>
+<td>otvorí aktuálnu položku na opravu množstva alebo lokácie</td>
+</tr>
+<tr class="even">
+<td>Zrušiť sken položky</td>
+<td>po potvrdení <em>Zmazať položku? …</em> vynuluje riadok</td>
+</tr>
+<tr class="odd">
+<td>Korekcia umiestnenia</td>
+<td>preskočí do zmeny umiestnenia</td>
+</tr>
+<tr class="even">
+<td>Zrušiť všetky skeny</td>
+<td>vráti doklad do stavu, v akom prišiel</td>
+</tr>
+</tbody>
+</table>
+<p>Dole sú <em>Generuj</em>, <em>Odložiť doklad</em> a <em>Späť</em>. Na skenovacej obrazovke otvára toto menu tlačidlo s tromi čiarkami (☰), rovnako ako v SD Clientovi.</p>
+<p><strong>Zoznam položiek dokladu</strong> má stĺpce <code>#</code>, <em>Množstvo</em>, <em>Nasnímané</em>, <em>Zostáva</em>, <em>MJ</em>, <em>Reg. číslo</em>, <em>Názov</em> a <em>Lokácia</em>. Tlačidlo <code>F</code> v hlavičke zobrazí len nenasnímané položky.</p>
+<p>Pod zoznamom sú dve tlačidlá na vybavenie bez skenovania:</p>
+<ul>
+<li><strong>Vykryť</strong> – označený riadok sa zapíše tak, ako keby sa naskenoval</li>
+<li><strong>Vykryť všetky nenasnímané</strong> – to isté naraz pre celý doklad</li>
+</ul>
+<blockquote>
+<p><strong>Pri výdaji sa nevykrýva naslepo.</strong> Systém najprv overí, či je tovar naozaj na sklade. Keď nie je, vykrytie odmietne a napíše, ktorý tovar chýba – inak by do dokladu zapísal množstvo, ktoré v regáli nie je.</p>
+</blockquote>
+<h2 id="ukončenie-dokladu">14.9 Ukončenie dokladu</h2>
+<p>Tlačidlo <em>Generuj</em>. Terminál porovná naskenované množstvá s dokladom:</p>
+<ul>
+<li><strong>všetko sedí</strong> → <em>Ukončiť a zaskladniť</em></li>
+<li><strong>niečo nesedí</strong> → vypíše rozdiely a ponúkne <em>Prevziať skutočné a ukončiť</em>; doklad sa upraví na naskenované množstvá a riadky bez naskenovania sa odstránia</li>
+</ul>
+<p>Kto má právo realizovať, tomu sa doklad zaúčtuje do zásob. Kto ho nemá, odovzdá doklad vedúcemu.</p>
+<div class="pagebreak"></div>
+<h1 id="zmena-umiestnenia" class="chapter">15. Zmena umiestnenia</h1>
+<p>Premiestnenie tovaru v rámci jedného skladu.</p>
+<pre><code>čaká sa na sken
+ ├ naskenovaný TOVAR   → okno s informáciami
+ │                        · Umiestnenie – odkiaľ (len regály, kde tovar je)
+ │                        · Umiestnenie – kam
+ │                        · Množstvo (predvyplnené voľným množstvom)
+ │                        OK vľavo dole, Späť vpravo
+ └ naskenovaná LOKÁCIA → výpis obsahu ako tabuľka
+                          · ťuknutím sa presúva konkrétna položka
+                          · alebo sa presunie celý obsah naraz</code></pre>
+<p>Pri výbere cieľa sú <strong>voľné regály hore</strong> – systém ponúka najskôr prázdne miesta.</p>
+<div class="pagebreak"></div>
+<h1 id="kontrola" class="chapter">16. Kontrola</h1>
+<p>Kontrola je v hale najpoužívanejšia časť terminálu. Odpovedá na štyri otázky a bez nej sa chyba odhalí až pri inventúre.</p>
+<pre><code>1-Kontrola čiarového kódu tovaru
+2-Kontrola umiestnenia tovaru
+3-Kontrola tovaru na umiestnení
+4-Rozpracované doklady
+5-Späť</code></pre>
+<h2 id="kontrola-čiarového-kódu-tovaru">16.1 Kontrola čiarového kódu tovaru</h2>
+<p>Odpovedá na otázku <strong>„čo je to za tovar a koľko ho je”</strong>. Obrazovka má tri stavy:</p>
+<ol type="1">
+<li><strong>Vstup</strong> – prázdne pole, tlačidlo <em>Umiestnenia</em> je zošednuté, lebo sa ešte nehľadalo.</li>
+<li><strong>Karta tovaru</strong> – po naskenovaní sa pole podfarbí zeleno a pod ním sa ukáže reg. číslo, názov, <em>Skladom</em>, <em>Objednané</em> (čo je u dodávateľa objednané a ešte nedodané) a stav na všetkých skladoch. Keď je časť zásoby rezervovaná, rozpíše sa aj <em>Voľné</em>.</li>
+<li><strong>Umiestnenia</strong> – tlačidlo <em>Umiestnenia</em> vypíše regály na aktívnom sklade aj so šaržami. Súčet riadkov sedí na údaj <em>Skladom</em>.</li>
+</ol>
+<h2 id="kontrola-umiestnenia-tovaru">16.2 Kontrola umiestnenia tovaru</h2>
+<p>Odpovedá na otázku <strong>„kde všade ten tovar leží”</strong> a ide <strong>naprieč skladmi</strong>, nielen po aktívnom. Má navyše stĺpec <em>Šarža</em> a pod tabuľkou súčty po skladoch. Riadky aktívneho skladu sú podfarbené.</p>
+<p>Keď hľadanie nevráti nič, skontrolujte kód a zopakujte ho – ide o ten istý postup ako v SD Clientovi.</p>
+<h2 id="kontrola-tovaru-na-umiestnení">16.3 Kontrola tovaru na umiestnení</h2>
+<p>Odpovedá na otázku <strong>„čo leží na tomto regáli”</strong>. Naskenujte etiketu regálu. Zoznam má stĺpce <code>#</code>, <em>Reg. číslo</em>, <em>Názov</em>, <em>Šarža</em>, <em>Množstvo</em> a <em>MJ</em>. Pod ním:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Tlačidlo</th>
+<th>Použitie</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Presun</strong></td>
+<td>preskladní označenú položku inam</td>
+</tr>
+<tr class="even">
+<td><strong>Oprava</strong></td>
+<td>otvorí kartu označeného tovaru</td>
+</tr>
+<tr class="odd">
+<td><strong>+</strong></td>
+<td>pridá tovar na umiestnenie</td>
+</tr>
+<tr class="even">
+<td><strong>Iná lokácia</strong></td>
+<td>návrat na skenovanie regálu</td>
+</tr>
+</tbody>
+</table>
+<p>Dostupnosť tlačidiel závisí od práv prihláseného používateľa.</p>
+<h2 id="rozpracované-doklady">16.4 Rozpracované doklady</h2>
+<p>Vypíše doklady, ktoré prihlásený používateľ otvoril a nedokončil, vrátane rozpracovanej inventúry. Tlačidlo <em>Všetky rozprac.</em> prepne na doklady rozpracované kýmkoľvek.</p>
+<p>Je to kontrola po každej operácii: <strong>ak sa stav po operácii nezmenil, doklad pravdepodobne zostal rozpracovaný.</strong></p>
+<div class="pagebreak"></div>
+<h1 id="inventúra-v-termináli" class="chapter">17. Inventúra v termináli</h1>
+<p>Inventúru zakladá kancelária (kapitola 8), v hale sa iba počíta. Terminál ju vedie rovnako ako príjem či výdaj, takže skladník nemusí prepínať myslenie.</p>
+<h2 id="výber-inventúry">17.1 Výber inventúry</h2>
+<p>Po vstupe sa zobrazia <strong>rozpracované inventúry</strong> aktívneho skladu so stĺpcami <code>#</code>, <em>Číslo</em>, <em>Sklad</em> a <em>Inventúra</em> (vrátane postupu „spočítaných / celkom”). Slepá inventúra je označená.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Tlačidlo</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Nový</strong></td>
+<td>inventúry, ktoré ešte nikto nezačal počítať</td>
+</tr>
+<tr class="even">
+<td><strong>Všetky inventúry</strong></td>
+<td>obidve skupiny</td>
+</tr>
+<tr class="odd">
+<td><strong>Výber</strong></td>
+<td>otvorí označenú inventúru</td>
+</tr>
+<tr class="even">
+<td><strong>Zrušiť</strong></td>
+<td>vymaže všetky zápisy na označenej inventúre</td>
+</tr>
+</tbody>
+</table>
+<p>Pri prvom otvorení si terminál sám pripraví položky zo stavu skladu a inventúra prejde do stavu <em>Počíta sa</em>.</p>
+<h2 id="počítanie">17.2 Počítanie</h2>
+<pre><code>naskenuj REGÁL
+ └ naskenuj TOVAR  → Umiestnenie (pevné) · Množstvo · OK
+                      · po zápise skočí na ďalšiu nespočítanú položku regálu
+                      · iný regál sa naskenuje kedykoľvek, lokácia sa prepne
+                      · neznámy tovar sa zapíše ako NÁLEZ</code></pre>
+<p>Hore je regál a počet spočítaných položiek, pod ním aktuálna položka. Tlačidlá <code>&lt;-</code> a <code>-&gt;</code> listujú položkami regálu, <code>…</code> otvorí celý zoznam a <em>Iný regál</em> sa vráti na skenovanie regálu.</p>
+<blockquote>
+<p><strong>Slepá inventúra nikde neukáže systémový stav.</strong> Ani na karte položky, ani v zozname. Počítajúci musí napísať, koľko naozaj napočítal – inak by sa čísla len odklikali a inventúra by nič neoverila.</p>
+</blockquote>
+<h2 id="funkcie-inventúry">17.3 Funkcie inventúry</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Voľba</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Informácie hlavičky</td>
+<td>číslo, sklad, dátum, spôsob, priebeh, prebytok a manko</td>
+</tr>
+<tr class="even">
+<td>Položky inventúry</td>
+<td>všetky riadky s filtrom <code>F</code> na nespočítané</td>
+</tr>
+<tr class="odd">
+<td>Nasnímané položky (N)</td>
+<td>len spočítané, s možnosťou opravy</td>
+</tr>
+<tr class="even">
+<td>Nasnímané položky Σ</td>
+<td>súčet za celú inventúru, jeden riadok na tovar</td>
+</tr>
+<tr class="odd">
+<td>Zmena regálu</td>
+<td>vráti sa na skenovanie regálu</td>
+</tr>
+<tr class="even">
+<td>Zrušiť zápis položky</td>
+<td>vynuluje zápis na aktuálnej položke</td>
+</tr>
+</tbody>
+</table>
+<p>V zozname položiek sú navyše <strong>Vykryť</strong> a <strong>Vykryť všetky nespočítané</strong> – zapíšu systémový stav bez počítania. Pri slepej inventúre sú zošednuté.</p>
+<h2 id="ukončenie">17.4 Ukončenie</h2>
+<p>Tlačidlo <em>Generuj</em> je dostupné, až keď je spočítané všetko. Ukáže, koľko položiek má prebytok a koľko manko, a po potvrdení vytvorí doklady inventúrneho prebytku a manka a rovno ich zrealizuje na sklad.</p>
+<p>Rozpracovanú inventúru možno kedykoľvek <strong>odložiť</strong> a vrátiť sa k nej.</p>
+<div class="pagebreak"></div>
+<h1 id="terminál-ako-aplikácia-pwa" class="chapter">18. Terminál ako aplikácia (PWA)</h1>
+<p>Terminál sa dá nainštalovať na plochu a spúšťať bez panela prehliadača – na displeji zostane viac miesta na zoznamy.</p>
+<p>V hlavnom menu sa objaví tlačidlo <em>Nainštalovať na plochu</em> (Android/Chrome), na iOS sa použije <em>Pridať na plochu</em> v ponuke prehliadača. Inštalácia vyžaduje <strong>HTTPS</strong> (výnimkou je <code>localhost</code>).</p>
+<blockquote>
+<p><strong>Zámerne to nie je plne offline aplikácia.</strong> Ukladá sa len vzhľad (CSS, JavaScript, ikony), aby sa terminál spustil okamžite aj pri slabom signáli. Doklady a zásoby idú <strong>vždy zo servera</strong> – so starými číslami by skladník robil chyby. Pri výpadku sa zobrazí zrozumiteľná stránka a skeny podrží fronta v prehliadači, ktorá ich odošle po obnovení spojenia.</p>
+</blockquote>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-iv-správa-a-údržba" class="part-title">ČASŤ IV — SPRÁVA A ÚDRŽBA</h1></div>
+<div class="pagebreak"></div>
+<h1 id="nastavenia-config.php" class="chapter">19. Nastavenia (config.php)</h1>
+<p>Všetky nastavenia sú v jedinom súbore <code>config.php</code> v koreni projektu.</p>
+<h2 id="databáza">19.1 Databáza</h2>
+<pre class="php"><code>&#39;db&#39; =&gt; [
+    &#39;host&#39;    =&gt; &#39;localhost&#39;,
+    &#39;name&#39;    =&gt; &#39;wms_helios&#39;,
+    &#39;user&#39;    =&gt; &#39;wms&#39;,
+    &#39;pass&#39;    =&gt; &#39;heslo&#39;,
+    &#39;charset&#39; =&gt; &#39;utf8mb4&#39;,
+],</code></pre>
+<h2 id="aplikácia">19.2 Aplikácia</h2>
+<pre class="php"><code>&#39;app&#39; =&gt; [
+    &#39;name&#39;            =&gt; &#39;HELIOS WMS&#39;,
+    &#39;debug&#39;           =&gt; false,   // v prevádzke vždy false
+    &#39;rows_per_page&#39;   =&gt; 50,
+    &#39;session_timeout&#39; =&gt; 3600 * 8,
+    &#39;allow_register&#39;  =&gt; true,
+],</code></pre>
+<blockquote>
+<p><code>debug =&gt; true</code> vypisuje podrobnosti o chybách vrátane ciest k súborom. V prevádzke ho nechajte vypnutý; zapnite ho len na chvíľu pri hľadaní chyby.</p>
+</blockquote>
+<h2 id="odosielanie-pošty-smtp">19.3 Odosielanie pošty (SMTP)</h2>
+<pre class="php"><code>&#39;smtp&#39; =&gt; [
+    &#39;host&#39;        =&gt; &#39;mail.poskytovatel.sk&#39;,
+    &#39;port&#39;        =&gt; 587,              // 587 = STARTTLS, 465 = SSL
+    &#39;encryption&#39;  =&gt; &#39;STARTTLS&#39;,       // &#39;STARTTLS&#39; | &#39;ssl&#39; | &#39;&#39;
+    &#39;username&#39;    =&gt; &#39;postmaster@firma.sk&#39;,
+    &#39;password&#39;    =&gt; &#39;heslo&#39;,
+    &#39;from_email&#39;  =&gt; &#39;postmaster@firma.sk&#39;,
+    &#39;from_name&#39;   =&gt; &#39;WMS&#39;,
+    &#39;timeout&#39;     =&gt; 15,
+    &#39;verify_peer&#39; =&gt; true,
+],</code></pre>
+<p>Keď je <code>host</code> prázdny, použije sa funkcia <code>mail()</code> zo servera podľa sekcie <code>mail</code> nižšie. SMTP je spoľahlivejšie – správy menej často končia v nevyžiadanej pošte.</p>
+<p><strong>Overenie nastavenia:</strong></p>
+<pre class="bash"><code>php tools/test_mail.php vasa@adresa.sk
+php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code></pre>
+<h2 id="obnova-hesla">19.4 Obnova hesla</h2>
+<pre class="php"><code>&#39;reset&#39; =&gt; [
+    &#39;enabled&#39;      =&gt; true,
+    &#39;ttl_minutes&#39;  =&gt; 60,   // ako dlho platí odkaz z e-mailu
+    &#39;max_per_hour&#39; =&gt; 5,    // koľko žiadostí z jednej IP za hodinu
+],</code></pre>
+<h2 id="zálohovanie-a-audit">19.5 Zálohovanie a audit</h2>
+<pre class="php"><code>&#39;backup&#39; =&gt; [
+    &#39;dir&#39;       =&gt; __DIR__ . &#39;/storage/backups&#39;,
+    &#39;keep&#39;      =&gt; 14,
+    &#39;mysqldump&#39; =&gt; &#39;mysqldump&#39;,
+],
+&#39;audit&#39; =&gt; [
+    &#39;keep_months&#39;            =&gt; 24,
+    &#39;anonymize_after_months&#39; =&gt; 6,
+    &#39;archive_dir&#39;            =&gt; __DIR__ . &#39;/storage/archives&#39;,
+],</code></pre>
+<div class="pagebreak"></div>
+<h1 id="zabudnuté-heslo-1" class="chapter">20. Zabudnuté heslo</h1>
+<h2 id="ako-to-funguje">20.1 Ako to funguje</h2>
+<ol type="1">
+<li>Používateľ klikne na <em>Zabudli ste heslo?</em> a zadá meno alebo e-mail.</li>
+<li>Systém vytvorí jednorazový token a pošle odkaz na e-mail z karty používateľa.</li>
+<li>Na odkaze si nastaví nové heslo (aspoň 8 znakov, písmeno aj číslica).</li>
+<li>Token sa znehodnotí a ostatné nevyužité odkazy toho istého používateľa prestanú platiť.</li>
+</ol>
+<h2 id="bezpečnostné-zásady">20.2 Bezpečnostné zásady</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Zásada</th>
+<th>Prečo</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V databáze je len <strong>odtlačok</strong> tokenu</td>
+<td>kto sa dostane k databáze, heslo neobnoví</td>
+</tr>
+<tr class="even">
+<td>Token platí <strong>60 minút</strong> a použije sa <strong>raz</strong></td>
+<td>ukradnutý e-mail má krátke okno</td>
+</tr>
+<tr class="odd">
+<td>Odpoveď <strong>neprezradí</strong>, či účet existuje</td>
+<td>inak by sa formulár dal zneužiť na zisťovanie adries</td>
+</tr>
+<tr class="even">
+<td><strong>5 žiadostí z IP za hodinu</strong></td>
+<td>ochrana pred zahltením schránky</td>
+</tr>
+<tr class="odd">
+<td>Zrušený účet odkaz nedostane</td>
+<td>bývalý zamestnanec sa nevráti</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Formulár odpovedá rovnako pre existujúci aj neexistujúci účet – vrátane rovnakého oneskorenia, aby sa existencia nedala odvodiť ani z rýchlosti odpovede.</p>
+</blockquote>
+<h2 id="keď-e-mail-nepríde">20.3 Keď e-mail nepríde</h2>
+<ol type="1">
+<li>Overte odosielanie: <code>php tools/test_mail.php vasa@adresa.sk --debug</code></li>
+<li>Skontrolujte, či má používateľ v systéme vyplnený e-mail.</li>
+<li>Pozrite do priečinka s nevyžiadanou poštou.</li>
+<li>Pozrite chybový log servera – dôvod zlyhania sa doň zapisuje.</li>
+</ol>
+<p>Správca môže heslo vždy nastaviť priamo v <em>Správe používateľov</em>.</p>
+<div class="pagebreak"></div>
+<h1 id="údržba-a-poistky" class="chapter">21. Údržba a poistky</h1>
+<h2 id="zálohovanie">21.1 Zálohovanie</h2>
+<pre class="bash"><code>php tools/backup.php           # vytvorí zálohu
+php tools/backup.php --list    # zoznam existujúcich
+php tools/backup.php --check   # overí, že posledná nie je staršia než 36 h</code></pre>
+<p>Do cronu denne v noci:</p>
+<pre><code>30 2 * * * php /cesta/wms/tools/backup.php</code></pre>
+<p>Heslo sa odovzdáva cez premennú prostredia, takže sa neobjaví v zozname procesov. Staršie zálohy sa automaticky mažú podľa <code>backup.keep</code>.</p>
+<p><strong>Obnova</strong> (prepíše celú databázu):</p>
+<pre class="bash"><code>gunzip &lt; storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p wms_helios</code></pre>
+<h2 id="kontrola-integrity">21.2 Kontrola integrity</h2>
+<p><em>Správa → Kontrola integrity</em> alebo <code>php tools/check_integrity.php</code>.</p>
+<p>Prepočíta stav zásob z histórie pohybov a porovná so skladovými kartami. Overuje šesť vecí: zásoby vs. pohyby, súčty dokladov, záporné zásoby, rezervácie, plnenie objednávok a osirené záznamy.</p>
+<p>Kontrola <strong>iba číta</strong>. Tlačidlo <em>Opraviť opraviteľné</em> prepočíta stav z pohybov (história je zdroj pravdy). Záporné zásoby a osirené záznamy neopravuje – môžu mať legitímnu príčinu, ktorú treba najprv objasniť.</p>
+<p>Vhodné do cronu týždenne: <code>0 3 * * 1</code>.</p>
+<h2 id="archivácia-auditu">21.3 Archivácia auditu</h2>
+<p>Denník rastie donekonečna; pri desiatkach tisíc pohybov mesačne to za rok znamená milióny riadkov.</p>
+<pre class="bash"><code>php tools/archive_audit.php --dry-run    # ukáže, čoho sa to týka
+php tools/archive_audit.php              # archivuje do CSV.gz a zmaže z DB
+php tools/archive_audit.php --anonymize  # len zbaví staré záznamy IP</code></pre>
+<blockquote>
+<p><strong>Poistka:</strong> mazanie sa spustí len vtedy, keď počet zapísaných záznamov presne sedí s počtom nájdených. Ak zápis archívu zlyhá, v databáze zostane všetko.</p>
+</blockquote>
+<h2 id="upozornenie-na-podlimitné-zásoby">21.4 Upozornenie na podlimitné zásoby</h2>
+<pre class="bash"><code>php tools/notify_lowstock.php --test     # suchý beh
+php tools/notify_lowstock.php            # odošle e-mail</code></pre>
+<p>Do cronu napríklad každý pondelok ráno: <code>0 7 * * 1</code>.</p>
+<h2 id="testovacia-sada">21.5 Testovacia sada</h2>
+<pre class="bash"><code>php tools/selftest.php</code></pre>
+<p>Vytvorí dočasnú testovaciu spoločnosť, prebehne v nej 19 skupín scenárov proti skutočnej databáze a po sebe upratá. Overuje veci, ktoré statická analýza nevidí: či vážená cena vychádza, či sa výdaj nad stav odmietne, či storno vráti presne to, čo odobralo.</p>
+<blockquote>
+<p>Testy pracujú výhradne vo vlastnej dočasnej spoločnosti. Napriek tomu ich púšťajte radšej na testovacej kópii databázy. Návratový kód 1 pri zlyhaní ich umožňuje zapojiť do nasadzovania.</p>
+</blockquote>
+<h2 id="dymový-test-terminálu">21.6 Dymový test terminálu</h2>
+<pre class="bash"><code>php tools/smoke_scan.php</code></pre>
+<p><strong>Databázu nepotrebuje.</strong> Urobí si dočasnú kópiu projektu, v ktorej nahradí vrstvu databázy náhradou vracajúcou vymyslené riadky, a potom vykreslí každú obrazovku terminálu a spustí každú jeho akciu – príjem, výdaj, zmenu umiestnenia, kontrolu aj celú inventúru.</p>
+<p>Odhalí to, čo kontrola zdrojového kódu nevidí: preklep v názve stĺpca, chýbajúcu premennú, volanie neexistujúcej funkcie. Beží za pár sekúnd, takže sa oplatí spustiť po každej úprave terminálu – ešte pred tým, než sa systém nahrá na server.</p>
+<div class="pagebreak"></div>
+<h1 id="riešenie-problémov" class="chapter">22. Riešenie problémov</h1>
+<h2 id="biela-stránka-alebo-chyba-500">22.1 Biela stránka alebo chyba 500</h2>
+<p>Najčastejšia príčina po nasadení novej verzie je <strong>novší kód nad starou databázou</strong>. Aplikácia to rozpozná a zobrazí zoznam chýbajúcich migrácií.</p>
+<pre class="bash"><code>php tools/check_db.php</code></pre>
+<p>Ak zoznam nepomôže, zapnite <code>'debug' =&gt; true</code> v <code>config.php</code> a pozrite podrobný výpis. Plný záznam chyby sa vždy zapisuje do chybového logu servera (<code>/var/log/apache2/error.log</code> alebo <code>/var/log/nginx/error.log</code>).</p>
+<h2 id="chyba-headers-already-sent">22.2 Chyba „headers already sent”</h2>
+<p>Znamená, že sa niečo vypísalo pred presmerovaním. Najčastejšie medzera alebo prázdny riadok za <code>?&gt;</code> na konci súboru.</p>
+<h2 id="nesedí-stav-zásob">22.3 Nesedí stav zásob</h2>
+<pre class="bash"><code>php tools/check_integrity.php</code></pre>
+<p>Nástroj prepočíta zásoby z histórie pohybov. Ak sa líšia, ukáže, kde. Pred opravou spravte zálohu.</p>
+<h2 id="terminál-nevidí-doklad">22.4 Terminál nevidí doklad</h2>
+<ul>
+<li>je doklad v stave <em>Rozpracovaný</em> alebo <em>Potvrdený</em>? Zrealizovaný už nie je úloha</li>
+<li>patrí doklad <strong>aktívnemu skladu</strong>? Terminál ukazuje len doklady svojho skladu</li>
+<li>má skladník <strong>prístup na ten sklad</strong>? Overte v <em>Správe používateľov</em></li>
+<li>nemá ho otvorený niekto iný? Skúste <em>Všetky rozprac.</em></li>
+</ul>
+<h2 id="nedá-sa-vydať-tovar">22.5 Nedá sa vydať tovar</h2>
+<p>Hláška <em>Zásoba je rezervovaná</em> znamená, že kusy patria inému potvrdenému dokladu. Buď ten doklad zrealizujte, alebo ho vráťte do rozpracovania – tým sa rezervácia uvoľní.</p>
+<h2 id="e-mail-sa-neodosiela">22.6 E-mail sa neodosiela</h2>
+<pre class="bash"><code>php tools/test_mail.php vasa@adresa.sk --debug</code></pre>
+<p>Výpis komunikácie so serverom ukáže, kde to zlyhalo. Najčastejšie príčiny: nesprávny port k šifrovaniu (587 patrí k STARTTLS, 465 k ssl), menom býva celá e-mailová adresa, alebo hosting blokuje odchádzajúci port.</p>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-iv½-rozšírená-evidencia" class="part-title">ČASŤ IV½ — ROZŠÍRENÁ EVIDENCIA</h1></div>
+<p>Táto časť popisuje, čo pribudlo nad rámec základnej skladovej evidencie. Všetko je voliteľné: kto to nepotrebuje, nemusí nastaviť nič a systém sa správa ako predtým.</p>
+<div class="pagebreak"></div>
+<h1 id="meny-a-kurzy" class="chapter">23. Meny a kurzy</h1>
+<p>Číselník mien si napĺňate sami – systém dopredu nevie, s čím firma pracuje. Nájdete ho v <strong>Číselníky → Meny</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Pole</th>
+<th>Načo je</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Kód</td>
+<td>trojpísmenový kód (EUR, CZK, USD)</td>
+</tr>
+<tr class="even">
+<td>Názov a symbol</td>
+<td>čo sa ukazuje na dokladoch</td>
+</tr>
+<tr class="odd">
+<td>Desatinné miesta</td>
+<td>na koľko miest sa zaokrúhľuje</td>
+</tr>
+<tr class="even">
+<td>Kurz za</td>
+<td>koľko jednotiek je kurz (napr. 100 HUF)</td>
+</tr>
+<tr class="odd">
+<td>Domáca mena</td>
+<td>práve jedna; voči nej sa prepočítava všetko</td>
+</tr>
+</tbody>
+</table>
+<p>Kurzy sa zadávajú s platnosťou od dátumu. Doklad si pri uložení zapamätá kurz platný k svojmu dátumu, takže neskoršia zmena kurzu staré doklady neprepočíta – to je správne, účtovná hodnota sa spätne nemení.</p>
+<p>Keď k dátumu dokladu kurz chýba, systém doklad neuloží a povie to. Radšej zastaviť, než ticho počítať s jednotkou.</p>
+<div class="pagebreak"></div>
+<h1 id="merné-jednotky-a-prepočet" class="chapter">24. Merné jednotky a prepočet</h1>
+<p>Karta má jednu <strong>evidenčnú</strong> jednotku – v nej sa drží zásoba. Okrem nej môže mať ľubovoľne veľa ďalších, ktoré sa na ňu prepočítavajú: <strong>Číselníky → Merné jednotky</strong>.</p>
+<p>Príklad: karta sa eviduje v kusoch, ale nakupuje sa po kartónoch po 24 ks a predáva po paletách po 1 200 ks. Zadáte dva prevody a na doklade si vyberiete, v čom práve zadávate; systém si prepočet urobí sám a do skladu uloží kusy.</p>
+<p>Každý prevod môže mať <strong>vlastný čiarový kód</strong>. Keď sa načíta, terminál vie, že ide o kartón, nie o kus – nemusí sa nič prepínať ručne.</p>
+<p>Pre každú kartu sa dá povedať, ktorá jednotka je predvolená pri nákupe a ktorá pri predaji. Nákup býva po baleniach, predaj po kusoch.</p>
+<div class="pagebreak"></div>
+<h1 id="cenové-úrovne-a-cenotvorba" class="chapter">25. Cenové úrovne a cenotvorba</h1>
+<p>Cenová úroveň je pravidlo, ako sa z jednej ceny odvodí iná: <strong>Číselníky → Cenové úrovne</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Druh</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Pevná cena</td>
+<td>cena sa zadá na karte ručne</td>
+</tr>
+<tr class="even">
+<td>Zľava z predajnej</td>
+<td>percento dole z predajnej ceny</td>
+</tr>
+<tr class="odd">
+<td>Prirážka k nákupnej</td>
+<td>percento hore z nákupnej ceny</td>
+</tr>
+<tr class="even">
+<td>Marža</td>
+<td>cena sa dopočíta na požadovanú maržu</td>
+</tr>
+</tbody>
+</table>
+<p>Partnerovi sa priradí úroveň a jeho objednávky ju dostanú automaticky. Nad tým sa dá nastaviť <strong>množstevná zľava</strong> – od určitého počtu kusov nižšia cena – a <strong>termínovaná akcia</strong> s platnosťou od–do.</p>
+<p>Poradie je dané: najprv sa hľadá akcia, potom množstevná cena, potom úroveň partnera, nakoniec predajná cena z karty. Prvé, čo sa nájde, platí – takže akcia prebije všetko ostatné.</p>
+<div class="pagebreak"></div>
+<h1 id="odberateľské-objednávky" class="chapter">26. Odberateľské objednávky</h1>
+<p><strong>Nákup a predaj → Objednávky odberateľov.</strong> Opak objednávky u dodávateľa: tovar si pýta zákazník.</p>
+<p>Objednávka prejde týmito stavmi:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Stav</th>
+<th>Čo to znamená pre sklad</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Rozpracovaná</td>
+<td>sklad sa jej zatiaľ netýka</td>
+</tr>
+<tr class="even">
+<td>Potvrdená</td>
+<td>tovar je <strong>odložený bokom</strong> – nikto iný ho nevydá</td>
+</tr>
+<tr class="odd">
+<td>Čiastočne vybavená</td>
+<td>časť už odišla, zvyšok zostáva odložený</td>
+</tr>
+<tr class="even">
+<td>Vybavená</td>
+<td>odišlo všetko, rezervácie sú uvoľnené</td>
+</tr>
+<tr class="odd">
+<td>Zrušená</td>
+<td>odložený tovar sa vrátil medzi voľný</td>
+</tr>
+</tbody>
+</table>
+<p>Potvrdenie odloží, čo je na sklade. Keď niečo chýba, objednávka sa potvrdí aj tak a chýbajúce množstvo sa vypíše – zákazník si objednal a sklad má vidieť, že mu dlhuje. Keď tovar neskôr pribudne, tlačidlo <strong>Doodložiť tovar</strong> rezerváciu doplní.</p>
+<p><strong>Vytvoriť výdajku</strong> založí výdajku na to, čo je naozaj na sklade. Výdajka, ktorú by sklad nevedel zrealizovať, by nikomu nepomohla. Po jej zrealizovaní sa objednávke doplní, koľko odišlo, a zvyšok si odloží znova.</p>
+<div class="pagebreak"></div>
+<h1 id="vlnové-vychystávanie" class="chapter">27. Vlnové vychystávanie</h1>
+<p>Keď má sklad vybaviť dvadsať výdajok, nemá zmysel prejsť ho dvadsaťkrát. <strong>Nákup a predaj → Vlnové vychystávanie</strong> zlúči viac výdajok do jednej obchôdzky.</p>
+<p>Poradie krokov si vyberiete:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Poradie</th>
+<th>Kedy sa hodí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Podľa lokácií</td>
+<td>najkratšia cesta skladom – väčšinou najrýchlejšie</td>
+</tr>
+<tr class="even">
+<td>Podľa výdajok</td>
+<td>jedna za druhou; keď sa balí rovno do krabíc</td>
+</tr>
+<tr class="odd">
+<td>Podľa tovaru</td>
+<td>rovnaký tovar naraz; keď sa triedi až na konci</td>
+</tr>
+</tbody>
+</table>
+<p>Riadkom, ktoré nemajú určenú lokáciu, systém navrhne tú, kde je tovaru najviac – označí ich žiarovkou, nech je vidieť, že to je návrh.</p>
+<p>Obchôdzka sa dá <strong>vytlačiť</strong> (A4, veľké písmo, políčko na odškrtnutie), takže sa dá pracovať aj bez terminálu.</p>
+<p>Vlna sama nič neodpisuje. Zásobu odpíše až realizácia jednotlivých výdajok – vlna je len poradie, v akom sa chodí.</p>
+<div class="pagebreak"></div>
+<h1 id="fifo-a-ocenenie-zásob" class="chapter">28. FIFO a ocenenie zásob</h1>
+<p>V <strong>Správa systému → Spoločnosti</strong> sa nastavuje, ako sa oceňuje výdaj:</p>
+<ul>
+<li><strong>Vážený priemer</strong> – pri každom príjme sa prepočíta priemerná cena a výdaj ide v nej.</li>
+<li><strong>FIFO</strong> – vydáva sa v cenách jednotlivých príjmov od najstaršieho.</li>
+</ul>
+<p>Vrstvy príjmov systém vedie <strong>vždy</strong>, aj pri váženom priemere. Vďaka tomu sa dá FIFO zapnúť kedykoľvek bez dopočítavania histórie. Prepnutie platí od najbližšieho výdaja; už zaúčtované doklady sa spätne neprepočítavajú.</p>
+<p>Presun medzi lokáciami jedného skladu vrstvy nehýbe – tovar sklad neopustil. Prevodka do iného skladu vrstvu prenesie aj s jej cenou.</p>
+<div class="pagebreak"></div>
+<h1 id="súvisiace-náklady" class="chapter">29. Súvisiace náklady</h1>
+<p>Doprava, clo, balné a poistenie patria do ceny tovaru, nie do réžie. Bez nich je sklad ocenený nižšie, než koľko tovar stál, a každá marža vychádza optimisticky.</p>
+<p>Na <strong>nerealizovanej príjemke</strong> je panel <em>Súvisiace náklady</em>. Náklad sa rozpustí medzi riadky jedným zo štyroch kľúčov:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Kľúč</th>
+<th>Na čo sedí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>podľa hodnoty</td>
+<td>clo, poistenie</td>
+</tr>
+<tr class="even">
+<td>podľa počtu kusov</td>
+<td>balné</td>
+</tr>
+<tr class="odd">
+<td>podľa hmotnosti</td>
+<td>doprava ťažkého tovaru</td>
+</tr>
+<tr class="even">
+<td>podľa objemu</td>
+<td>doprava objemného tovaru</td>
+</tr>
+</tbody>
+</table>
+<p>Keď kľúč nedáva zmysel (doprava podľa hmotnosti, ale karty hmotnosť nemajú), rozdelí sa rovným dielom – lepšie než nerozdeliť nič.</p>
+<p>Po realizácii príjemky sa náklad pripočíta k obstarávacej cene a prejaví sa v priemere aj vo vrstvách FIFO. K realizovanej príjemke sa náklad doplniť nedá: to už je zásah do zaúčtovaného ocenenia a patrí do opravného dokladu.</p>
+<div class="pagebreak"></div>
+<h1 id="prílohy-a-komentáre" class="chapter">30. Prílohy a komentáre</h1>
+<p>Na detaile dokladu, karty, partnera, objednávky aj inventúry je panel s <strong>prílohami</strong> a <strong>komentármi</strong>.</p>
+<p>Prilepiť sa dá dodací list, atest, faktúra od dopravcu, fotka poškodenia. Najviac 10 MB, povolené sú PDF, obrázky, Office, CSV, XML a ZIP. Súbory sa ukladajú do <code>storage/attachments</code> pod náhodným menom – pôvodný názov sa do priečinka nikdy nedostane.</p>
+<p>Komentár je odkaz pre kolegu. Dôležitý sa dá <strong>pripnúť navrch</strong>.</p>
+<div class="pagebreak"></div>
+<h1 id="kapacita-lokácií" class="chapter">31. Kapacita lokácií</h1>
+<p>Lokácia má tri limity: počet kusov, hmotnosť a objem. Nula znamená „bez limitu”. Čo sa stane po prekročení, sa nastavuje pri každej lokácii zvlášť:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Režim</th>
+<th>Správanie</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>nestrážiť</td>
+<td>systém príjem nad limit prepustí bez slova</td>
+</tr>
+<tr class="even">
+<td>upozorniť</td>
+<td>doklad prejde, ale systém to povie</td>
+</tr>
+<tr class="odd">
+<td>neprijať</td>
+<td>doklad sa nad limit nezrealizuje</td>
+</tr>
+</tbody>
+</table>
+<p>Prísnosť je zámerne na lokácii, nie globálna. Paletové miesto treba strážiť tvrdo, policu s drobným spojovacím materiálom nemá zmysel strážiť vôbec.</p>
+<p>Prehľad <strong>Naplnenosť lokácií</strong> ukazuje, kde už nie je kam ukladať. Naplnenosť je najvyššia z troch pomerov – lokácia môže byť na 20 % podľa kusov a pritom na 100 % podľa hmotnosti.</p>
+<div class="pagebreak"></div>
+<h1 id="cyklická-inventúra" class="chapter">32. Cyklická inventúra</h1>
+<p>Inventúra sa dá obmedziť na časť skladu, takže sa počíta priebežne namiesto raz ročne celý sklad naraz:</p>
+<ul>
+<li><strong>jedna zóna</strong> alebo <strong>jeden regál</strong></li>
+<li><strong>jedna skupina kariet</strong></li>
+<li><strong>trieda ABC</strong> – A sú karty, ktoré tvoria prvých 80 % hodnoty výdaja za posledný rok; tie sa oplatí počítať najčastejšie, lebo chyba v nich bolí najviac</li>
+</ul>
+<p>Trieda ABC sa počíta načerstvo pri generovaní položiek, nie z uloženého stĺpca, ktorý by postupne prestal sedieť.</p>
+<div class="pagebreak"></div>
+<h1 id="palety-a-sscc" class="chapter">33. Palety a SSCC</h1>
+<p><strong>Sklad → Palety a SSCC.</strong> SSCC je 18-miestne číslo, ktorým sa paleta označí na celej ceste – dopravca aj odberateľ ju podľa neho načítajú.</p>
+<p>Paleta tu je zoznam tovaru, nie skladová zásoba: zásobu drží sklad, paleta len hovorí, čo je naskladané spolu a kam to ide. Etiketa sa tlačí na A5 s kódom 128 cez celú šírku.</p>
+<p>SSCC aj <strong>EAN-13</strong> sa generujú z GS1 prefixu firmy (nastavuje sa v Spoločnosti). Bez prefixu systém použije náhradný – dobrý na vnútorné použitie, nie na výmenu s obchodnými partnermi.</p>
+<div class="pagebreak"></div>
+<h1 id="export-do-účtovníctva" class="chapter">34. Export do účtovníctva</h1>
+<p><strong>Prehľady → Export do účtovníctva.</strong> Vyberie sa obdobie a typy dokladov, systém ukáže, čo do výberu spadá, a až potom sa súbor stiahne.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Formát</th>
+<th>Komu</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ISDOC 6.0.1</td>
+<td>Pohoda, Money, Helios, Abra</td>
+</tr>
+<tr class="even">
+<td>XML</td>
+<td>účtovníkovi, ktorý si píše prevod na mieru</td>
+</tr>
+<tr class="odd">
+<td>CSV</td>
+<td>do Excelu – stredníky a desatinné čiarky</td>
+</tr>
+</tbody>
+</table>
+<p>Exportujú sa len <strong>zrealizované</strong> doklady. Export doklady neoznačí ani nezamkne – ten istý mesiac sa dá stiahnuť znova, keď účtovník vypýta opravu. Čo sa už meniť nemá, zavrite uzávierkou obdobia.</p>
+<div class="pagebreak"></div>
+<h1 id="pracovný-sklad" class="chapter">35. Pracovný sklad</h1>
+<p>V pätičke vpravo od mena je <strong>pracovný sklad</strong>. Dvojklik naň otvorí okno s tabuľkou skladov; jeden klik riadok označí, dvojklik ho rovno potvrdí, šípky posúvajú a Enter potvrdí. Odkiaľkoľvek sa okno otvorí aj klávesmi <strong>Ctrl+Shift+S</strong>.</p>
+<p>Zvolený sklad platí pre <strong>celý systém</strong> – stav zásob, doklady, pohyby, objednávky aj vlny sa ním zúžia. Voľba sa zapamätá na server, takže platí aj po odhlásení a na inom počítači.</p>
+<p>Voľba <strong>všetky sklady</strong> je plnohodnotná, nie prázdny stav – vedúci potrebuje vidieť naprieč skladmi. Kto má prístup len k jednému skladu, dostane ho nastavený sám a okno sa ho nepýta.</p>
+<p>Výber skladu nad tabuľkou (tam, kde je) pracovný sklad dočasne prebije – hodí sa, keď treba len nazrieť inam bez prepínania celého systému.</p>
+<div class="pagebreak"></div>
+<h1 id="filtrovanie-v-tabuľkách" class="chapter">36. Filtrovanie v tabuľkách</h1>
+<p>Pod hlavičkou každej tabuľky sú dva riadky: <strong>ako porovnávať</strong> a <strong>čo hľadať</strong>.</p>
+<p>Ľavý riadok je tlačidlo s ikonou. Po ťuknutí sa rozbalí ponuka spôsobov porovnania; ikona na tlačidle ukazuje, ktorý je zvolený, a tlačidlo zmodrie, keď je nastavený iný než predvolený.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Ikona</th>
+<th>Spôsob</th>
+<th>Nájde</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>lupa</td>
+<td><strong>obsahuje</strong> (predvolené)</td>
+<td>text kdekoľvek v hodnote</td>
+</tr>
+<tr class="even">
+<td>››</td>
+<td>začína na</td>
+<td>začiatok hodnoty</td>
+</tr>
+<tr class="odd">
+<td>‹‹</td>
+<td>končí na</td>
+<td>koniec hodnoty</td>
+</tr>
+<tr class="even">
+<td>=</td>
+<td>sa rovná</td>
+<td>presnú zhodu</td>
+</tr>
+<tr class="odd">
+<td>≠</td>
+<td>nerovná sa</td>
+<td>všetko ostatné</td>
+</tr>
+<tr class="even">
+<td>&gt; ≥ &lt; ≤</td>
+<td>porovnania</td>
+<td>čísla, množstvá, ceny aj dátumy</td>
+</tr>
+<tr class="odd">
+<td>⊘</td>
+<td>je prázdne</td>
+<td>nevyplnené políčka</td>
+</tr>
+<tr class="even">
+<td>✓</td>
+<td>nie je prázdne</td>
+<td>vyplnené políčka</td>
+</tr>
+</tbody>
+</table>
+<p>Pri stĺpcoch s pevným zoznamom hodnôt (typ dokladu, stav) je namiesto políčka rovno výber – nedá sa tam preklepnúť.</p>
+<p><strong>Filtrovanie beží na serveri.</strong> Je to dôležitejšie, než to znie: keď filter pracuje len s načítanou stranou, hľadaná položka z tretej strany sa na prvej nenájde a systém tvrdí, že neexistuje. To je horšie než žiadny filter, lebo to vyzerá ako odpoveď. Tu sa prehľadáva celá tabuľka a vráti sa správna strana správneho výsledku.</p>
+<p>Po dopísaní sa zoznam obnoví sám asi po pol sekunde. <strong>Enter</strong> obnoví hneď, <strong>Esc</strong> políčko vyprázdni. Ťuknutie na názov stĺpca triedi, druhé ťuknutie obráti poradie.</p>
+<p>Krátke číselníky (kategórie, merné jednotky, meny) sa načítavajú celé naraz, takže im filter v prehliadači stačí – vyzerajú a ovládajú sa rovnako.</p>
+<div class="pagebreak"></div>
+<h1 id="výbery-s-vyhľadávaním" class="chapter">37. Výbery s vyhľadávaním</h1>
+<p>Dlhé výbery – partner, tovar, sklad, lokácia, používateľ – sa po ťuknutí rozbalia s políčkom na hľadanie. Píše sa bez ohľadu na diakritiku a veľké písmená: <em>vrut</em> nájde aj <em>Vŕtaný</em>. Šípky posúvajú, Enter vyberie, Esc zatvorí.</p>
+<p>Krátke výbery zostávajú obyčajné – vyhľadávanie v piatich položkách by len zavadzalo.</p>
+<div class="pagebreak"></div>
+<h1 id="úpravy-v-okne" class="chapter">38. Úpravy v okne</h1>
+<p>Nový záznam aj oprava krátkych formulárov (skladová karta, partner, číselník, lokácia) sa otvoria v <strong>okne nad zoznamom</strong>. Človek tak nestratí miesto, kde bol, a po uložení vidí zmenu rovno v tabuľke.</p>
+<p>Okno zavrie <strong>Esc</strong>, krížik alebo kliknutie vedľa neho.</p>
+<p>Keď uloženie neprejde – chýba povinné políčko, kód už existuje – okno <strong>zostane otvorené</strong> a hláška je navrchu. Nič sa nestratí a netreba nič písať znova.</p>
+<p>Doklady a objednávky sa naďalej otvárajú na celú stránku: majú položky, prepočty a viac krokov, na ktoré je okno primalé.</p>
+<p>Technicky ide o tú istú stránku, len bez hlavičky, stromu a pätičky. Beží teda rovnaký kód aj rovnaká kontrola vstupov. Keby skript zlyhal, odkaz sa otvorí po starom ako celá stránka – nič sa nestratí.</p>
+<div class="pagebreak"></div>
+<h1 id="čo-si-systém-pamätá" class="chapter">39. Čo si systém pamätá</h1>
+<p>Nastavenie, ktoré si človek spraví, sa ukladá <strong>na server</strong>, nie do prehliadača:</p>
+<ul>
+<li>ktoré stĺpce sú zobrazené a v akom poradí,</li>
+<li>podľa čoho sa triedi a zoskupuje,</li>
+<li>uložené zostavy (aj tie zdieľané s kolegami),</li>
+<li>naposledy zvolený pracovný sklad.</li>
+</ul>
+<p>Dôvody sú tri: prejde to s používateľom na iný počítač, je to v zálohe databázy a správca to vidí, keď niekto hlási, že „mu zmizli stĺpce”. Keď server práve nie je dostupný, nastavenie zostane aspoň v prehliadači a pošle sa, keď sa spojenie vráti.</p>
+<div class="pagebreak"></div>
+<h1 id="blokovaná-zásoba-karanténa" class="chapter">40. Blokovaná zásoba (karanténa)</h1>
+<p>Tovar je fyzicky na sklade, ale vydať sa nesmie: čaká na reklamáciu, je poškodený, po záruke alebo ho pozastavila kvalita.</p>
+<p>Bez systému sa to rieši presunom na „odkladaciu” lokáciu. Nikde potom nie je napísané, prečo tovar odložili, kto to rozhodol a dokedy to platí – a výdaju z tej lokácie nič nebráni.</p>
+<p>Blokovanie je oddelené od umiestnenia: tovar zostáva tam, kde je, len sa z neho nedá brať.</p>
+<p><strong>Sklad → Blokovaná zásoba</strong>, tlačidlo <em>Zablokovať zásobu</em>. Vyberie sa riadok zásoby, množstvo, dôvod (karanténa, poškodené, pozastavené kvalitou, po dobe použiteľnosti, stiahnutie z trhu) a popis. Popis je povinný – bez neho po týždni nikto nevie, prečo tovar leží.</p>
+<p>Čo blokovanie znamená v praxi:</p>
+<ul>
+<li>voľná zásoba = množstvo − rezervované − <strong>blokované</strong>, takže sa prejaví všade, kde sa pozerá na to, čo je k dispozícii,</li>
+<li>výdaj aj presun na inú lokáciu systém zastaví s vysvetlením,</li>
+<li>vychystávanie blokované kusy vôbec nenavrhne.</li>
+</ul>
+<p>Z blokovania sa vychádza dvoma cestami:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tlačidlo</th>
+<th>Čo sa stane</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Uvoľniť</td>
+<td>tovar sa vráti medzi voľnú zásobu</td>
+</tr>
+<tr class="even">
+<td>Odpísať výdajkou</td>
+<td>pripraví sa výdajka a zásoba sa podrží, aby ju medzitým nikto nevydal</td>
+</tr>
+</tbody>
+</table>
+<p>Záznamy sa nemažú. Aj po uvoľnení zostáva v zozname (filtrom stavu) to, čo bolo kedy zablokované, kto to urobil a ako to skončilo.</p>
+<div class="pagebreak"></div>
+<h1 id="riadené-zakladanie" class="chapter">41. Riadené zakladanie</h1>
+<p>Pri príjme systém navrhne, kam tovar uložiť. Poradie návrhov:</p>
+<ol type="1">
+<li><strong>predvolená lokácia karty</strong> – ak ju niekto nastavil, je to rozhodnutie skladu a má prednosť,</li>
+<li><strong>kde tovar už leží</strong> – aby nebol na piatich miestach; vychystávanie je potom kratšie a inventúra jednoduchšia,</li>
+<li><strong>prázdne miesto v jeho zóne</strong> – tovar zostane pri svojom sortimente,</li>
+<li><strong>čokoľvek, kam sa zmestí</strong>.</li>
+</ol>
+<p>Z návrhov vypadne všetko, kam sa množstvo nezmestí podľa kapacity.</p>
+<p>Návrh sa dá vždy prebiť. Systém nerozhoduje za obsluhu – paleta je rozbitá, cesta zatarasená, tovar ide hneď von.</p>
+<ul>
+<li><strong>V kancelárii:</strong> na rozpracovanej príjemke tlačidlo <em>Doplniť lokácie</em>. Riadky, ktoré lokáciu už majú, zostanú nedotknuté.</li>
+<li><strong>V termináli:</strong> pri výbere lokácie sú navrchu zelené návrhy s dôvodom; pod nimi zostáva celý zoznam regálov.</li>
+</ul>
+<p>Predvolená lokácia karty sa zadáva na karte tovaru.</p>
+<div class="pagebreak"></div>
+<h1 id="reklamácie-a-vratky" class="chapter">42. Reklamácie a vratky</h1>
+<p>Reklamácia nie je doklad – je to prípad, ktorý trvá. Tovar príde, leží, niekto ho posúdi a až potom sa rozhodne, čo s ním.</p>
+<p><strong>Sklad → Reklamácie a vratky.</strong> Postup, ktorým obrazovka vedie:</p>
+<ol type="1">
+<li><strong>Založiť</strong> – odberateľ alebo dodávateľ, čo sa vytýka, číslo u partnera.</li>
+<li><strong>Položky</strong> – čo presne sa reklamuje a aká je závada.</li>
+<li><strong>Prevziať tovar</strong> – systém pripraví <em>vratku od odberateľa</em> (VO). Doplní sa lokácia a vratka sa zrealizuje.</li>
+<li><strong>Zablokovať do posúdenia</strong> – reklamovaný tovar sa dostane do karantény, aby ho nikto omylom nevydal. Toto je najdôležitejší krok: bez neho sa poškodený tovar skôr či neskôr vydá ďalšiemu zákazníkovi a reklamácia sa vráti druhý raz.</li>
+<li><strong>Vybaviť</strong> – podľa výsledku sa s tovarom naozaj niečo stane:</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>Vybavenie</th>
+<th>Čo systém urobí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Vrátené do zásoby</td>
+<td>uvoľní blokovanie</td>
+</tr>
+<tr class="even">
+<td>Odpísané</td>
+<td>pripraví výdajku na odpis</td>
+</tr>
+<tr class="odd">
+<td>Poslané dodávateľovi</td>
+<td>založí <em>vratku dodávateľovi</em> (VD)</td>
+</tr>
+<tr class="even">
+<td>Vrátené odberateľovi</td>
+<td>uvoľní tovar, aby sa dal vydať</td>
+</tr>
+<tr class="odd">
+<td>Dobropis, oprava, výmena</td>
+<td>so zásobou nehýbe</td>
+</tr>
+</tbody>
+</table>
+<p>Reklamáciu so zrealizovanými dokladmi nemožno zrušiť – najprv treba doklady stornovať, inak by zásoba nesúhlasila.</p>
+<p>V termináli sa vratky preberajú v <strong>Príjem → Vratky od odberateľov</strong>, tým istým postupom ako bežný príjem.</p>
+<div class="pagebreak"></div>
+<h1 id="sériové-čísla" class="chapter">43. Sériové čísla</h1>
+<p>Karta tovaru má prepínač <em>Sledovať sériové čísla</em>. Keď je zapnutý, každý kus má v systéme vlastný záznam a vie sa, kde je a komu odišiel.</p>
+<p>Na doklade sa pri takej karte objaví tlačidlo s počtom (napr. <strong>0/3</strong>). Otvorí okno, do ktorého sa čísla naskenujú jedno za druhým alebo nalepia z e-mailu dodávateľa – oddeľovačom môže byť medzera, nový riadok, čiarka, bodkočiarka aj tabulátor.</p>
+<p>Čo systém vynucuje:</p>
+<ul>
+<li><strong>Doklad sa bez čísel nezrealizuje.</strong> Počet čísel musí sedieť s množstvom na riadku.</li>
+<li><strong>Ten istý kus sa nedá vydať dvakrát.</strong> Číslo, ktoré už odišlo alebo je na inom sklade, systém nepustí.</li>
+<li><strong>Neznáme číslo prejde s upozornením.</strong> Sledovanie sa zapína kedykoľvek a na sklade vtedy už tovar leží – odmietnuť výdaj by znamenalo, že sklad stojí, kým niekto nedoplní evidenciu spätne.</li>
+</ul>
+<p><strong>Sklad → Sériové čísla</strong> odpovedá na otázku „kde je kus s týmto číslom”: kedy prišiel, na ktorej lokácii je, komu a kedy odišiel a na ktorých dokladoch sa objavil. Pri reklamácii a záruke je to prvá vec, ktorú treba vedieť.</p>
+<p>Storno dokladu vráti kus presne tam, kde bol. Nič sa nemaže – história kusa zostáva čitateľná.</p>
+<div class="pagebreak"></div>
+<h1 id="montáž-sád" class="chapter">44. Montáž sád</h1>
+<p>Sada je karta, ktorá sa skladá z iných kariet – darčekové balenie, zostava náradia, stroj s príslušenstvom.</p>
+<p>Zloženie sa zadáva na <strong>karte tovaru</strong> v časti <em>Zloženie sady</em>: ktoré karty a koľko z nich ide na jednu sadu. Karta nemôže obsahovať samu seba ani viesť do kruhu.</p>
+<p><strong>Sklad → Montáž sád</strong> potom montuje a rozoberá:</p>
+<ul>
+<li><strong>Zmontovať</strong> – výdajka na komponenty + príjemka na sadu,</li>
+<li><strong>Rozobrať</strong> – výdajka na sadu + príjemka na komponenty.</li>
+</ul>
+<p><strong>Cena sa nezadáva.</strong> Sada sa prijme presne za to, čo komponenty pri výdaji stáli, takže montážou nevznikne ani nezmizne hodnota. Pri rozobraní sa cena sady rozdelí medzi komponenty podľa ich podielu na hodnote zostavy.</p>
+<p>Keď príjem neprejde, výdaj sa automaticky stornuje – na sklade nikdy nezostane polovičný stav.</p>
+<p>V zložení je pri každom komponente vidieť, koľko je ho voľného a na koľko sád to stačí. Hore je číslo, koľko sád sa dá z aktuálnej zásoby zmontovať.</p>
+<div class="pagebreak"></div>
+<h1 id="balenie-a-expedícia" class="chapter">45. Balenie a expedícia</h1>
+<p>Výdajka hovorí, čo odišlo zo skladu. Nehovorí, čím to odišlo, v koľkých balíkoch, koľko to vážilo a pod akým číslom to má odberateľ sledovať. To je zásielka – a je to iná vec než doklad:</p>
+<ul>
+<li>jedna zásielka môže niesť viac výdajok (ten istý odberateľ, jeden odvoz),</li>
+<li>jedna výdajka sa môže rozpadnúť do viacerých zásielok,</li>
+<li>zásielka žije aj po realizácii dokladu – číslo od prepravcu príde niekedy až na druhý deň.</li>
+</ul>
+<p><strong>Sklad → Expedícia.</strong> Postup:</p>
+<ol type="1">
+<li><strong>Nová zásielka</strong> – odberateľ, sklad, prepravca, dátum odvozu.</li>
+<li><strong>Pridať výdajky</strong> – ponúkajú sa potvrdené a realizované výdajky toho istého odberateľa a skladu, ktoré v žiadnej zásielke ešte nie sú.</li>
+<li><strong>Baliaci list</strong> – papier do krabice, zoskupený po kartách zo všetkých výdajok zásielky. Balič skladá krabice, nie doklady. Ceny na ňom nie sú.</li>
+<li><strong>Zabalené</strong> – počet balíkov a skutočná hmotnosť. Hmotnosť z kariet je len návrh; obal a výplň sa na kartách neevidujú.</li>
+<li><strong>Odoslať</strong> – zapíše sa číslo od prepravcu. Zásielka s nezrealizovanou výdajkou neodíde: inak by tovar odišiel a v systéme by stále bol na sklade.</li>
+</ol>
+<p>Číslo od prepravcu nie je povinné a dá sa doplniť aj po odoslaní.</p>
+<p><strong>Prepravcovia</strong> (Sklad → Expedícia → Prepravcovia) majú vzor adresy na sledovanie s <code>{t}</code> namiesto čísla zásielky. Systém doplní číslo a odkaz v zozname funguje. Nového prepravcu tak pridáte bez zásahu do kódu.</p>
+<p><strong>Podklad pre prepravcu</strong> vypíše zabalené zásielky do CSV – adresa, počet balíkov, hmotnosť, referencia. Súbor sa nahrá do portálu prepravcu. Je to zámerne takto a nie napojenie na jedno konkrétne rozhranie: každý prepravca má vlastný formát a pri jeho zmene by sa napojenie zahodilo.</p>
+<div class="pagebreak"></div>
+<h1 id="chyby-aplikácie" class="chapter">46. Chyby aplikácie</h1>
+<p>Chyby končili v logu PHP na serveri. Vedel o nich len ten, kto má prístup na server – teda nikto z tých, kto so systémom pracuje.</p>
+<p><strong>Správa systému → Chyby aplikácie</strong> ich zbiera do databázy. Rovnaká chyba na rovnakom mieste je jeden riadok s počítadlom; inak by jedna chyba v cykle zoznam zavalila a to podstatné by sa v ňom stratilo.</p>
+<p>Pri každej je vidieť, kedy sa stala prvý a posledný raz, koľkokrát, na ktorej obrazovke, komu a výpis zásobníka.</p>
+<p><em>Vyriešené</em> nie je zmazanie: keď sa chyba stane znova, záznam sa sám vráti medzi otvorené. Vďaka tomu sa dá odlíšiť „opravili sme to” od „už sa to nestalo, lebo to nikto nepoužíva”.</p>
+<p>Tlačidlo <em>Skúška zapisovania</em> zapíše skúšobný záznam – prázdny zoznam sa tak dá odlíšiť od rozbitého zapisovania.</p>
+<p>Na úvodnej obrazovke je upozornenie pre toho, kto chyby rieši. Upozornenie e-mailom posiela <code>tools/notify_errors.php</code> z cronu; adresa je v <code>config.php</code> → <code>mail</code> → <code>admin_to</code>.</p>
+<div class="pagebreak"></div>
+<h1 id="nákupné-ceny-majú-vlastné-právo" class="chapter">47. Nákupné ceny majú vlastné právo</h1>
+<p>V sklade je bežné, že obsluha vidí stavy, doklady aj predajné ceny, ale nákupné ceny a ocenenie zásob nie – to je informácia pre vedenie.</p>
+<p>Právo <strong>price.purchase</strong> rozhoduje, či sa zobrazia:</p>
+<ul>
+<li>obstarávacia cena a hodnota zásob (stav skladu, karta tovaru, úvodná obrazovka),</li>
+<li>nákupná cena na karte tovaru a ceny dodávateľov,</li>
+<li>prehľady, ktoré sú celé o ocenení (Ocenenie zásob, ABC analýza, Obrat podľa partnerov).</li>
+</ul>
+<p>Bez práva sa namiesto čísla zobrazí <code>•••</code>. Nula sa zámerne nevypisuje – vyzerala by ako „tovar nič nestál”.</p>
+<p>Platí to aj pre <strong>exporty do CSV</strong>: čo je na obrazovke zakryté, neodíde ani v súbore. Uloženie karty bez tohto práva nákupnú cenu neprepíše.</p>
+<p>Role, ktoré nákupné ceny videli pred zavedením práva, ich vidia aj naďalej – nové právo nikomu nič nezoberie.</p>
+<div class="pagebreak"></div>
+<div class="part"><h1 id="časť-v-prílohy" class="part-title">ČASŤ V — PRÍLOHY</h1></div>
+<div class="pagebreak"></div>
+<h1 id="príloha-a-prehľad-práv" class="chapter">Príloha A — Prehľad práv</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Právo</th>
+<th>Umožňuje</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>dashboard.view</code></td>
+<td>prístup na nástenku a sprievodcu</td>
+</tr>
+<tr class="even">
+<td><code>product.view</code> / <code>product.edit</code></td>
+<td>tovar – čítanie / úpravy</td>
+</tr>
+<tr class="odd">
+<td><code>partner.view</code> / <code>partner.edit</code></td>
+<td>partneri</td>
+</tr>
+<tr class="even">
+<td><code>warehouse.view</code> / <code>warehouse.edit</code></td>
+<td>sklady a lokácie</td>
+</tr>
+<tr class="odd">
+<td><code>doc.in.view</code> / <code>doc.in.edit</code></td>
+<td>príjemky</td>
+</tr>
+<tr class="even">
+<td><code>doc.out.view</code> / <code>doc.out.edit</code></td>
+<td>výdajky</td>
+</tr>
+<tr class="odd">
+<td><code>doc.transfer.view</code> / <code>doc.transfer.edit</code></td>
+<td>prevodky a presun lokácií</td>
+</tr>
+<tr class="even">
+<td><code>doc.post</code></td>
+<td>realizácia dokladu do zásob</td>
+</tr>
+<tr class="odd">
+<td><code>doc.cancel</code></td>
+<td>storno zrealizovaného dokladu</td>
+</tr>
+<tr class="even">
+<td><code>stock.view</code></td>
+<td>zásoby a pohyby</td>
+</tr>
+<tr class="odd">
+<td><code>inventory.view</code> / <code>inventory.edit</code></td>
+<td>inventúry</td>
+</tr>
+<tr class="even">
+<td><code>order.view</code> / <code>order.edit</code></td>
+<td>objednávky</td>
+</tr>
+<tr class="odd">
+<td><code>report.view</code></td>
+<td>prehľady a export</td>
+</tr>
+<tr class="even">
+<td><code>admin.users</code></td>
+<td>správa používateľov</td>
+</tr>
+<tr class="odd">
+<td><code>admin.roles</code></td>
+<td>roly a práva</td>
+</tr>
+<tr class="even">
+<td><code>admin.company</code></td>
+<td>nastavenia spoločnosti, uzávierka, integrita</td>
+</tr>
+<tr class="odd">
+<td><code>admin.series</code></td>
+<td>číselné rady</td>
+</tr>
+<tr class="even">
+<td><code>admin.audit</code></td>
+<td>auditný denník</td>
+</tr>
+<tr class="odd">
+<td><code>admin.errors</code></td>
+<td>chyby aplikácie</td>
+</tr>
+<tr class="even">
+<td><code>stock.block</code></td>
+<td>blokovanie zásoby (karanténa) a vyradenie sériového kusa</td>
+</tr>
+<tr class="odd">
+<td><code>price.purchase</code></td>
+<td>nákupné a obstarávacie ceny (bez neho sa zakryjú)</td>
+</tr>
+<tr class="even">
+<td><code>claim.view</code> / <code>claim.edit</code></td>
+<td>reklamácie a vratky</td>
+</tr>
+<tr class="odd">
+<td><code>serial.view</code></td>
+<td>evidencia sériových čísel</td>
+</tr>
+<tr class="even">
+<td><code>kit.edit</code></td>
+<td>montáž a rozobranie sád</td>
+</tr>
+<tr class="odd">
+<td><code>shipment.view</code> / <code>shipment.edit</code></td>
+<td>expedícia, zásielky a prepravcovia</td>
+</tr>
+</tbody>
+</table>
+<p>Používateľ s príznakom <code>is_superadmin</code> obchádza všetky kontroly – držte ho len na jednom technickom účte.</p>
+<div class="pagebreak"></div>
+<h1 id="príloha-b-nástroje-príkazového-riadka" class="chapter">Príloha B — Nástroje príkazového riadka</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Nástroj</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>php tools/check_db.php</code></td>
+<td>je databáza aktualizovaná na úroveň kódu?</td>
+</tr>
+<tr class="even">
+<td><code>php tools/backup.php</code></td>
+<td>záloha databázy (<code>--list</code>, <code>--check</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/check_integrity.php</code></td>
+<td>zásoby vs. história pohybov (<code>--fix</code>)</td>
+</tr>
+<tr class="even">
+<td><code>php tools/selftest.php</code></td>
+<td>36 skupín scenárov proti skutočnej databáze</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/test_mail.php adresa</code></td>
+<td>overenie odosielania pošty (<code>--debug</code>)</td>
+</tr>
+<tr class="even">
+<td><code>php tools/notify_lowstock.php</code></td>
+<td>upozornenie na podlimitné zásoby (<code>--test</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/archive_audit.php</code></td>
+<td>archivácia auditu (<code>--dry-run</code>, <code>--anonymize</code>)</td>
+</tr>
+<tr class="even">
+<td><code>python3 tools/check_schema.py</code></td>
+<td>SQL dotazy vs. schéma databázy</td>
+</tr>
+<tr class="odd">
+<td><code>python3 tools/check_app.py</code></td>
+<td>konzistencia aplikácie, PHP lint, CSRF</td>
+</tr>
+<tr class="even">
+<td><code>php tools/smoke_scan.php</code></td>
+<td>vykreslí každú obrazovku terminálu bez databázy</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/smoke_app.php</code></td>
+<td>vykreslí každú kancelársku obrazovku bez databázy</td>
+</tr>
+<tr class="even">
+<td><code>php tools/concurrency_test.php</code></td>
+<td>zámky pri súbežnom prístupe – spustí naraz viac procesov</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/restore.php --verify</code></td>
+<td>overí, že záloha je celá a čitateľná (nič nemení)</td>
+</tr>
+<tr class="even">
+<td><code>php tools/restore.php --test</code></td>
+<td>obnoví zálohu do dočasnej databázy a porovná ju s ostrou</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/restore.php --into &lt;db&gt;</code></td>
+<td>obnoví zálohu do inej databázy; <code>--force</code> prepíše ostrú</td>
+</tr>
+<tr class="even">
+<td><code>php tools/fix_schema.php</code></td>
+<td>porovná databázu so schémou (<code>--apply</code> doplní stĺpce)</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/notify_errors.php</code></td>
+<td>e-mail o nových chybách aplikácie</td>
+</tr>
+<tr class="even">
+<td><code>php tools/archive.php --report</code></td>
+<td>koľko starých pohybov by sa archivovalo (<code>--run</code> archivuje)</td>
+</tr>
+<tr class="odd">
+<td><code>python3 tools/build_docs.py</code></td>
+<td>zostaví túto príručku do HTML a PDF</td>
+</tr>
+</tbody>
+</table>
+<h2 id="táto-príručka">Táto príručka</h2>
+<p>Zdrojom je <code>docs/prirucka.md</code>. Keď do nej doplníte vlastné postupy, spustite:</p>
+<pre class="bash"><code>python3 tools/build_docs.py</code></pre>
+<p>Skript vytvorí <code>docs/prirucka.html</code> (na čítanie aj na tlač klávesmi Ctrl+P) a <code>docs/prirucka.pdf</code> s obsahom a číslovaním strán. Prevod používa <code>pandoc</code> a <code>xelatex</code>, ak sú na serveri; keď nie sú, HTML vznikne aj bez nich a vytlačiť sa dá priamo z prehliadača.</p>
+<h2 id="migrácie">Migrácie</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Súbor</th>
+<th>Prináša</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>migrate_001_picking.sql</code></td>
+<td>naskenované množstvá v termináli</td>
+</tr>
+<tr class="even">
+<td><code>migrate_002_target_location.sql</code></td>
+<td>cieľová lokácia pri prevodkách</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_003_operations.sql</code></td>
+<td>blokovanie účtu, uzávierka, balenia, expirácie</td>
+</tr>
+<tr class="even">
+<td><code>migrate_004_offline.sql</code></td>
+<td>idempotencia skenov pri výpadku</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_005_orders.sql</code></td>
+<td>objednávky u dodávateľa</td>
+</tr>
+<tr class="even">
+<td><code>migrate_006_purchasing.sql</code></td>
+<td>dodávatelia, cenníky, viac čiarových kódov</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_007_warehouse_access.sql</code></td>
+<td>prístup na konkrétne sklady</td>
+</tr>
+<tr class="even">
+<td><code>migrate_008_operations2.sql</code></td>
+<td>slepá inventúra, verzia práv, blokovanie IP</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_009_relocation.sql</code></td>
+<td>presun medzi lokáciami</td>
+</tr>
+<tr class="even">
+<td><code>migrate_010_password_reset.sql</code></td>
+<td>obnova zabudnutého hesla</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_011_erp.sql</code></td>
+<td>meny, merné jednotky, cenotvorba, odberateľské objednávky, vlny, súvisiace náklady</td>
+</tr>
+<tr class="even">
+<td><code>migrate_012_context.sql</code></td>
+<td>pracovný sklad a uložené nastavenia tabuliek</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_013_order_status.sql</code></td>
+<td>stav „potvrdená” pre odberateľskú objednávku</td>
+</tr>
+<tr class="even">
+<td><code>migrate_014_blocking.sql</code></td>
+<td>blokovaná zásoba (karanténa) a riadené zakladanie</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_015_errors.sql</code></td>
+<td>evidencia chýb aplikácie</td>
+</tr>
+<tr class="even">
+<td><code>migrate_016_claims.sql</code></td>
+<td>reklamácie a vratky, typy dokladov VO a VD</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_017_serials.sql</code></td>
+<td>sériové čísla naprieč systémom</td>
+</tr>
+<tr class="even">
+<td><code>migrate_018_kits.sql</code></td>
+<td>montáž a rozobranie sád</td>
+</tr>
+<tr class="odd">
+<td><code>migrate_019_shipments.sql</code></td>
+<td>balenie, expedícia a prepravcovia</td>
+</tr>
+</tbody>
+</table>
+<div class="pagebreak"></div>
+<h1 id="príloha-c-hlavné-tabuľky-databázy" class="chapter">Príloha C — Hlavné tabuľky databázy</h1>
+<table>
+<thead>
+<tr class="header">
+<th>Tabuľka</th>
+<th>Obsah</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>companies</code></td>
+<td>spoločnosti, uzávierka obdobia</td>
+</tr>
+<tr class="even">
+<td><code>users</code>, <code>roles</code>, <code>permissions</code></td>
+<td>používatelia a práva</td>
+</tr>
+<tr class="odd">
+<td><code>user_companies</code></td>
+<td>väzba používateľ – spoločnosť – rola</td>
+</tr>
+<tr class="even">
+<td><code>user_warehouses</code></td>
+<td>obmedzenie na konkrétne sklady</td>
+</tr>
+<tr class="odd">
+<td><code>warehouses</code>, <code>locations</code></td>
+<td>sklady a regály</td>
+</tr>
+<tr class="even">
+<td><code>products</code>, <code>product_barcodes</code></td>
+<td>tovar a jeho čiarové kódy</td>
+</tr>
+<tr class="odd">
+<td><code>supplier_prices</code></td>
+<td>cenníky dodávateľov s históriou</td>
+</tr>
+<tr class="even">
+<td><code>partners</code>, <code>units</code>, <code>product_categories</code></td>
+<td>číselníky</td>
+</tr>
+<tr class="odd">
+<td><code>document_series</code>, <code>documents</code>, <code>document_items</code></td>
+<td>doklady</td>
+</tr>
+<tr class="even">
+<td><code>stock_items</code></td>
+<td>stav zásob (sklad × lokácia × tovar × šarža)</td>
+</tr>
+<tr class="odd">
+<td><code>stock_movements</code></td>
+<td>história všetkých pohybov</td>
+</tr>
+<tr class="even">
+<td><code>orders</code>, <code>order_items</code></td>
+<td>objednávky u dodávateľa</td>
+</tr>
+<tr class="odd">
+<td><code>inventories</code>, <code>inventory_items</code></td>
+<td>inventúry</td>
+</tr>
+<tr class="even">
+<td><code>audit_log</code></td>
+<td>auditný denník</td>
+</tr>
+<tr class="odd">
+<td><code>password_resets</code></td>
+<td>jednorazové odkazy na obnovu hesla</td>
+</tr>
+<tr class="even">
+<td><code>login_attempts</code></td>
+<td>pokusy o prihlásenie (ochrana podľa IP)</td>
+</tr>
+<tr class="odd">
+<td><code>scan_tokens</code></td>
+<td>idempotencia skenov z terminálu</td>
+</tr>
+</tbody>
+</table>
+<div class="pagebreak"></div>
+<h1 id="príloha-d-pojmy" class="chapter">Príloha D — Pojmy</h1>
+<p><strong>FEFO</strong> (First Expired, First Out) – výdaj najskôr tej šarže, ktorej skôr končí trvanlivosť.</p>
+<p><strong>FIFO</strong> (First In, First Out) – výdaj najskôr toho, čo prišlo skôr. Používa sa, keď tovar nemá expiráciu.</p>
+<p><strong>Lokácia</strong> – konkrétny regál, polica alebo paleta v rámci skladu.</p>
+<p><strong>Rezervácia</strong> – kusy pridelené potvrdenému dokladu. Fyzicky na sklade sú, ale nikto iný ich nesmie vydať.</p>
+<p><strong>Slepá inventúra</strong> – počítanie, pri ktorom obsluha nevidí systémový stav.</p>
+<p><strong>Storno</strong> – protipohyb, ktorý zruší účinok zrealizovaného dokladu. Pôvodný doklad zostáva v histórii.</p>
+<p><strong>Šarža</strong> – výrobná dávka tovaru, zvyčajne s vlastnou expiráciou.</p>
+<p><strong>Vážený priemer</strong> – metóda oceňovania, pri ktorej sa cena prepočítava pri každom príjme podľa pomeru množstiev.</p>
+<p><strong>Zrealizovaný doklad</strong> – doklad, ktorý už zmenil stav skladu.</p>
+<p><strong>Blokovaná zásoba</strong> – tovar fyzicky na sklade, ktorý sa nesmie vydať: karanténa, poškodené, pozastavené kvalitou. Nie je to to isté ako rezervované – rezervované drží doklad alebo objednávka.</p>
+<p><strong>Riadené zakladanie</strong> – návrh systému, kam pri príjme tovar uložiť. Je to návrh, nie povinnosť.</p>
+<p><strong>Reklamácia</strong> – prípad, ktorý trvá, nie doklad. Drží pohromade vratky, blokovanie a odpis, ktoré k nej vznikli.</p>
+<p><strong>Vratka</strong> – doklad, ktorým sa tovar vracia: VO od odberateľa k nám, VD od nás dodávateľovi.</p>
+<p><strong>Sada</strong> – karta, ktorá sa skladá z iných kariet. Montuje sa výdajkou na komponenty a príjemkou na sadu.</p>
+<p><strong>Zásielka</strong> – čím a v koľkých balíkoch tovar odišiel. Nesie číslo od prepravcu a môže obsahovať viac výdajok.</p>
+<p><strong>Baliaci list</strong> – papier do krabice s obsahom zásielky. Ceny na ňom nie sú.</p>
+<p><strong>ZPL</strong> – textový jazyk termotlačiarní etikiet (Zebra a podobné). Etiketa sa pošle na tlačiareň ako súbor, nie cez prehliadač.</p>
+<div class="pagebreak"></div>
+<h1 id="rýchly-prehľad" class="chapter">Rýchly prehľad</h1>
+<h2 id="denná-prevádzka">Denná prevádzka</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Chcem…</th>
+<th>Kde</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>prijať tovar</td>
+<td><em>Doklady → Nová príjemka</em>, potom terminál <em>1-Príjem</em></td>
+</tr>
+<tr class="even">
+<td>vydať tovar</td>
+<td><em>Doklady → Nová výdajka</em>, potom terminál <em>2-Výdaj</em></td>
+</tr>
+<tr class="odd">
+<td>presunúť v sklade</td>
+<td>terminál <em>3-Zmena umiestnenia</em></td>
+</tr>
+<tr class="even">
+<td>zistiť, koľko tovaru je</td>
+<td>terminál <em>5-Kontrola → 1-Kontrola čiarového kódu</em></td>
+</tr>
+<tr class="odd">
+<td>zistiť, kde všade tovar leží</td>
+<td>terminál <em>5-Kontrola → 2-Kontrola umiestnenia</em></td>
+</tr>
+<tr class="even">
+<td>vidieť obsah regálu</td>
+<td>terminál <em>5-Kontrola → 3-Kontrola tovaru na umiestnení</em></td>
+</tr>
+<tr class="odd">
+<td>nájsť, čo mám rozrobené</td>
+<td>terminál <em>5-Kontrola → 4-Rozpracované doklady</em></td>
+</tr>
+<tr class="even">
+<td>objednať u dodávateľa</td>
+<td><em>Objednávky → Nová → Návrh z podlimitných</em></td>
+</tr>
+<tr class="odd">
+<td>spočítať sklad</td>
+<td><em>Sklad → Inventúra → Nová</em> (slepá), potom terminál <em>6-Inventúra</em></td>
+</tr>
+</tbody>
+</table>
+<h2 id="správcovské-úkony">Správcovské úkony</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Chcem…</th>
+<th>Príkaz alebo cesta</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>zálohovať</td>
+<td><code>php tools/backup.php</code></td>
+</tr>
+<tr class="even">
+<td>overiť zásoby</td>
+<td><code>php tools/check_integrity.php</code></td>
+</tr>
+<tr class="odd">
+<td>overiť poštu</td>
+<td><code>php tools/test_mail.php adresa@firma.sk</code></td>
+</tr>
+<tr class="even">
+<td>po aktualizácii</td>
+<td><code>php tools/check_db.php</code> + migrácie</td>
+</tr>
+<tr class="odd">
+<td>pridať človeka</td>
+<td><em>Správa → Používatelia</em></td>
+</tr>
+<tr class="even">
+<td>obmedziť na sklad</td>
+<td><em>Správa → Používatelia → ikona domčeka</em></td>
+</tr>
+<tr class="odd">
+<td>uzavrieť mesiac</td>
+<td><em>Správa → Spoločnosť → Uzávierka</em></td>
+</tr>
+</tbody>
+</table>
+
+</div>
+<script>
+document.addEventListener('keydown',function(e){
+  if(e.key==='p'&&(e.ctrlKey||e.metaKey)){/* necháme prehliadaču */}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+/* =====================================================================
+   VZHĽAD 2026 – prehľadné rozloženie bez pásu kariet
+
+   Myšlienka: obrazovka má jedno miesto pre každú vec.
+     hore      kde som (firma, PRACOVNÝ SKLAD), kto som, pomoc
+     vľavo     kam idem (strom)
+     hlavička  čo tu viem urobiť – jedno hlavné tlačidlo, pár ďalších,
+               zvyšok v menu „Ďalšie"
+     nad zoznamom  ako sa na zoznam pozerám (prepínače, filter, stĺpce, export)
+
+   Farby sú zo skladu: tmavomodrá ako regály, žltá ako značenie na
+   podlahe. Žltá patrí len pracovnému skladu – to je údaj, ktorý mení
+   všetko ostatné, a musí byť vidieť na prvý pohľad.
+   ===================================================================== */
+:root{
+  --ink:#16324f;          /* lišta, nadpisy, hlavné tlačidlo */
+  --ink-2:#24496f;        /* prechod / hover */
+  --paper:#f2f4f6;        /* plocha */
+  --sheet:#ffffff;        /* panely, zoznamy */
+  --line:#d6dce2;         /* deliace čiary */
+  --muted:#5f6f7f;        /* vedľajší text */
+  --mark:#f3c316;         /* žlté značenie – pracovný sklad, zameranie */
+  --mark-ink:#2a2200;
+  --ok:#1d7a46;
+  --bad:#b42318;
+
+  /* pôvodné premenné témy – aby zvyšok štýlov ladil */
+  --hx-azure:var(--ink);
+  --hx-azure-dark:#0f2540;
+  --hx-blue-dark:var(--ink);
+  --hx-blue:#2a64a0;
+  --hx-blue-light:#8fb3d9;
+  --hx-bg:var(--paper);
+  --hx-border:var(--line);
+  --hx-grid-head:#e6ecf2;
+  --hx-grid-alt:#f8fafb;
+  --hx-grid-hover:#eef4fa;
+  --hx-grid-sel:#cfe0f1;
+  --hx-sidebar:#ffffff;
+  --hx-sidebar-text:#26394d;
+  --hx-sidebar-dim:#7c8a98;
+  --hx-sidebar-sel:#edf2f7;
+  --hx-sidebar-head:#ffffff;
+  --hx-text:#1e2a36;
+  --hx-topbar-h:48px;
+  --hx-sidebar-w:240px;
+}
+
+body{
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  font-size:14px;line-height:1.4;background:var(--paper);color:var(--hx-text);
+  font-variant-numeric:tabular-nums;
+}
+a{color:var(--hx-blue)}
+:focus-visible{outline:2px solid var(--mark);outline-offset:1px}
+
+.hx-skip{position:absolute;left:-999px;top:4px;z-index:100;background:var(--mark);color:var(--mark-ink);padding:6px 10px}
+.hx-skip:focus{left:8px}
+
+/* ------------------------------ HORNÁ LIŠTA ------------------------------ */
+.hx-topbar{
+  height:var(--hx-topbar-h);gap:10px;padding:0 12px 0 6px;
+  background:var(--ink);border-bottom:none;color:#fff;
+}
+.hx-brand{color:#fff;text-decoration:none;font-family:"Barlow Semi Condensed","Barlow",sans-serif;
+  font-size:18px;font-weight:600;letter-spacing:.2px;gap:8px;white-space:nowrap}
+.hx-brand:hover{color:#fff}
+.hx-brand i{color:var(--mark);font-size:18px}
+
+.hx-tb-icon,.hx-tb-btn{
+  appearance:none;border:none;background:none;color:#dfe8f1;font:inherit;font-size:14px;
+  display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:6px;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+}
+.hx-tb-icon{width:38px;justify-content:center;padding:0;font-size:17px}
+.hx-tb-icon:hover,.hx-tb-btn:hover,.hx-tb-btn[aria-expanded="true"]{background:rgba(255,255,255,.12);color:#fff}
+.hx-tb-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.hx-tb-company{color:#bfd0e1;display:inline-flex;align-items:center;gap:7px;padding:0 10px;font-size:14px}
+.hx-avatar{
+  width:26px;height:26px;border-radius:50%;background:#e6eef6;color:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;
+}
+.hx-company-btn,.hx-user-btn{border:none}
+
+/* Pracovný sklad – žlté značenie */
+.hx-wh{
+  appearance:none;border:none;cursor:pointer;font:inherit;
+  display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;margin-left:10px;
+  border-radius:6px;background:var(--mark);color:var(--mark-ink);font-size:14px;max-width:420px;
+}
+.hx-wh:hover{background:#ffd43b}
+.hx-wh b{font-weight:600;white-space:nowrap}
+.hx-wh-label{opacity:.75}
+.hx-wh-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-wh-caret{font-size:11px;opacity:.7}
+.hx-wh.all{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px var(--mark)}
+.hx-wh.all:hover{background:rgba(243,195,22,.15)}
+
+/* ------------------------------ STROM ------------------------------ */
+.hx-sidebar{background:#fff;border-right:1px solid var(--line);color:var(--hx-sidebar-text)}
+body.side-hidden .hx-sidebar{display:none}
+.hx-tree-find{background:#fff;border-bottom:1px solid var(--line);padding:10px}
+.hx-tree-find i{color:var(--muted)}
+.hx-tree-find input{
+  background:var(--paper);border:1px solid transparent;border-radius:6px;color:var(--hx-text);
+  font-size:14px;padding:6px 9px;
+}
+.hx-tree-find input::placeholder{color:#8794a1}
+.hx-tree-find input:focus{background:#fff;border-color:var(--ink-2)}
+.hx-tree{font-size:14px;padding:6px 0 16px}
+.hx-group-title{padding:8px 12px 4px;font-size:13px;color:var(--muted);font-weight:600;gap:8px}
+.hx-group-title:hover{background:none;color:var(--ink)}
+.hx-group-title .gi{display:none}
+.hx-group-title i:first-child{color:#9aa6b2}
+.hx-node{padding:6px 12px 6px 30px;color:var(--hx-sidebar-text);border-left:3px solid transparent;margin-right:8px;border-radius:0 6px 6px 0}
+.hx-node.root{padding-left:15px;font-weight:600;margin-top:2px}
+.hx-node:hover{background:var(--hx-sidebar-sel);color:var(--ink)}
+.hx-node.active{background:#e8eef5;border-left-color:var(--mark);color:var(--ink);font-weight:600}
+.hx-node i{color:#7d93aa}
+.hx-node.active i{color:var(--ink)}
+
+/* ------------------------------ OBSAH ------------------------------ */
+.hx-main{padding:16px 22px 40px}
+
+.hx-pagehead{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin:0 0 14px;
+}
+.hx-ph-text{min-width:0}
+.hx-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);text-decoration:none;margin-bottom:2px}
+.hx-back:hover{color:var(--ink)}
+.hx-title{
+  font-family:"Barlow Semi Condensed","Barlow",sans-serif;font-weight:600;font-size:26px;line-height:1.15;
+  color:var(--ink);margin:0;display:flex;align-items:center;gap:10px;
+}
+.hx-title i{font-size:19px;color:#7d93aa}
+.hx-subtitle{color:var(--muted);font-size:14px;margin-top:2px}
+.hx-ph-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Tlačidlá hlavičky */
+.hx-btn,.hx-btn-quiet{
+  display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:6px;
+  font:inherit;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap;
+  border:1px solid transparent;background:none;
+}
+.hx-btn-main{background:var(--ink);color:#fff}
+.hx-btn-main:hover{background:var(--ink-2);color:#fff}
+.hx-btn-line{border-color:#b9c4cf;color:var(--ink);background:#fff}
+.hx-btn-line:hover{border-color:var(--ink);color:var(--ink)}
+.hx-btn-quiet{color:var(--ink)}
+.hx-btn-quiet:hover,.hx-btn-quiet[aria-expanded="true"]{background:#e4e9ef}
+.hx-btn i,.hx-btn-quiet i{font-size:13px}
+.hx-dd .dropdown-toggle::after{margin-left:2px}
+
+.hx-menu{min-width:230px;padding:6px;border-color:var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(22,50,79,.14)}
+.hx-menu .dropdown-item{display:flex;align-items:center;gap:10px;border-radius:5px;padding:7px 10px;font-size:14px}
+.hx-menu .dropdown-item i{width:16px;text-align:center;color:#6d8399}
+.hx-menu .dropdown-item.hx-danger,.hx-menu .dropdown-item.hx-danger i{color:var(--bad)}
+.dropdown-menu{font-size:14px}
+.dropdown-item.active,.dropdown-item:active{background:var(--ink)}
+
+/* Riadok nad zoznamom */
+.hx-viewbar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:0 0 10px;
+}
+.hx-vb-left,.hx-vb-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hx-seg{display:inline-flex;background:#e4e9ef;border-radius:7px;padding:3px;gap:2px}
+.hx-seg-btn{
+  display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:5px;
+  color:#3d5268;text-decoration:none;font-size:14px;white-space:nowrap;
+}
+.hx-seg-btn i{font-size:12px;opacity:.8}
+.hx-seg-btn:hover{color:var(--ink);background:rgba(255,255,255,.6)}
+.hx-seg-btn.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(22,50,79,.15)}
+.hx-tool{
+  appearance:none;border:none;background:none;font:inherit;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:6px;
+  color:#3d5268;font-size:14px;text-decoration:none;white-space:nowrap;
+}
+.hx-tool:hover,.hx-tool.on,.hx-tool[aria-expanded="true"]{background:#e4e9ef;color:var(--ink)}
+.hx-tool i{font-size:13px}
+
+/* Panely a zoznamy – menej rámikov, viac vzduchu */
+.hx-panel{border:1px solid var(--line);border-radius:8px;background:var(--sheet);overflow:hidden;box-shadow:none}
+.hx-panel-head{background:#fff;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;padding:10px 14px}
+.hx-panel-body{padding:14px}
+.hx-toolbar{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.hx-grid-wrap{border:1px solid var(--line);border-radius:8px;background:#fff}
+.hx-grid{font-size:13.5px}
+.hx-grid thead th{background:var(--hx-grid-head);color:#31465b;font-weight:600}
+.hx-kpi{border-radius:8px;border:1px solid var(--line);border-left-width:4px;background:#fff}
+.hx-kpi .k-label{text-transform:none;letter-spacing:0;font-size:13px}
+.hx-alert{border-radius:8px;font-size:14px}
+.form-control,.form-select{font-size:14px}
+label{font-size:13px;color:#43566a}
+.btn{border-radius:6px}
+.btn-primary{background:var(--ink);border-color:var(--ink)}
+.btn-primary:hover{background:var(--ink-2);border-color:var(--ink-2)}
+
+/* ------------------------------ ÚZKA OBRAZOVKA ------------------------------ */
+@media (max-width: 900px){
+  .hx-sidebar{position:fixed;left:0;top:var(--hx-topbar-h);bottom:0;z-index:40;
+    transform:translateX(-102%);transition:transform .18s ease;box-shadow:0 0 30px rgba(0,0,0,.2)}
+  body.side-open .hx-sidebar{transform:none}
+  body.side-hidden .hx-sidebar{display:flex}
+  .hx-tb-text,.hx-wh-name,.hx-wh-label{display:none}
+  .hx-wh{margin-left:4px;padding:0 10px}
+  .hx-main{padding:12px 12px 32px}
+  .hx-title{font-size:22px}
+  .hx-ph-actions{width:100%}
+  .hx-vb-right .hx-tool span{display:none}
+}
+@media (max-width: 520px){
+  .hx-brand span,.hx-company-btn::after{display:none}
+  .hx-topbar{gap:2px}
+}
+@media (prefers-reduced-motion: reduce){
+  .hx-sidebar{transition:none}
+}
+
+/* ------------------------------ TLAČ ------------------------------ */
+@media print{
+  .hx-topbar,.hx-sidebar,.hx-ph-actions,.hx-viewbar,.hx-back{display:none!important}
+  .hx-main{padding:0}
+}
+
+/* Pás na zoskupovanie – len keď je zoskupené alebo keď sa ťahá hlavička */
+.hx-gx-group{background:#fff;border:1px dashed #b9c4cf;border-radius:8px;color:var(--muted);font-size:13px;margin-bottom:6px}
+.hx-gx-group:not(.has):not(.drag):not(.over){display:none}
+.hx-gx-group.has{border-style:solid;border-color:var(--line)}
+
+/* Zoznam údajov „názov – hodnota" v bočných paneloch detailu */
+.hx-kv{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:5px 0;border-bottom:1px solid #edf0f3}
+.hx-kv:last-child{border-bottom:none}
+.hx-kv span{color:var(--muted)}
+.hx-kv b{font-weight:500;text-align:right}
+
+/* Aktualizácia systému */
+.hx-update-new{border-top:4px solid var(--mark)}
+.hx-update-num{font-family:"Barlow Semi Condensed","Barlow",sans-serif;font-size:34px;font-weight:600;color:var(--ink);line-height:1.1}
+.hx-changes{margin:0;padding-left:18px}
+.hx-changes li{margin:3px 0}

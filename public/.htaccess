@@ -1,0 +1,13 @@
+# WMS – ochrana a pekné chyby
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # blokuj priamy prístup k citlivým adresárom (ak by bol web root nad public/)
+    RewriteRule ^(src|pages|views|install|tools)/ - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sql|md|py)$">
+    Require all denied
+</FilesMatch>

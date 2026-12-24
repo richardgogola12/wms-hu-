@@ -1,0 +1,73 @@
+/* Vzhľad príručky v aplikácii – generuje tools/build_docs.py */
+.mn{display:grid; grid-template-columns:268px minmax(0,1fr); gap:28px; align-items:start;
+  font-family:"Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif}
+.mn a{color:#0d5fa6; text-decoration:none}
+.mn a:hover{text-decoration:underline}
+
+/* ---- obsah nabok ---- */
+.mn-side{position:sticky; top:12px; max-height:calc(100vh - 90px); display:flex;
+  flex-direction:column; background:#fff; border:1px solid #dde2e8; border-radius:6px}
+.mn-find{padding:8px; border-bottom:1px solid #e6eaef}
+.mn-find input{width:100%; font-size:.86rem; padding:.3rem .55rem;
+  border:1px solid #ced4da; border-radius:4px}
+.mn-toc{overflow:auto; padding:6px 4px 10px}
+.mn-toc ul{list-style:none; margin:0; padding:0}
+.mn-toc li a{display:block; padding:.2rem .6rem; border-radius:4px;
+  color:#33404d; font-size:.84rem; line-height:1.35}
+.mn-toc li a:hover{background:#eef3f8; text-decoration:none}
+.mn-toc li a.on{background:#0d5fa6; color:#fff}
+.mn-toc .t-part a{margin-top:.55rem; color:#0d5fa6; font-weight:700;
+  font-size:.74rem; letter-spacing:.05em; text-transform:uppercase}
+.mn-toc .t-chapter a{font-weight:600; color:#1a1d21}
+.mn-toc .t-section a{padding-left:1.4rem; color:#5b6470; font-size:.81rem}
+.mn-toc li.hid{display:none}
+
+/* ---- text ---- */
+.mn-doc{background:#fff; border:1px solid #dde2e8; border-radius:6px;
+  padding:26px 34px 40px; font-size:.94rem; line-height:1.65; color:#1a1d21;
+  max-width:60rem}
+.mn-doc h1{font-size:1.5rem; font-weight:600; margin:0 0 1rem;
+  padding-bottom:.4rem; border-bottom:2px solid #0d5fa6; scroll-margin-top:16px}
+.mn-doc h1+h1{margin-top:0}
+.mn-doc .part-sep{font-size:.78rem; letter-spacing:.09em; color:#0d5fa6;
+  border:0; border-top:2px solid #0d5fa6; padding:.7rem 0 0; margin:2.6rem 0 1.2rem;
+  text-transform:uppercase; font-weight:700}
+.mn-doc h2{font-size:1.12rem; font-weight:600; margin:1.8rem 0 .5rem; scroll-margin-top:16px}
+.mn-doc h3{font-size:1rem; font-weight:600; margin:1.3rem 0 .35rem}
+.mn-doc p{margin:.6rem 0}
+.mn-doc ul,.mn-doc ol{margin:.5rem 0 .8rem 1.3rem; padding:0}
+.mn-doc li{margin:.18rem 0}
+.mn-doc code{font-family:Consolas,"DejaVu Sans Mono",monospace; font-size:.85em;
+  background:#f3f5f7; padding:.08em .32em; border-radius:3px}
+.mn-doc pre{background:#f3f5f7; border:1px solid #dde2e8; border-left:3px solid #0d5fa6;
+  padding:.65rem .85rem; margin:.85rem 0; border-radius:3px; overflow:auto;
+  font-family:Consolas,"DejaVu Sans Mono",monospace; font-size:.82rem; line-height:1.5}
+.mn-doc pre code{background:none; padding:0; font-size:inherit}
+.mn-doc blockquote{margin:.9rem 0; padding:.65rem .9rem; background:#f7f9fb;
+  border:1px solid #dde2e8; border-left:3px solid #b0bcc8; border-radius:3px}
+.mn-doc blockquote p{margin:.25rem 0}
+.mn-doc table{border-collapse:collapse; width:100%; margin:.9rem 0; font-size:.86rem}
+.mn-doc th,.mn-doc td{border:1px solid #dde2e8; padding:.32rem .5rem; vertical-align:top}
+.mn-doc th{background:#eef2f6; font-weight:600; text-align:left}
+.mn-doc .pagebreak{height:0}
+.mn-doc .part{display:contents}
+
+@media (max-width:991px){
+  .mn{grid-template-columns:minmax(0,1fr)}
+  .mn-side{position:static; max-height:320px}
+  .mn-doc{padding:18px 16px 30px}
+}
+
+/* ---- tlač priamo zo stránky ---- */
+@media print{
+  @page{size:A4; margin:16mm 14mm 18mm}
+  .hx-header,.hx-sidebar,.mn-side,.mn-noprint,header,footer,nav{display:none !important}
+  .hx-body,.hx-content,.container,.container-fluid{display:block !important;
+    margin:0 !important; padding:0 !important; max-width:none !important}
+  .mn{display:block}
+  .mn-doc{border:0; padding:0; max-width:none; font-size:10.5pt}
+  .mn-doc .pagebreak{page-break-before:always}
+  .mn-doc h1,.mn-doc h2,.mn-doc h3{page-break-after:avoid}
+  .mn-doc pre,.mn-doc table,.mn-doc blockquote{page-break-inside:avoid}
+  a{color:#000 !important; text-decoration:none}
+}

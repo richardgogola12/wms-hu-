@@ -1,0 +1,439 @@
+/* =====================================================================
+   WMS TERMINÁL – svetlé rozhranie pre ručné čítačky a mobily
+   Veľké farebne odlíšené tlačidlá, tabuľky so sivou hlavičkou
+   a oranžovo zvýrazneným riadkom, spodná lišta akcií.
+   ===================================================================== */
+:root{
+  --bg:#ffffff;
+  --panel:#ffffff;
+  --txt:#000000;
+  --dim:#5f6368;
+  --line:#c8ccd0;
+
+  --btn:#a9a9a9;         /* hlavné tlačidlo */
+  --btn-a:#949494;
+  --btn2:#ffffff;        /* vedľajšie tlačidlo (biele s rámom) */
+  --btn2-b:#bdbdbd;
+  --grey-t:#8a8a8a;      /* text nedostupného */
+  --off:#d6d6d6;
+
+  --thead:#a5d76a;       /* hlavička tabuľky */
+  --sel:#ff8c1a;         /* vybraný riadok */
+  --row:#ffffff;
+
+  /* význam farby tlačidla – rovnako ako v SD Clientovi */
+  --ok:#1e9e57;    --ok-a:#178146;    /* potvrdiť */
+  --back:#e8690b;  --back-a:#cc5c09;  /* späť */
+  --del:#d6342c;   --del-a:#b82c25;   /* zrušiť, zmazať */
+
+  --r:14px;
+  --top:52px;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* tlačidlá majú display:flex, ktorý by prebil vlastnosť hidden */
+[hidden]{display:none !important}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:Roboto,"Segoe UI",system-ui,sans-serif;font-size:17px;
+  display:flex;flex-direction:column;overscroll-behavior:none;
+}
+
+/* ---------------------- hlavička obrazovky ---------------------- */
+.sc-head{
+  flex:0 0 auto;background:var(--bg);border-bottom:1px solid var(--line);
+  padding:10px 12px;position:sticky;top:0;z-index:30;
+}
+.sc-head .t{font-size:20px;font-weight:700;text-align:center;line-height:1.25}
+.sc-head .i{font-size:17px;text-align:center;color:var(--txt);margin-top:6px;line-height:1.4}
+.sc-head .s{font-size:14px;text-align:center;color:var(--dim);margin-top:3px}
+
+/* riadok s listovaním a filtrom nad tabuľkou */
+.sc-pager{display:flex;align-items:stretch;gap:8px;margin-top:8px}
+.sc-pg{
+  flex:0 0 64px;background:var(--btn2);border:1px solid var(--btn2-b);border-radius:var(--r);
+  color:var(--txt);font-size:24px;display:flex;align-items:center;justify-content:center;
+  text-decoration:none;min-height:52px;
+}
+.sc-pg:active{filter:brightness(.93)}
+.sc-pg.off{opacity:.45;pointer-events:none}
+.sc-pg.act{background:var(--btn);border-color:transparent;font-size:19px;font-weight:700}
+.sc-pgmid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.sc-pgmid .t{font-size:19px;font-weight:700;text-align:center;overflow:hidden;
+              text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sc-pgmid .c{font-size:14px;color:var(--dim);margin-top:2px}
+
+/* ---------------------- obsah ---------------------- */
+.sc-main{flex:1 1 auto;overflow-y:auto;padding:12px 12px 0;-webkit-overflow-scrolling:touch;
+          display:flex;flex-direction:column}
+.sc-main > .sc-bar:last-child{margin-top:auto}
+
+/* ---------------------- stav spojenia ---------------------- */
+.sc-net{flex:0 0 auto;padding:7px 12px;font-size:14px;font-weight:600;text-align:center;
+        position:sticky;top:0;z-index:35}
+.sc-net[hidden]{display:none}
+.sc-net.off {background:#ffe0b2;color:#7a4b00}
+.sc-net.wait{background:#bbdefb;color:#0d47a1}
+.sc-net.ok  {background:#c8e6c9;color:#1b5e20}
+
+/* ---------------------- hlásenia ---------------------- */
+.sc-flash{padding:11px 13px;margin-bottom:12px;font-size:16px;line-height:1.35;
+          border-radius:var(--r);border-left:6px solid var(--dim);background:var(--panel)}
+.sc-ok  {border-left-color:#43a047;background:#e8f5e9}
+.sc-err {border-left-color:#e53935;background:#ffebee}
+.sc-warn{border-left-color:#fb8c00;background:#fff3e0}
+.sc-info{border-left-color:#1e88e5;background:#e3f2fd}
+
+/* ---------------------- mriežka tlačidiel ---------------------- */
+.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+/* menu v jednom stĺpci – používa ho Kontrola, kde sú názvy dlhé */
+.sc-menu1{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:14px}
+.sc-menu1 .sc-tile{min-height:84px;font-size:19px}
+@media (max-width:400px){.sc-menu1 .sc-tile{min-height:72px;font-size:17px}}
+.sc-grid > form{display:flex}
+.sc-grid > form > .sc-tile{width:100%}
+.sc-tile{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:86px;padding:8px;border:none;border-radius:14px;
+  background:var(--btn);color:var(--txt);text-decoration:none;
+  font-size:19px;font-weight:700;line-height:1.25;text-align:center;cursor:pointer;
+  overflow-wrap:anywhere;hyphens:auto;
+}
+.sc-tile .lb{min-width:0}
+@media (max-width:400px){.sc-tile{font-size:16px;min-height:78px}}
+.sc-tile:active{background:var(--btn-a)}
+.sc-tile .ic{font-size:36px;line-height:1;flex:0 0 auto}
+.sc-tile .lb{flex:1;text-align:center}
+.sc-tile .sub{display:block;font-size:13px;color:var(--dim);margin-top:3px}
+.sc-tile .n{display:block;font-size:15px;margin-top:2px}
+.sc-tile.wide{grid-column:1 / -1;min-height:62px}
+.sc-tile.low{min-height:74px;font-size:16px}
+.sc-tile.light{background:var(--btn2);border:1px solid var(--btn2-b);font-weight:400}
+.sc-tile.off{background:var(--off);color:var(--grey-t);pointer-events:none;font-weight:400}
+.sc-tile.orange{background:var(--back);color:#fff}
+.sc-tile.orange:active{background:var(--back-a)}
+.sc-tile.green{background:var(--ok);color:#fff}
+.sc-tile.red{background:var(--del);color:#fff}
+.sc-tile .no{font-weight:700}
+
+/* ---------------------- tlačidlá ---------------------- */
+.sc-btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  width:100%;min-height:54px;padding:6px 6px;margin-bottom:8px;
+  background:var(--btn);border:none;border-radius:16px;
+  color:var(--txt);font-size:17px;font-weight:700;text-decoration:none;
+  cursor:pointer;text-align:center;line-height:1.2;
+  overflow-wrap:anywhere;hyphens:auto;
+}
+/* v spodných lištách sú tri tlačidlá vedľa seba – text sa musí zmestiť */
+.sc-bar .sc-btn{font-size:15px;padding:6px 4px;min-height:52px}
+/* dlhé slovo sa nesmie dostať mimo tlačidla ani na úzkom displeji */
+.sc-btn, .sc-tile{word-break:break-word}
+.sc-bar .sc-btn > *{min-width:0}
+@media (max-width:400px){
+  .sc-bar .sc-btn{font-size:14px;min-height:48px}
+  .sc-btn{font-size:15px}
+}
+.sc-btn:active{background:var(--btn-a)}
+.sc-btn.light {background:var(--btn2);border:1px solid var(--btn2-b);font-weight:400}
+
+/* Farba tlačidla hovorí, čo sa stane, skôr než si skladník prečíta nápis:
+   zelená potvrdzuje, oranžová vracia späť, červená ruší. */
+.sc-btn.green {background:var(--ok);   color:#fff}
+.sc-btn.green:active {background:var(--ok-a)}
+.sc-btn.orange{background:var(--back); color:#fff}
+.sc-btn.orange:active{background:var(--back-a)}
+.sc-btn.red   {background:var(--del);  color:#fff}
+.sc-btn.red:active   {background:var(--del-a)}
+.sc-btn.grey  {background:var(--btn)}
+.sc-btn.sm{min-height:50px;font-size:16px;font-weight:400}
+.sc-btn[disabled], .sc-btn.off{background:var(--off);color:var(--grey-t);pointer-events:none;
+  border-color:transparent}
+
+/* ikona v tlačidle a na dlaždici */
+.sc-ic{flex:0 0 auto;width:22px;height:22px;display:block}
+.sc-btn .sc-ic{width:20px;height:20px}
+.sc-tile .sc-ic{width:30px;height:30px;margin-bottom:4px}
+.sc-tile.ico{flex-direction:column;gap:2px}
+.sc-sq .sc-ic{width:22px;height:22px}
+@media (max-width:400px){
+  .sc-bar .sc-btn .sc-ic{width:17px;height:17px}
+}
+
+/* spodná lišta akcií */
+/* Lišta akcií drží dolný okraj obrazovky aj pri dlhom zozname –
+   skladník na Späť či Výber vždy dosiahne bez skrolovania. */
+.sc-bar{display:flex;gap:8px;margin-top:14px;padding:10px 0 4px;
+        border-top:1px solid var(--line);flex-wrap:wrap;align-items:stretch;
+        position:sticky;bottom:0;background:var(--bg);z-index:20}
+.sc-bar + .sc-bar{margin-top:0;padding-top:0;border-top:none}
+/* lišta s viacerými tlačidlami sa v prípade potreby zalomí do dvoch radov */
+.sc-bar-w{flex-wrap:wrap}
+.sc-bar-w > *{flex:1 1 30%;min-width:96px}
+.sc-bar-w .half{flex:1 1 46%}
+.sc-bar-w .full{flex:1 1 100%}
+.sc-bar > *{min-width:0}
+.sc-bar .third{flex:1 1 0;min-width:0}
+.sc-bar .grow{flex:1 1 0;min-width:0}
+.sc-bar .fix{flex:0 1 32%;min-width:0}
+.sc-bar form{display:flex}
+.sc-bar form > .sc-btn{width:100%;margin:0}
+.sc-bar .sc-btn{margin-bottom:0}
+.sc-bar .grow{flex:1}
+.sc-bar .fix{flex:0 0 30%}
+
+/* ---------------------- vstupné polia ---------------------- */
+.sc-label{font-size:18px;margin:14px 0 6px}
+.sc-input{
+  width:100%;height:50px;font-size:19px;background:#fff;color:var(--txt);
+  border:1px solid #9aa0a6;border-radius:var(--r);padding:0 12px;
+}
+.sc-input:focus{outline:none;border:2px solid #1a73e8}
+/* zelené pole = kód sa načítal a tovar sa našiel */
+.sc-input.ok{background:#e4f7e0;border-color:#7cb342}
+.sc-area{width:100%;min-height:120px;font-size:17px;background:#fff;border:1px solid #9aa0a6;
+         border-radius:var(--r);padding:10px 12px;resize:vertical}
+.sc-select{width:100%;height:56px;font-size:18px;background:#fff;border:1px solid #9aa0a6;
+           border-radius:var(--r);padding:0 10px}
+
+/* pole + štvorcové tlačidlo vpravo */
+/* Skenovací riadok musí zostať v jednom rade aj na úzkom displeji –
+   pole plus štvorcové tlačidlá, nič sa nezalamuje. */
+.sc-field{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.sc-field .sc-input{flex:1 1 auto;min-width:0}
+.sc-sq{
+  flex:0 0 58px;height:50px;background:var(--btn);border:none;border-radius:14px;
+  color:var(--txt);font-size:20px;display:flex;align-items:center;justify-content:center;
+  text-decoration:none;cursor:pointer;line-height:1.1;text-align:center;
+  overflow-wrap:anywhere;padding:0 4px;
+}
+@media (max-width:400px){.sc-sq{flex:0 0 50px;font-size:17px}}
+.sc-sq:active{background:var(--btn-a)}
+.sc-sq.sm{font-size:15px}
+.sc-sq.on{background:var(--sel)}
+.sc-hint{font-size:14px;color:var(--dim);margin-top:8px;line-height:1.35}
+
+/* prepínač Automat vedľa popisu poľa */
+.sc-auto{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--dim);cursor:pointer;
+         text-decoration:none;margin-left:14px}
+.sc-auto .dot{width:26px;height:26px;border-radius:13px;border:2px solid var(--txt);
+              display:inline-block;flex:0 0 26px}
+.sc-auto.on{color:var(--txt)}
+.sc-auto.on .dot{background:var(--txt);box-shadow:inset 0 0 0 4px #fff}
+.sc-lbl-row{display:flex;align-items:center;margin:14px 0 6px}
+.sc-lbl-row .lb{font-size:18px}
+
+/* detail naskenovanej položky */
+.sc-det{padding:4px 0 10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+/* Riadený výber: regál je to, čo má skladník hľadať očami ako prvé. */
+.sc-det.pick .row1 b.loc{font-size:30px;font-weight:700;letter-spacing:.01em;color:#0b6bcb}
+.sc-det.pick{border-left:5px solid #0b6bcb;padding-left:12px;border-radius:3px}
+.sc-det.pick.done{border-left-color:var(--ok)}
+.sc-det.pick.done .nm{color:var(--ok)}
+.sc-det .row1{display:flex;align-items:baseline;gap:10px;font-size:18px;margin-bottom:8px}
+.sc-det .row1 b{font-size:20px}
+.sc-det .nm{font-size:20px;font-weight:700;line-height:1.3}
+.sc-det .qt{display:flex;align-items:baseline;gap:12px;margin-top:14px;font-size:18px}
+.sc-det .qt b{font-size:20px}
+.sc-det .qt .pos{margin-left:auto;font-size:18px}
+.sc-det .lbl{font-size:18px}
+.sc-nav4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.sc-nav4 a,.sc-nav4 button{min-height:52px;width:100%;background:var(--btn);border:none;
+  border-radius:16px;color:var(--txt);font-size:20px;font-weight:700;display:flex;
+  align-items:center;justify-content:center;text-decoration:none}
+.sc-nav4 form{display:contents}
+.sc-nav4 .off{background:var(--off);color:var(--grey-t);pointer-events:none}
+
+/* ---------------- dialóg cez celú obrazovku ----------------
+   Otázka aj chyba sa pýtajú tak, že sa to nedá prehliadnuť:
+   veľký text a dve veľké tlačidlá, ktoré sa trafia aj v rukaviciach. */
+.sc-dlg{position:fixed;inset:0;z-index:100;background:var(--bg);
+  display:flex;flex-direction:column;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px))}
+.sc-dlg .box{flex:1;display:flex;flex-direction:column;min-height:0}
+.sc-dlg .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font-size:22px;font-weight:700;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sc-dlg .hd .sc-ic{width:30px;height:30px;color:var(--del)}
+.sc-dlg .msg{flex:1;display:flex;flex-direction:column;justify-content:center;
+  text-align:center;font-size:20px;line-height:1.45;padding:18px 6px;overflow:auto}
+.sc-dlg .msg p{margin:0 0 10px}
+.sc-dlg .btns{display:flex;gap:10px}
+.sc-dlg .btns .sc-btn{flex:1 1 0;min-height:64px;font-size:19px;margin:0}
+.sc-dlg.ask .hd .sc-ic{color:var(--dim)}
+
+/* ------------- hlavička gridu: << názov/počet F >> ------------- */
+.sc-gh{display:flex;gap:6px;align-items:stretch;margin:0 0 8px}
+.sc-gh .ti{
+  flex:1 1 auto;min-width:0;text-align:center;display:flex;flex-direction:column;
+  justify-content:center;line-height:1.15;padding:4px 6px;
+}
+.sc-gh .ti b{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-gh .ti span{font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+.sc-gh .sq{
+  flex:0 0 68px;display:flex;align-items:center;justify-content:center;
+  background:var(--btn2);border:1px solid var(--btn2-b);border-radius:8px;
+  color:var(--txt);text-decoration:none;font-size:18px;min-height:52px;
+}
+.sc-gh .sq.on{background:var(--btn);border-color:var(--btn)}
+.sc-gh .sq.off{background:#fff;color:#c4c4c4;border-color:#e2e2e2;pointer-events:none}
+.sc-gh .sq:active{background:var(--btn-a)}
+@media (max-width:400px){.sc-gh .sq{flex:0 0 56px;min-height:48px;font-size:16px}}
+
+/* ---------------------- tabuľka ---------------------- */
+.sc-tw{border:1px solid var(--line);border-radius:6px;overflow:auto;margin-bottom:12px;background:#fff}
+table.sc-tbl{width:100%;border-collapse:collapse;font-size:17px}
+table.sc-tbl thead th{
+  background:var(--thead);color:var(--txt);font-weight:400;text-align:center;
+  font-size:19px;padding:9px 8px;border-right:1px solid #8bbf50;white-space:nowrap;
+}
+table.sc-tbl thead th:last-child{border-right:none}
+table.sc-tbl thead th a{color:inherit;text-decoration:none;display:block}
+table.sc-tbl thead th.srt{font-weight:700}
+table.sc-tbl td{padding:10px 8px;border-top:1px solid var(--line);border-right:1px solid var(--line);
+                font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+                max-width:220px}
+/* tabuľka sa v prípade potreby posúva do strán, riadky sa nezalamujú */
+.sc-tw{-webkit-overflow-scrolling:touch}
+table.sc-tbl td:last-child{border-right:none}
+table.sc-tbl tbody tr{cursor:pointer;-webkit-user-select:none;user-select:none}
+table.sc-tbl tbody td{background:#fff}
+
+/* Stavové pozadia riadkov. Pruhovanie párnych riadkov sme zrušili zámerne:
+   selektor :nth-child má vyššiu špecificitu než trieda, takže by prebíjal
+   oranžové označenie a to by sa ukázalo len na nepárnych riadkoch. */
+table.sc-tbl tbody tr.done td{background:#e8f5e9}
+table.sc-tbl tbody tr.warn td{background:#fff3e0}
+table.sc-tbl tbody tr.sel  td{background:var(--sel)}
+
+table.sc-tbl a{color:inherit;text-decoration:none;display:block;white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctr{text-align:center}
+.g-txt{color:#2e7d32}.r-txt{color:#c62828}.a-txt{color:#ef6c00}.m-txt{color:var(--dim)}
+
+/* ---------------------- informačná karta položky ---------------------- */
+.sc-card{background:var(--panel);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.sc-item{display:flex;align-items:flex-start;gap:12px;background:var(--panel);
+         border-radius:var(--r);padding:14px;margin-bottom:12px}
+.sc-item .tx{flex:1;min-width:0}
+.sc-item .c1{font-size:20px}
+.sc-item .c2{font-size:20px;margin-top:2px}
+.sc-item .c3{font-size:18px;margin-top:6px}
+.sc-code{font-size:15px;color:var(--dim)}
+.sc-name{font-size:20px;line-height:1.3;margin:3px 0 8px}
+.sc-kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+       padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.sc-kv:last-child{border-bottom:none}
+.sc-kv .lbl{color:var(--dim)}
+.sc-kv b{font-size:19px;font-weight:600}
+.sc-req{font-size:16px;color:var(--dim)}
+/* dve polia vedľa seba – dátum expirácie a popis šarže */
+.sc-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
+.sc-two > div{min-width:0}
+.sc-two .sc-input{width:100%}
+
+.sc-nums{display:flex;text-align:center;margin:10px 0 2px}
+.sc-nums > div{flex:1;padding:0 4px}
+.sc-nums > div + div{border-left:1px solid var(--line)}
+.sc-nums .v{font-size:28px;font-variant-numeric:tabular-nums;line-height:1.15}
+.sc-nums .k{font-size:12px;color:var(--dim);margin-top:2px}
+
+/* ---------------------- priebeh ---------------------- */
+.sc-prog{height:10px;background:#dfe3e6;border-radius:5px;overflow:hidden;margin-bottom:12px}
+.sc-prog > div{height:100%;background:var(--sel)}
+.sc-prog.done > div{background:#7cb342}
+
+/* ---------------------- zoznam (varianta tabuľky) ---------------------- */
+.sc-list{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--line);
+         border-radius:6px;overflow:hidden;background:#fff}
+.sc-list li + li{border-top:1px solid var(--line)}
+.sc-li{display:flex;align-items:center;gap:10px;padding:11px 10px;color:var(--txt);text-decoration:none}
+.sc-li.done{background:#e8f5e9}
+.sc-li.over{background:#fff3e0}
+.sc-li .mark{width:34px;height:34px;flex:0 0 34px;border-radius:6px;background:var(--off);
+             display:flex;align-items:center;justify-content:center;font-size:15px}
+.sc-li .mark.ok{background:var(--thead)}
+.sc-li .tx{flex:1;min-width:0;color:inherit;text-decoration:none}
+.sc-li .c{display:block;font-size:13px;color:var(--dim)}
+.sc-li .n{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-li .q{text-align:right;flex:0 0 auto}
+.sc-li .q b{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.sc-li .q small{display:block;font-size:12px;color:var(--dim)}
+.sc-li .act{width:46px;height:46px;flex:0 0 46px;background:var(--btn);border:none;
+            border-radius:8px;font-size:18px}
+
+/* ---------------------- pracovná lokácia, krok späť ---------------------- */
+.sc-ctx{display:flex;align-items:center;gap:10px;background:#ffe8cc;border-radius:var(--r);
+        padding:10px 12px;margin-bottom:12px}
+.sc-ctx .ic{font-size:20px}
+.sc-ctx .tx{flex:1;min-width:0}
+.sc-ctx .t1{font-size:17px}
+.sc-ctx .t2{font-size:13px;color:var(--dim)}
+.sc-ctx a.x{width:44px;height:44px;flex:0 0 44px;background:var(--btn);border-radius:8px;
+            display:flex;align-items:center;justify-content:center;color:var(--txt);
+            text-decoration:none;font-size:18px}
+.sc-undo{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:var(--r);
+         padding:10px 12px;margin-bottom:12px;font-size:14px;color:var(--dim)}
+.sc-undo b{color:var(--txt)}
+.sc-undo button{margin-left:auto;background:var(--btn);border:none;border-radius:8px;
+                padding:10px 15px;font-size:15px;color:var(--txt)}
+
+/* ---------------------- množstvo ---------------------- */
+.sc-qty{display:flex;gap:10px;margin:10px 0}
+.sc-qty button{width:62px;flex:0 0 62px;font-size:26px;background:var(--btn);
+               border:none;border-radius:var(--r);color:var(--txt)}
+.sc-qty button:active{background:var(--btn-a)}
+.sc-qty input{flex:1;min-width:0;height:62px;font-size:28px;text-align:center;background:#fff;
+              border:1px solid #9aa0a6;border-radius:var(--r);font-variant-numeric:tabular-nums}
+.sc-qty input:focus{outline:none;border:2px solid #1a73e8}
+.sc-unit{flex:0 0 auto;align-self:center;font-size:19px;color:var(--txt);padding:0 4px}
+
+
+/* ---------------------- rozbaľovacie ---------------------- */
+.sc-more{margin-bottom:12px}
+.sc-more > summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;
+                   gap:8px;min-height:44px;background:var(--btn2);border:1px solid var(--btn2-b);
+                   border-radius:var(--r);font-size:16px}
+.sc-more > summary::-webkit-details-marker{display:none}
+.sc-more > summary::after{content:'\25BC';font-size:12px}
+.sc-more[open] > summary::after{content:'\25B2'}
+.sc-more .body{padding-top:12px}
+
+.sc-loc{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;background:var(--btn2);
+        border:1px solid var(--btn2-b);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;
+        color:var(--txt);text-decoration:none}
+.sc-loc .i{font-size:20px}
+.sc-loc .t{flex:1;font-size:19px}
+.sc-loc .chg{font-size:14px;color:var(--dim)}
+
+/* ---------------------- prázdny stav, päta ---------------------- */
+.sc-empty{text-align:center;color:var(--dim);padding:34px 14px;font-size:16px;line-height:1.5}
+.sc-empty .ic{font-size:40px;display:block;margin-bottom:10px;opacity:.4}
+.sc-foot{flex:0 0 auto;border-top:1px solid var(--line);background:var(--bg);
+         padding:8px 12px;text-align:center;font-size:15px;line-height:1.4}
+.sc-foot{font-size:17px;padding:10px 12px}
+.sc-foot .u{color:var(--txt)}
+.sc-foot .w{color:var(--txt)}
+
+/* ---------------------- prihlásenie ---------------------- */
+.sc-login{max-width:460px;margin:0 auto;width:100%}
+
+/* ---------------------- kamera ---------------------- */
+.sc-cam{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}
+.sc-cam[hidden]{display:none}
+.sc-cam-hd{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg)}
+.sc-cam-hd .t{flex:1;font-size:17px;color:var(--txt)}
+.sc-cam-x{width:56px;height:48px;background:var(--btn);border:none;border-radius:var(--r);
+          color:var(--txt);font-size:20px}
+.sc-cam-view{flex:1;position:relative;overflow:hidden;background:#000}
+.sc-cam-view video{width:100%!important;height:100%!important;object-fit:contain;background:#000}
+.sc-cam-view #scCamView{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.sc-cam-view #qr-shaded-region div{background:var(--sel)!important}
+.sc-cam-view img{display:none}
+.sc-cam-ft{flex:0 0 auto;display:flex;gap:10px;padding:10px 12px 18px;background:var(--bg)}
+.sc-cam-ft button{flex:1;min-height:54px;background:var(--btn);border:none;border-radius:var(--r);
+                  color:var(--txt);font-size:16px}
+.sc-cam-ft button.on{background:var(--sel)}
+.sc-cam-msg{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;
+            font-size:14px;text-shadow:0 1px 4px #000;padding:0 16px}
+
+@media (min-width:620px){.sc-main{max-width:600px;width:100%;margin:0 auto}}

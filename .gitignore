@@ -1,0 +1,6 @@
+# nastavenie servera s heslami – nikdy do repozitára
+config.php
+# dáta prevádzky (prílohy, zálohy, aktualizácie)
+storage/
+__pycache__/
+*.zip

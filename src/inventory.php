@@ -1,0 +1,355 @@
+<?php
+declare(strict_types=1);
+
+final class Inventory
+{
+    /**
+     * Vygeneruje inventúrne položky zo stavu skladu.
+     * $mode: 'stock' = len karty so stavom, 'all' = všetok aktívny tovar
+     */
+
+    /**
+     * Karty v danej triede ABC podľa hodnoty výdaja za posledných 12
+     * mesiacov. A = prvých 80 % hodnoty, B = do 95 %, C = zvyšok
+     * vrátane kariet, ktoré sa vôbec nehýbali.
+     *
+     * @return array<int,int> zoznam product_id
+     */
+    public static function abcProducts(int $companyId, string $class): array
+    {
+        $class = strtoupper($class) ?: 'A';
+        $rows  = DB::all(
+            "SELECT m.product_id, SUM(m.total_value) AS val
+               FROM stock_movements m
+              WHERE m.company_id = :c AND m.movement_type = 'OUT'
+                AND m.movement_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY m.product_id
+              HAVING val > 0
+              ORDER BY val DESC",
+            ['c' => $companyId]
+        );
+        $total = 0.0;
+        foreach ($rows as $r) {
+            $total += (float)$r['val'];
+        }
+
+        if ($class === 'C') {
+            /* Do C patrí aj všetko, čo sa za rok nepohlo. */
+            $moved = array_map(static fn($r) => (int)$r['product_id'], $rows);
+            $cum   = 0.0;
+            $notC  = [];
+            foreach ($rows as $r) {
+                $cum += (float)$r['val'];
+                if ($total > 0 && $cum / $total <= 0.95) {
+                    $notC[] = (int)$r['product_id'];
+                }
+            }
+            $all = array_column(DB::all(
+                'SELECT id FROM products WHERE company_id = :c AND is_active = 1',
+                ['c' => $companyId]
+            ), 'id');
+            return array_values(array_map('intval', array_diff($all, $notC)));
+        }
+
+        $cut = $class === 'A' ? 0.80 : 0.95;
+        $low = $class === 'B' ? 0.80 : 0.0;
+        $cum = 0.0;
+        $out = [];
+        foreach ($rows as $r) {
+            $before = $total > 0 ? $cum / $total : 0.0;
+            $cum   += (float)$r['val'];
+            $after  = $total > 0 ? $cum / $total : 0.0;
+            if ($before < $cut && $after > $low) {
+                $out[] = (int)$r['product_id'];
+            }
+        }
+        return $out;
+    }
+
+    public static function generateItems(int $inventoryId, string $mode = 'stock'): int
+    {
+        $inv = DB::one('SELECT * FROM inventories WHERE id = :id', ['id' => $inventoryId]);
+        if (!$inv) {
+            throw new RuntimeException('Inventúra neexistuje.');
+        }
+        if (in_array((string)$inv['status'], ['CLOSED', 'CANCELLED'], true)) {
+            throw new RuntimeException('Uzavretú alebo zrušenú inventúru nie je možné meniť.');
+        }
+
+        DB::q('DELETE FROM inventory_items WHERE inventory_id = :id AND is_counted = 0', ['id' => $inventoryId]);
+
+        /* Cyklická inventúra: zoznam sa zúži na zónu, regál, skupinu
+           kariet alebo na triedu ABC. Vďaka tomu sa dá počítať priebežne
+           po častiach namiesto raz ročne celý sklad naraz. */
+        $arg = ['c' => $inv['company_id'], 'w' => $inv['warehouse_id'],
+                'm' => $mode === 'all' ? 1 : 0];
+        $scopeSql = '';
+        $scope    = (string)($inv['scope'] ?? 'FULL');
+        $value    = (string)($inv['scope_value'] ?? '');
+
+        if ($value !== '') {
+            switch ($scope) {
+                case 'ZONE':
+                    $scopeSql = ' AND l.zone = :sv';
+                    $arg['sv'] = $value;
+                    break;
+                case 'RACK':
+                    $scopeSql = ' AND l.rack = :sv';
+                    $arg['sv'] = $value;
+                    break;
+                case 'CATEGORY':
+                    $scopeSql = ' AND p.category_id = :sv';
+                    $arg['sv'] = (int)$value;
+                    break;
+                case 'ABC':
+                    /* Trieda A sú karty, ktoré tvoria prvých 80 % hodnoty
+                       výdaja za posledný rok – tie sa počítajú najčastejšie,
+                       lebo chyba v nich bolí najviac. Trieda sa počíta
+                       načerstvo, aby sa neudržiaval stĺpec, ktorý by
+                       postupne prestal sedieť. */
+                    $ids = self::abcProducts((int)$inv['company_id'], $value);
+                    if (!$ids) {
+                        return 0;
+                    }
+                    $scopeSql = ' AND si.product_id IN (' . implode(',', $ids) . ')';
+                    break;
+            }
+        }
+
+        $rows = DB::all(
+            'SELECT si.product_id, si.location_id, si.batch_no, si.quantity, si.avg_price, p.purchase_price
+             FROM stock_items si
+             JOIN products p ON p.id = si.product_id
+             LEFT JOIN locations l ON l.id = si.location_id
+             WHERE si.company_id = :c AND si.warehouse_id = :w
+               AND (si.quantity <> 0 OR :m = 1)' . $scopeSql,
+            $arg
+        );
+
+        $count = 0;
+        foreach ($rows as $r) {
+            $price = (float)$r['avg_price'] > 0 ? (float)$r['avg_price'] : (float)$r['purchase_price'];
+            DB::q(
+                'INSERT INTO inventory_items
+                   (inventory_id, product_id, location_id, batch_no, system_quantity, counted_quantity,
+                    difference_quantity, unit_price, difference_value, is_counted)
+                 VALUES (:i, :p, :l, :b, :sq, 0, :dq, :up, 0, 0)
+                 ON DUPLICATE KEY UPDATE system_quantity = VALUES(system_quantity), unit_price = VALUES(unit_price)',
+                ['i' => $inventoryId, 'p' => $r['product_id'], 'l' => $r['location_id'], 'b' => $r['batch_no'],
+                 'sq' => $r['quantity'], 'dq' => -(float)$r['quantity'], 'up' => $price]
+            );
+            $count++;
+        }
+
+        if ($mode === 'all') {
+            // doplní tovar bez skladovej karty
+            $missing = DB::all(
+                'SELECT p.id, p.purchase_price FROM products p
+                 WHERE p.company_id = :c AND p.is_active = 1
+                   AND NOT EXISTS (SELECT 1 FROM inventory_items ii WHERE ii.inventory_id = :i AND ii.product_id = p.id)',
+                ['c' => $inv['company_id'], 'i' => $inventoryId]
+            );
+            foreach ($missing as $m) {
+                DB::insert('inventory_items', [
+                    'inventory_id'        => $inventoryId,
+                    'product_id'          => (int)$m['id'],
+                    'location_id'         => 0,
+                    'batch_no'            => '',
+                    'system_quantity'     => 0,
+                    'counted_quantity'    => 0,
+                    'difference_quantity' => 0,
+                    'unit_price'          => (float)$m['purchase_price'],
+                    'difference_value'    => 0,
+                    'is_counted'          => 0,
+                ]);
+                $count++;
+            }
+        }
+
+        DB::q("UPDATE inventories SET status = 'COUNTING' WHERE id = :id AND status = 'OPEN'", ['id' => $inventoryId]);
+        Audit::log('INVENTORY', $inventoryId, 'GENERATE', 'Vygenerovaných ' . $count . ' inventúrnych položiek');
+        return $count;
+    }
+
+    /** Zápis nameraného množstva */
+    public static function saveCount(int $itemId, float $countedQty, int $userId, string $note = ''): void
+    {
+        $it = DB::one(
+            'SELECT ii.*, i.status FROM inventory_items ii
+             JOIN inventories i ON i.id = ii.inventory_id
+             WHERE ii.id = :id',
+            ['id' => $itemId]
+        );
+        if (!$it) {
+            throw new RuntimeException('Položka inventúry neexistuje.');
+        }
+        if (in_array($it['status'], ['CLOSED', 'CANCELLED'], true)) {
+            throw new RuntimeException('Inventúra je uzavretá.');
+        }
+        $diff = round($countedQty - (float)$it['system_quantity'], 3);
+        DB::q(
+            'UPDATE inventory_items
+             SET counted_quantity = :cq, difference_quantity = :dq, difference_value = :dv,
+                 is_counted = 1, counted_by = :u, counted_at = NOW(), note = :n
+             WHERE id = :id',
+            ['cq' => round($countedQty, 3), 'dq' => $diff, 'dv' => round($diff * (float)$it['unit_price'], 2),
+             'u' => $userId, 'n' => mb_substr($note, 0, 255), 'id' => $itemId]
+        );
+    }
+
+    /**
+     * Uzavretie inventúry – vygeneruje doklady IP (prebytok) a IM (manko)
+     * a zrealizuje ich na sklad.
+     */
+    public static function close(int $inventoryId, int $userId): array
+    {
+        DB::begin();
+        try {
+            $inv = DB::one('SELECT * FROM inventories WHERE id = :id FOR UPDATE', ['id' => $inventoryId]);
+            if (!$inv) {
+                throw new RuntimeException('Inventúra neexistuje.');
+            }
+            if ($inv['status'] === 'CLOSED') {
+                throw new RuntimeException('Inventúra je už uzavretá.');
+            }
+            if ($inv['status'] === 'CANCELLED') {
+                throw new RuntimeException('Zrušenú inventúru nemožno uzavrieť.');
+            }
+            $uncounted = (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i AND is_counted = 0', ['i' => $inventoryId]);
+            if ($uncounted > 0) {
+                throw new RuntimeException('Inventúra obsahuje ' . $uncounted . ' nezapísaných položiek. Zapíšte ich alebo použite hromadné potvrdenie.');
+            }
+
+            $companyId = (int)$inv['company_id'];
+            $whId      = (int)$inv['warehouse_id'];
+
+            /* Rozdiel sa prepočíta proti SKUTOČNEJ zásobe, nie proti
+               stavu odfotenému pri generovaní súpisu.
+            
+               Kedysi sa bral uložený `difference_quantity`, ktorý vznikol
+               pri zapisovaní počtu. Medzi vygenerovaním súpisu a jeho
+               uzavretím však sklad beží ďalej: keď sa vydalo 20 ks,
+               systém urobil manko na tých istých 20 ks a odpísal ich
+               druhýkrát. Fyzicky napočítané množstvo je to jediné, čo
+               platí – oproti nemu sa porovnáva zásoba v okamihu
+               uzávierky. Riadky zásoby sa tu zamknú, takže sa medzi
+               prepočtom a dokladmi už nepohnú. */
+            DB::all('SELECT id FROM stock_items WHERE company_id = :c AND warehouse_id = :w FOR UPDATE',
+                    ['c' => $companyId, 'w' => $whId]);
+            DB::q(
+                'UPDATE inventory_items ii
+                   LEFT JOIN stock_items si
+                          ON si.company_id = :c AND si.warehouse_id = :w
+                         AND si.product_id = ii.product_id
+                         AND si.location_id = ii.location_id
+                         AND si.batch_no = ii.batch_no
+                    SET ii.system_quantity     = COALESCE(si.quantity, 0),
+                        ii.difference_quantity = ii.counted_quantity - COALESCE(si.quantity, 0),
+                        ii.difference_value    = (ii.counted_quantity - COALESCE(si.quantity, 0))
+                                               * ii.unit_price
+                  WHERE ii.inventory_id = :i',
+                ['i' => $inventoryId, 'c' => $companyId, 'w' => $whId]
+            );
+
+            $diffs     = DB::all(
+                'SELECT ii.*, p.unit_id FROM inventory_items ii
+                 JOIN products p ON p.id = ii.product_id
+                 WHERE ii.inventory_id = :i AND ii.difference_quantity <> 0',
+                ['i' => $inventoryId]
+            );
+
+            /* Manko zablokovaného tovaru sa nedá odpísať bežným dokladom –
+               kontrola blokovania by ho zastavila s hláškou, ktorej pri
+               inventúre nikto nerozumie. Povieme to rovno a s návodom. */
+            $blk = DB::all(
+                "SELECT p.code, l.code AS loc, si.blocked_quantity, ii.counted_quantity
+                   FROM inventory_items ii
+                   JOIN stock_items si ON si.company_id = :c AND si.warehouse_id = :w
+                                      AND si.product_id = ii.product_id AND si.location_id = ii.location_id
+                                      AND si.batch_no = ii.batch_no
+                   JOIN products p ON p.id = ii.product_id
+                   LEFT JOIN locations l ON l.id = ii.location_id
+                  WHERE ii.inventory_id = :i AND ii.difference_quantity < 0
+                    AND ii.counted_quantity < si.blocked_quantity - 0.0000001",
+                ['c' => $companyId, 'w' => $whId, 'i' => $inventoryId]
+            );
+            if ($blk) {
+                $names = array_map(static fn($b) => $b['code'] . ' (' . ($b['loc'] ?: 'bez lokácie') . ', blokované '
+                    . fmt_qty($b['blocked_quantity']) . ', napočítané ' . fmt_qty($b['counted_quantity']) . ')', $blk);
+                throw new RuntimeException('Chýba tovar, ktorý je zablokovaný (karanténa/poškodené): '
+                    . implode(', ', array_slice($names, 0, 5))
+                    . '. Najprv v Sklad → Blokovaná zásoba blokovanie uvoľnite alebo odpíšte, potom inventúru uzavrite.');
+            }
+
+            $createdDocs = [];
+            foreach (['IP' => 1, 'IM' => -1] as $type => $sign) {
+                $rows = array_filter($diffs, static fn($d) => $sign > 0 ? (float)$d['difference_quantity'] > 0 : (float)$d['difference_quantity'] < 0);
+                if (!$rows) {
+                    continue;
+                }
+                $seriesId = Numbering::defaultSeriesId($companyId, $type);
+                $number   = Numbering::nextDocumentNumber($companyId, $seriesId);
+                $docId    = DB::insert('documents', [
+                    'company_id'   => $companyId,
+                    'doc_type'     => $type,
+                    'series_id'    => $seriesId,
+                    'number'       => $number,
+                    'doc_date'     => $inv['inventory_date'],
+                    'warehouse_id' => $whId,
+                    'status'       => 'DRAFT',
+                    'reference'    => 'Inventúra ' . $inv['number'],
+                    'note'         => ($type === 'IP' ? 'Inventúrny prebytok' : 'Inventúrne manko') . ' – ' . $inv['name'],
+                    'created_by'   => $userId,
+                ]);
+                $line = 1;
+                foreach ($rows as $d) {
+                    $qty = abs((float)$d['difference_quantity']);
+                    DB::insert('document_items', [
+                        'document_id' => $docId,
+                        'line_no'     => $line++,
+                        'product_id'  => (int)$d['product_id'],
+                        'location_id' => (int)$d['location_id'],
+                        'batch_no'    => (string)$d['batch_no'],
+                        'quantity'    => $qty,
+                        'unit_id'     => (int)$d['unit_id'],
+                        'unit_price'  => (float)$d['unit_price'],
+                        'line_total'  => round($qty * (float)$d['unit_price'], 2),
+                        'note'        => 'Inventúrny rozdiel',
+                    ]);
+                }
+                Stock::recalcDocument($docId);
+                $createdDocs[] = ['id' => $docId, 'number' => $number, 'type' => $type];
+            }
+
+            DB::q(
+                "UPDATE inventories SET status = 'CLOSED', closed_by = :u, closed_at = NOW(), document_id = :d WHERE id = :id",
+                ['u' => $userId, 'd' => $createdDocs[0]['id'] ?? null, 'id' => $inventoryId]
+            );
+
+            /* Doklady sa realizujú v tej istej transakcii. Kedysi sa
+               inventúra zavrela a commitla ešte pred ich realizáciou:
+               keď potom realizácia zlyhala (uzavreté obdobie, zmenená
+               zásoba), inventúra bola CLOSED, znovu sa uzavrieť nedala,
+               manko ležalo ako rozpracovaný doklad a zásoba zostala
+               neopravená. Teraz buď prejde všetko, alebo nič. */
+            $msgs = [];
+            foreach ($createdDocs as $cd) {
+                $res = Stock::postDocument((int)$cd['id'], $userId);
+                if (!$res['ok']) {
+                    throw new RuntimeException(
+                        'Doklad ' . $cd['number'] . ' sa nepodarilo realizovať: '
+                        . $res['message'] . ' Inventúra zostáva otvorená.'
+                    );
+                }
+                $msgs[] = $cd['number'] . ': realizovaný';
+            }
+
+            Audit::log('INVENTORY', $inventoryId, 'CLOSE', 'Uzavretie inventúry ' . $inv['number']);
+            DB::commit();
+            return ['ok' => true, 'message' => 'Inventúra uzavretá. ' . ($msgs ? implode('; ', $msgs) : 'Bez rozdielov.')];
+        } catch (Throwable $e) {
+            DB::rollback();
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+}

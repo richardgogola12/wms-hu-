@@ -1,0 +1,39 @@
+<?php if (is_fragment()): ?>
+  </div><?php /* .hx-frag */ ?>
+<?php return; endif; ?>
+  </main>
+</div>
+
+<!-- ================= VÝBER PRACOVNÉHO SKLADU ================= -->
+<?php
+/* Okno sa plní až po otvorení (cez api&act=warehouses), aby sa zoznam
+   skladov aj so stavmi nepočítal na každej stránke nanovo. */
+?>
+<div class="hx-modal" id="hxWarehouseModal" hidden>
+  <div class="hx-modal-box" style="width:min(820px,94vw)">
+    <div class="hx-modal-head">
+      <i class="fa-solid fa-warehouse"></i> Výber pracovného skladu
+      <button type="button" class="hx-modal-x" data-modal-close title="Zavrieť (Esc)">&times;</button>
+    </div>
+    <div class="hx-modal-body">
+      <p class="text-muted" style="font-size:12px;margin:0 0 8px">
+        Zvolený sklad platí pre celý systém – stav, doklady, inventúry aj objednávky
+        sa ním zúžia. Voľba sa zapamätá aj na ďalšie prihlásenie.
+      </p>
+      <div id="hxWhList">
+        <div class="text-muted" style="padding:12px">Načítavam sklady…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/select.js"></script>
+<script src="assets/js/sheet.js"></script>
+<script src="assets/js/warehouse.js"></script>
+<script src="assets/js/modal.js"></script>
+<script src="assets/js/gridfilter.js"></script>
+<script src="assets/js/grid.js"></script>
+</body>
+</html>
