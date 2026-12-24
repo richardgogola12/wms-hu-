@@ -1,0 +1,214 @@
+/* =====================================================================
+   RGA WMS Skener – webová verzia.
+   Rovnaký vzhľad ako aplikácia pre Android: veľké prvky pre prácu
+   jednou rukou a v rukaviciach, tmavomodrá hlavička, žltá značka.
+   ===================================================================== */
+:root {
+  --ink: #16324F;
+  --ink2: #24496F;
+  --mark: #F3C316;
+  --mark-ink: #2A2200;
+  --bg: #F2F4F6;
+  --line: #D6DCE2;
+  --muted: #5F6F7F;
+  --ok: #1D7A46;
+  --ok-bg: #E6F4EA;
+  --bad: #B42318;
+  --bad-bg: #FDECEA;
+  --warn-bg: #FFF4D6;
+  --back: #E8690B;
+  --dlg-btn: #C99A00;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+  font-family: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  overscroll-behavior: none;
+}
+
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 720px; margin: 0 auto;
+  background: var(--bg); }
+
+/* ---------- hlavička ---------- */
+.sk-head { display: flex; align-items: center; min-height: 64px; padding: 8px 14px 8px 6px;
+  background: var(--ink); color: #fff; flex: none; }
+.sk-back { width: 56px; height: 56px; border: 0; border-radius: 12px; background: transparent; color: #fff;
+  font-size: 30px; font-weight: 700; cursor: pointer; flex: none; }
+.sk-back:active { background: rgba(255,255,255,.15); }
+.sk-sp { width: 8px; flex: none; }
+.sk-tbox { flex: 1; min-width: 0; padding-left: 4px; }
+.sk-title { font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-sub { font-size: 14px; color: #C9D5E2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-sub:empty { display: none; }
+
+/* ---------- priebeh ---------- */
+.sk-busy { height: 4px; flex: none; position: relative; overflow: hidden; visibility: hidden; }
+.sk-busy.on { visibility: visible; }
+.sk-busy::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--mark);
+  animation: sk-busy 1s linear infinite; }
+@keyframes sk-busy { from { left: -40%; } to { left: 100%; } }
+
+/* ---------- obsah ---------- */
+.sk-body { flex: 1; overflow-y: auto; padding: 12px 14px 16px; -webkit-overflow-scrolling: touch; }
+.sk-msg { flex: none; padding: 12px 16px; font-size: 18px; font-weight: 700; display: none; cursor: pointer;
+  white-space: pre-line; }
+.sk-msg.on { display: block; }
+.sk-bottom { flex: none; padding: 0 14px 12px; }
+.sk-bottom:empty { padding: 0; }
+
+.sk-section { font-size: 15px; font-weight: 700; color: var(--muted); padding: 10px 0 6px 2px; }
+.sk-empty { font-size: 17px; color: var(--muted); text-align: center; padding: 18px 4px; white-space: pre-line; }
+.sk-note { font-size: 16px; color: var(--muted); padding: 0 0 10px 2px; }
+
+/* ---------- tlačidlá ---------- */
+.sk-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 68px;
+  margin-top: 10px; padding: 0 12px; border-radius: 16px; border: 0; font: inherit; font-size: 20px;
+  font-weight: 700; cursor: pointer; background: var(--ink); color: #fff; text-align: center; }
+.sk-btn.sec { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
+.sk-btn.ok { background: var(--ok); color: #fff; }
+.sk-btn.small { min-height: 56px; font-size: 16px; }
+.sk-btn:active { filter: brightness(.88); }
+.sk-pair { display: flex; gap: 10px; margin-top: 10px; }
+.sk-pair .sk-btn { margin-top: 0; }
+.sk-chips { display: flex; gap: 6px; margin-bottom: 10px; }
+.sk-chips .sk-btn { margin: 0; min-height: 56px; font-size: 16px; }
+
+/* ---------- pole na sken ---------- */
+.sk-scanrow { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+.sk-field { width: 100%; height: 64px; border-radius: 14px; border: 1.5px solid var(--ink); background: #fff;
+  color: var(--ink); padding: 0 14px; font-size: 21px; font-family: ui-monospace, "Roboto Mono", Menlo, monospace;
+  outline: none; }
+.sk-field::placeholder { color: #8A96A3; }
+.sk-field:focus { border-width: 2px; }
+.sk-field.num { font-size: 30px; text-align: center; font-family: inherit; }
+.sk-scanrow .sk-field { flex: 1; min-width: 0; }
+.sk-sq { width: 64px; height: 64px; flex: none; border-radius: 14px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink); font-size: 28px; font-weight: 700; cursor: pointer; display: flex; align-items: center;
+  justify-content: center; padding: 0; }
+.sk-sq.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.sk-sq:active { filter: brightness(.88); }
+.sk-sq svg { width: 30px; height: 30px; }
+
+/* ---------- pruh kroku / regálu ---------- */
+.sk-bar { padding: 12px 14px; border-radius: 12px; font-size: 19px; font-weight: 700; margin-bottom: 10px;
+  cursor: default; }
+.sk-bar.click { cursor: pointer; }
+.sk-bar.mark { background: var(--mark); color: var(--mark-ink); }
+.sk-bar.back { background: var(--back); color: #fff; }
+.sk-bar.ink { background: var(--ink); color: #fff; }
+.sk-bar.idle { background: #E6EBF0; color: var(--muted); }
+
+/* ---------- karty ---------- */
+.sk-card { display: block; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--line);
+  border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; font: inherit; color: var(--ink); cursor: pointer; }
+.sk-card:active { filter: brightness(.94); }
+.sk-card.ok { background: var(--ok-bg); border-color: var(--ok); }
+.sk-card.part { background: var(--warn-bg); }
+.sk-card.mark { background: var(--mark); }
+.sk-card.loc { background: var(--warn-bg); }
+.sk-card.busy { border-color: var(--back); }
+.sk-card.tall { min-height: 76px; }
+.sk-row { display: flex; gap: 10px; align-items: center; }
+.sk-row > .l { flex: 1; min-width: 0; }
+.sk-row > .r { text-align: right; font-weight: 700; white-space: nowrap; }
+.t22 { font-size: 22px; font-weight: 700; }
+.t21 { font-size: 21px; font-weight: 700; }
+.t20 { font-size: 20px; font-weight: 700; }
+.t19 { font-size: 19px; font-weight: 700; }
+.t18 { font-size: 18px; font-weight: 700; }
+.t17 { font-size: 17px; }
+.t16 { font-size: 16px; }
+.t15 { font-size: 15px; }
+.t14 { font-size: 14px; }
+.t13 { font-size: 13px; }
+.mut { color: var(--muted); }
+.okc { color: var(--ok); }
+.backc { color: var(--back); }
+.b { font-weight: 700; }
+
+/* ---------- menu ---------- */
+.sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sk-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 150px;
+  padding: 12px 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 18px; cursor: pointer;
+  font: inherit; color: var(--ink); text-align: center; }
+.sk-tile:active { filter: brightness(.92); }
+.sk-tile .n { width: 44px; height: 44px; border-radius: 22px; background: var(--mark); color: var(--ink);
+  font-size: 22px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+.sk-tile .lb { font-size: 21px; font-weight: 700; }
+.sk-tile .sb { font-size: 14px; color: var(--muted); }
+.sk-tile.accent { background: var(--back); border-color: var(--back); color: #fff; }
+.sk-tile.accent .n { background: rgba(255,255,255,.2); color: #fff; }
+.sk-tile.accent .sb { color: #fff; }
+
+.sk-logo { display: block; width: 84px; height: 84px; margin: 12px auto; border-radius: 18px; }
+
+/* ---------- dialógy (ako na Androide) ---------- */
+.sk-ov { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: flex; align-items: center;
+  justify-content: center; padding: 16px; }
+.sk-dlg { background: #fff; border-radius: 6px; width: 100%; max-width: 560px; max-height: calc(100% - 20px);
+  display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.sk-dlg-t { font-size: 24px; font-weight: 500; padding: 22px 24px 8px; color: #1b1b1b; }
+.sk-dlg-c { padding: 4px 16px 0; overflow-y: auto; flex: 1; }
+.sk-dlg-m { font-size: 18px; padding: 4px 8px 8px; color: #333; white-space: pre-line; }
+.sk-dlg-info { font-size: 17px; color: var(--muted); padding: 0 2px 12px; white-space: pre-line; }
+.sk-dlg-b { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; padding: 12px 14px 12px; }
+.sk-dlg-b button { border: 0; background: transparent; color: var(--dlg-btn); font: inherit; font-size: 17px;
+  font-weight: 500; text-transform: uppercase; padding: 12px 10px; border-radius: 4px; cursor: pointer; }
+.sk-dlg-b button:active { background: #f3ecd2; }
+.sk-dlg-b .sp { flex: 1; }
+.sk-list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; font: inherit;
+  font-size: 19px; padding: 16px 10px; color: #1b1b1b; cursor: pointer; border-radius: 4px; }
+.sk-list button:active { background: #eef1f4; }
+
+.sk-qty { display: flex; gap: 8px; align-items: center; }
+.sk-qty .sk-field { flex: 1; min-width: 0; height: 68px; }
+.sk-qty .pm { width: 72px; height: 68px; flex: none; border-radius: 16px; border: 1.5px solid var(--line);
+  background: #fff; color: var(--ink); font-size: 30px; font-weight: 700; cursor: pointer; }
+
+.sk-tabs { display: flex; gap: 8px; }
+.sk-tabs button { flex: 1; height: 54px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.sk-tabs button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.sk-man-list { height: 300px; overflow-y: auto; }
+.sk-hint { font-size: 15px; color: var(--muted); padding: 8px 0 4px; }
+
+/* ---------- nastavenia ---------- */
+.sk-switch { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 18px; cursor: pointer; }
+.sk-switch input { width: 26px; height: 26px; accent-color: var(--ink); flex: none; }
+.sk-range { width: 100%; accent-color: var(--ink); height: 40px; }
+.sk-link { color: var(--ink); font-weight: 700; }
+
+/* ---------- kamera v bubline ---------- */
+.sk-bub { position: fixed; z-index: 40; background: #000; border: 3px solid var(--ink); border-radius: 18px;
+  overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.35); touch-action: none; user-select: none; }
+.sk-bub video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.sk-bub .aim { position: absolute; left: 16px; right: 16px; top: 50%; height: 2px; background: rgba(232,105,11,.8);
+  pointer-events: none; }
+.sk-bub .hit { position: absolute; inset: 0; border: 6px solid #2EC26A; border-radius: 14px; display: none;
+  pointer-events: none; }
+.sk-bub .hit.on { display: block; }
+.sk-bub .cb { position: absolute; width: 46px; height: 46px; border-radius: 23px; border: 0;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 22px; display: flex; align-items: center;
+  justify-content: center; cursor: pointer; padding: 0; touch-action: none; }
+.sk-bub .cb.on { color: var(--mark); }
+.sk-bub .tl { top: 6px; left: 6px; }
+.sk-bub .tr { top: 6px; right: 6px; font-size: 26px; }
+.sk-bub .bl { bottom: 4px; left: 4px; }
+.sk-bub .br { bottom: 4px; right: 4px; cursor: nwse-resize; }
+.sk-bub .perm { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: var(--ink);
+  color: #fff; border: 0; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 17px; font-weight: 700;
+  cursor: pointer; max-width: 90%; text-align: center; }
+.sk-mini { position: fixed; z-index: 40; width: 64px; height: 64px; border-radius: 32px; background: var(--ink);
+  border: 3px solid var(--mark); color: #fff; font-size: 26px; display: flex; align-items: center;
+  justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); touch-action: none; cursor: pointer;
+  user-select: none; }
+
+.sk-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(40,40,40,.92);
+  color: #fff; padding: 12px 18px; border-radius: 22px; font-size: 16px; z-index: 60; max-width: 90%;
+  text-align: center; pointer-events: none; }
+
+@media (min-width: 721px) {
+  #app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+}

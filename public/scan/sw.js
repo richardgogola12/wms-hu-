@@ -10,10 +10,12 @@
    Skeny vzniknuté počas výpadku drží fronta v scan.js (localStorage)
    a odošlú sa po obnovení spojenia.
    ===================================================================== */
-const CACHE = 'rga-wms-terminal-v2';
+const CACHE = 'rga-wms-terminal-v3';
 const SHELL = [
   'assets/scan.css',
   'assets/scan.js',
+  'assets/skener.css',
+  'assets/skener.js',
   'assets/icon-192.png',
   'assets/icon-512.png',
   'manifest.webmanifest'
@@ -42,6 +44,7 @@ self.addEventListener('fetch', (e) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (/\/(api|app)\.php$/.test(url.pathname)) return;   /* údaje vždy priamo zo servera */
 
   const isAsset = /\.(css|js|png|webmanifest)$/.test(url.pathname);
 

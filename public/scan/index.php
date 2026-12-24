@@ -2,6 +2,13 @@
 declare(strict_types=1);
 require __DIR__ . '/_boot.php';
 
+/* Skener – rovnaký ako aplikácia pre Android (prihlasuje sa sám cez api.php).
+   Klasický terminál ostáva na index.php?p=… */
+if (!isset($_GET['p']) && !isset($_GET['switch_company'])) {
+    require __DIR__ . '/skener.php';
+    exit;
+}
+
 if (!Auth::check()) {
     header('Location: login.php');
     exit;

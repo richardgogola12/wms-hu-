@@ -296,7 +296,7 @@ function ribbon_context(string $page, array $ctx): ?array
                     ['copy', 'Prehľad všetkých typov', url('documents'), 'small', null],
                 ]],
                 ['Prenos', [
-                    ['barcode', "Otvoriť\nterminál", 'scan/index.php', 'big', null],
+                    ['barcode', "Otvoriť\nskener", 'scan/index.php', 'big', null],
                     ['right-left', 'Prevodka medzi skladmi', url('documents', ['type' => 'PP']), 'small', 'doc.transfer.view'],
                 ]],
                 ['Súvisiace', [
@@ -409,7 +409,7 @@ function ribbon_context(string $page, array $ctx): ?array
         case 'inventory_form':
             return ['Inventúra', [
                 ['Počítanie', [
-                    ['barcode', "Počítanie\nv hale", 'scan/index.php?p=inv', 'big', null],
+                    ['barcode', "Počítanie\nv hale", 'scan/index.php', 'big', null],
                 ]],
                 ['Súvisiace', [
                     ['boxes-stacked', "Stav\nskladu", url('stock'), 'big', 'stock.view'],
