@@ -2,8 +2,8 @@
 # „android-v<číslo>“. Server (scan/app.php) si najnovšie vydanie nájde
 # a aplikácie v skeneroch sa podľa neho samy aktualizujú.
 #
-# Podpis: v nastaveniach repozitára (Settings → Secrets and variables →
-# Actions) musia byť dve tajomstvá:
+# Podpis: prednostne z tajomstiev repozitára (Settings → Secrets and
+# variables → Actions), inak kľúčom z android/keystore/:
 #   ANDROID_KEYSTORE_BASE64    – podpisový kľúč (súbor .jks v base64)
 #   ANDROID_KEYSTORE_PASSWORD  – heslo ku kľúču
 # Bez nich sa aplikácia len skúšobne zostaví (bez zverejnenia) – aktualizácia
@@ -49,8 +49,13 @@ jobs:
             echo "RGA_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "RGA_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
             echo "SIGNED=1" >> "$GITHUB_ENV"
+          elif [ -f android/keystore/rga-wms-skener.jks ] && [ -f android/keystore/password.txt ]; then
+            # kľúč uložený v repozitári (na želanie vlastníka)
+            echo "RGA_KEYSTORE=$GITHUB_WORKSPACE/android/keystore/rga-wms-skener.jks" >> "$GITHUB_ENV"
+            echo "RGA_KEYSTORE_PASSWORD=$(tr -d '\r\n' < android/keystore/password.txt)" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
           else
-            echo "::warning::Chýba podpisový kľúč (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD) – zostavuje sa len skúšobná verzia."
+            echo "::warning::Chýba podpisový kľúč – zostavuje sa len skúšobná verzia."
             echo "SIGNED=0" >> "$GITHUB_ENV"
           fi
 
