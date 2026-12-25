@@ -2570,6 +2570,7 @@ INSERT IGNORE INTO `permissions` (`code`,`name`,`module`) VALUES
 ('doc.out.edit','Výdajky - vytváranie a editácia','Doklady'),
 ('doc.out.post','Výdajky - realizácia na sklad','Doklady'),
 ('doc.out.cancel','Výdajky - storno','Doklady'),
+('scan.doc_items','Skener – pridávanie tovaru na príjemku a výdajku','Doklady'),
 ('doc.transfer.view','Prevodky - zobrazenie','Doklady'),
 ('doc.transfer.edit','Prevodky - vytváranie a editácia','Doklady'),
 ('doc.transfer.post','Prevodky - realizácia na sklad','Doklady'),

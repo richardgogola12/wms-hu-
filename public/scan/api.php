@@ -257,10 +257,37 @@ $foundHint = static function (int $invId, int $pid, int $locId): string {
 $blindInv = static fn(int $invId): bool =>
     (int)DB::val('SELECT is_blind FROM inventories WHERE id = :i', ['i' => $invId], 0) === 1;
 
-$taskOut = static function (array $doc) use ($cid, $whId): array {
+/* Pridávanie tovaru na príjemku / výdajku zo skenera (právo scan.doc_items).
+   Hlavičku dokladu založí kancelária, skladník naskenuje tovar a zadá
+   množstvo – riadok vznikne sám. Takýto riadok má množstvo vždy rovné
+   naskenovanému a v poznámke značku SCAN_ADDED. */
+const SCAN_ADDED = 'Pridané v skeneri';
+$canAdd = static function (array $doc): bool {
+    return Auth::can('scan.doc_items') && in_array(doc_type_dir((string)$doc['doc_type']), ['in', 'out'], true);
+};
+$isAdded = static fn(array $item): bool => (string)$item['note'] === SCAN_ADDED;
+/** Riadok pridaný skenerom pre tovar (a regál); keď nie je, založí sa prázdny. */
+$addedLine = static function (int $docId, string $type, int $pid, int $locId, bool $create = true): int {
+    $id = (int)DB::val('SELECT id FROM document_items WHERE document_id = :d AND product_id = :p AND note = :n
+                          AND location_id = :l ORDER BY id LIMIT 1',
+                       ['d' => $docId, 'p' => $pid, 'n' => SCAN_ADDED, 'l' => $locId], 0);
+    if ($id || !$create) {
+        return $id;
+    }
+    $p = DB::one('SELECT unit_id, vat_rate, purchase_price, sale_price FROM products WHERE id = :i', ['i' => $pid]);
+    $lineNo = (int)DB::val('SELECT COALESCE(MAX(line_no),0)+1 FROM document_items WHERE document_id = :d', ['d' => $docId], 1);
+    return (int)DB::insert('document_items', [
+        'document_id' => $docId, 'line_no' => $lineNo, 'product_id' => $pid, 'location_id' => $locId,
+        'quantity' => 0, 'unit_id' => (int)$p['unit_id'], 'vat_rate' => (float)$p['vat_rate'],
+        'unit_price' => doc_type_dir($type) === 'in' ? (float)$p['purchase_price'] : (float)$p['sale_price'],
+        'line_total' => 0, 'note' => SCAN_ADDED, 'picked_quantity' => 0,
+    ]);
+};
+
+$taskOut = static function (array $doc) use ($cid, $whId, $canAdd): array {
     $lines = DB::all(
         'SELECT di.id, di.product_id, di.location_id, di.target_location_id, di.batch_no, di.quantity,
-                di.picked_quantity, p.code AS product_code, p.name AS product_name, p.ean,
+                di.picked_quantity, di.note, p.code AS product_code, p.name AS product_name, p.ean,
                 u.code AS unit_code, l.code AS loc_code, tl.code AS target_code
            FROM document_items di
            JOIN products p ON p.id = di.product_id
@@ -310,7 +337,7 @@ $taskOut = static function (array $doc) use ($cid, $whId): array {
             'qty' => api_num($l['quantity']), 'picked' => api_num($l['picked_quantity']),
             'location_id' => (int)$l['location_id'], 'loc' => (string)($l['loc_code'] ?? ''),
             'target' => (string)($l['target_code'] ?? ''), 'batch' => (string)$l['batch_no'],
-            'suggest' => '', 'suggest_why' => '',
+            'suggest' => '', 'suggest_why' => '', 'added' => (string)$l['note'] === SCAN_ADDED,
         ];
         if ((int)$l['location_id'] === 0 && (float)$l['picked_quantity'] < (float)$l['quantity']) {
             [$sc, $sw] = $suggest((int)$l['product_id'], (float)$l['quantity'] - (float)$l['picked_quantity']);
@@ -344,6 +371,7 @@ $taskOut = static function (array $doc) use ($cid, $whId): array {
         'number' => (string)$doc['number'], 'date' => fmt_date((string)$doc['doc_date']),
         'partner' => (string)($doc['partner_name'] ?? ''), 'note' => (string)($doc['note'] ?? ''),
         'progress' => $plan > 0 ? (int)floor($done / $plan * 100) : 0,
+        'can_add' => $canAdd($doc),
         'lines' => $out,
     ];
 };
@@ -428,11 +456,34 @@ switch ($a) {
                            AND picked_quantity < quantity ORDER BY line_no', ['d' => $docId, 'p' => (int)$prod['id']]);
         $any = (int)DB::val('SELECT COUNT(*) FROM document_items WHERE document_id = :d AND product_id = :p',
                             ['d' => $docId, 'p' => (int)$prod['id']], 0);
-        if (!$any) {
-            api_err((string)$prod['code'] . ' – ' . (string)$prod['name'] . ' nie je na tomto doklade.', 'notondoc');
-        }
         if (!$open) {
-            api_err((string)$prod['code'] . ' je už na doklade kompletne vybavený.', 'done');
+            /* tovar, ktorý na doklade nie je (alebo len ako už pridaný skenerom) */
+            $added = (int)DB::val('SELECT COUNT(*) FROM document_items WHERE document_id = :d AND product_id = :p
+                                     AND note = :n', ['d' => $docId, 'p' => (int)$prod['id'], 'n' => SCAN_ADDED], 0);
+            if ($any && !$added) {
+                api_err((string)$prod['code'] . ' je už na doklade kompletne vybavený.', 'done');
+            }
+            if (!$canAdd($doc)) {
+                api_err((string)$prod['code'] . ' – ' . (string)$prod['name'] . ' nie je na tomto doklade.'
+                        . (in_array(doc_type_dir($type), ['in', 'out'], true)
+                           ? ' Na pridávanie tovaru na doklad nemáte právo.' : ''), 'notondoc');
+            }
+            if (doc_type_dir($type) === 'out' && scan_on_hand((int)$prod['id']) <= 0.0000001) {
+                api_err((string)$prod['code'] . ' – na sklade nie je žiadna zásoba, vydať sa nedá.', 'stock');
+            }
+            $locId = post_int('location_id');
+            if ($locId > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w AND is_active = 1',
+                                            ['i' => $locId, 'w' => $whId], 0)) {
+                $locId = 0;
+            }
+            $lineId = $locId > 0 ? 0 : (int)DB::val('SELECT id FROM document_items WHERE document_id = :d AND product_id = :p
+                                                        AND note = :n ORDER BY picked_at DESC, id DESC LIMIT 1',
+                                                       ['d' => $docId, 'p' => (int)$prod['id'], 'n' => SCAN_ADDED], 0);
+            $lineId = $lineId ?: $addedLine($docId, $type, (int)$prod['id'], $locId);
+            api_out(['ok' => true, 'kind' => 'product', 'product_id' => (int)$prod['id'], 'code' => (string)$prod['code'],
+                     'pack' => (float)($prod['scanned_factor'] ?? 0), 'pack_unit' => (string)($prod['scanned_unit'] ?? ''),
+                     'item_ids' => [$lineId], 'added' => true,
+                     'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
         }
         api_out(['ok' => true, 'kind' => 'product', 'product_id' => (int)$prod['id'], 'code' => (string)$prod['code'],
                  'pack' => (float)($prod['scanned_factor'] ?? 0), 'pack_unit' => (string)($prod['scanned_unit'] ?? ''),
@@ -488,7 +539,33 @@ switch ($a) {
                                           ['i' => $newLoc, 'w' => $whId])) {
             api_err('Regál nepatrí tomuto skladu alebo je vyradený.', 'location');
         }
-        $planned   = (float)$item['quantity'];
+        /* riadok pridaný skenerom: množstvo = naskenované; iný regál = ďalší riadok */
+        $free = $isAdded($item);
+        if ($free && $mode === 'add' && $newLoc !== (int)$item['location_id']) {
+            if ($qty <= 0) {
+                api_err('Zadajte množstvo väčšie ako 0.');
+            }
+            $hasPicked = (float)$item['picked_quantity'] > 0;
+            $other = $addedLine($docId, $type, (int)$item['product_id'], $newLoc, $hasPicked);
+            if (!$other) {      // prázdny riadok sa len presunie na regál
+                DB::q('UPDATE document_items SET location_id = :l WHERE id = :i', ['l' => $newLoc, 'i' => $itemId]);
+                $other = $itemId;
+            } elseif (!$hasPicked && $other !== $itemId) {   // na tom regáli už riadok je – prázdny sa zruší
+                DB::q('DELETE FROM document_items WHERE id = :i', ['i' => $itemId]);
+            }
+            $item = DB::one('SELECT di.*, p.code AS product_code, u.code AS unit_code FROM document_items di
+                               JOIN products p ON p.id = di.product_id JOIN units u ON u.id = di.unit_id
+                              WHERE di.id = :i', ['i' => $other]);
+            $itemId = $other;
+            $new = round((float)$item['picked_quantity'] + $qty, 3);
+        }
+        if ($free && $new <= 0.0000001) {
+            DB::q('DELETE FROM document_items WHERE id = :i', ['i' => $itemId]);
+            Stock::recalcDocument($docId);
+            api_out(['ok' => true, 'message' => $item['product_code'] . ' odobraté z dokladu.',
+                     'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
+        }
+        $planned   = $free ? $new : (float)$item['quantity'];
         $remaining = max(0, $planned - (float)$item['picked_quantity']);
         $addQty    = $mode === 'set' ? max(0, $new - (float)$item['picked_quantity']) : $qty;
         /* výdaj: na regáli, odkiaľ sa berie, musí tovar naozaj byť */
@@ -507,7 +584,7 @@ switch ($a) {
             }
         }
         /* časť na inú lokáciu = nový riadok, zvyšok zostane */
-        if ($addQty > 0 && $addQty < $remaining - 0.0000001 && $newLoc !== (int)$item['location_id']) {
+        if (!$free && $addQty > 0 && $addQty < $remaining - 0.0000001 && $newLoc !== (int)$item['location_id']) {
             DB::begin();
             try {
                 $lineNo = (int)DB::val('SELECT COALESCE(MAX(line_no),0)+1 FROM document_items WHERE document_id = :d',
@@ -539,6 +616,13 @@ switch ($a) {
         }
         DB::q('UPDATE document_items SET picked_quantity = :q, picked_by = :u, picked_at = NOW() WHERE id = :i',
               ['q' => $new, 'u' => $uid, 'i' => $itemId]);
+        if ($free) {
+            DB::q('UPDATE document_items SET quantity = :q, line_total = :t WHERE id = :i',
+                  ['q' => $new, 't' => round($new * (float)$item['unit_price'], 2), 'i' => $itemId]);
+            Stock::recalcDocument($docId);
+            api_out(['ok' => true, 'message' => $item['product_code'] . ': na doklade ' . fmt_qty($new) . ' ' . $item['unit_code'],
+                     'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
+        }
         $msg = $new > $planned + 0.0000001
             ? $item['product_code'] . ': o ' . fmt_qty($new - $planned) . ' viac, než je na doklade.'
             : (abs($new - $planned) < 0.0000001 ? $item['product_code'] . ' vybavené.'
@@ -548,6 +632,11 @@ switch ($a) {
 
     case 'task_reset':
         $doc = $loadTask(post_int('id'));
+        if (DB::q('DELETE FROM document_items WHERE id = :i AND document_id = :d AND note = :n',
+                  ['i' => post_int('item_id'), 'd' => (int)$doc['id'], 'n' => SCAN_ADDED])->rowCount()) {
+            Stock::recalcDocument((int)$doc['id']);
+            api_out(['ok' => true, 'task' => $taskOut($doc)]);
+        }
         DB::q('UPDATE document_items SET picked_quantity = 0, picked_by = NULL, picked_at = NULL
                 WHERE id = :i AND document_id = :d', ['i' => post_int('item_id'), 'd' => (int)$doc['id']]);
         api_out(['ok' => true, 'task' => $taskOut($doc)]);
@@ -556,6 +645,8 @@ switch ($a) {
         $doc   = $loadTask(post_int('id'));
         $docId = (int)$doc['id'];
         $type  = (string)$doc['doc_type'];
+        DB::q('DELETE FROM document_items WHERE document_id = :d AND note = :n AND picked_quantity <= 0',
+              ['d' => $docId, 'n' => SCAN_ADDED]);
         $lines = DB::all('SELECT * FROM document_items WHERE document_id = :d', ['d' => $docId]);
         if (!$lines) {
             api_err('Doklad neobsahuje položky.');
@@ -686,12 +777,31 @@ switch ($a) {
             if (!$doc) {
                 api_err('Doklad nie je dostupný.');
             }
-            $pWhere .= ' AND p.id IN (SELECT product_id FROM document_items WHERE document_id = :d)';
+            if ($canAdd($doc)) {
+                // smie pridávať: doklad najprv, potom ostatné (pri výdaji len tovar so zásobou)
+                $pOrder = '(p.id IN (SELECT product_id FROM document_items WHERE document_id = :d)) DESC, ';
+                if (doc_type_dir((string)$doc['doc_type']) === 'out') {
+                    $pWhere .= ' AND (p.id IN (SELECT product_id FROM document_items WHERE document_id = :dd)
+                                 OR p.id IN (SELECT product_id FROM stock_items WHERE company_id = :sc AND warehouse_id = :sw
+                                             AND quantity > 0))';
+                    $pPar['dd'] = $ctxId;
+                    $pPar['sc'] = $cid;
+                    $pPar['sw'] = $whId;
+                }
+            } else {
+                $pWhere .= ' AND p.id IN (SELECT product_id FROM document_items WHERE document_id = :d)';
+            }
             $pPar['d'] = $ctxId;
             $docLocs = '(SELECT location_id FROM document_items WHERE document_id = :d2
                          UNION SELECT target_location_id FROM document_items WHERE document_id = :d3)';
             if (doc_type_dir((string)$doc['doc_type']) === 'in') {
                 $lOrder = '(l.id IN ' . $docLocs . ') DESC, ';   // pri príjme sa ukladá kamkoľvek
+            } elseif ($canAdd($doc)) {
+                $lOrder = '(l.id IN ' . $docLocs . ') DESC, ';
+                $lWhere .= ' AND (l.id IN ' . $docLocs . ' OR l.id IN (SELECT location_id FROM stock_items
+                              WHERE company_id = :lc AND warehouse_id = :lw AND quantity > 0))';
+                $lPar['lc'] = $cid;
+                $lPar['lw'] = $whId;
             } else {
                 $lWhere .= ' AND l.id IN ' . $docLocs;
             }

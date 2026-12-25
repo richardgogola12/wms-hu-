@@ -86,8 +86,9 @@
 <li class="t-section"><a href="#trasa-pri-výdaji">14.4 Trasa pri výdaji</a></li>
 <li class="t-section"><a href="#zadanie-množstva">14.5 Zadanie množstva</a></li>
 <li class="t-section"><a href="#oprava-naskenovaného">14.6 Oprava naskenovaného</a></li>
-<li class="t-section"><a href="#ukončenie-dokladu">14.7 Ukončenie dokladu</a></li>
-<li class="t-section"><a href="#čo-skener-kontroluje">14.8 Čo skener kontroluje</a></li>
+<li class="t-section"><a href="#pridávanie-tovaru-na-doklad-zo-skenera">14.7 Pridávanie tovaru na doklad zo skenera</a></li>
+<li class="t-section"><a href="#ukončenie-dokladu">14.8 Ukončenie dokladu</a></li>
+<li class="t-section"><a href="#čo-skener-kontroluje">14.9 Čo skener kontroluje</a></li>
 <li class="t-chapter"><a href="#zmena-umiestnenia">15. Zmena umiestnenia</a></li>
 <li class="t-chapter"><a href="#kontrola">16. Kontrola</a></li>
 <li class="t-chapter"><a href="#inventúra-v-skeneri">17. Inventúra v skeneri</a></li>
@@ -1400,20 +1401,35 @@ Rezervuje: VY2026-00042.</code></pre>
 <td><em>Vynulovať riadok</em></td>
 <td>naskenované na riadku sa zruší (po potvrdení)</td>
 </tr>
+<tr class="even">
+<td><em>Odobrať z dokladu</em></td>
+<td>len pri riadku pridanom skenerom – riadok sa vymaže</td>
+</tr>
 </tbody>
 </table>
-<h2 id="ukončenie-dokladu">14.7 Ukončenie dokladu</h2>
+<h2 id="pridávanie-tovaru-na-doklad-zo-skenera">14.7 Pridávanie tovaru na doklad zo skenera</h2>
+<p>Keď kancelária pripraví len <strong>hlavičku</strong> príjemky alebo výdajky (dodávateľ či odberateľ, dátum, poznámka) bez položiek, skladník ich doplní skenerom. Potrebuje na to právo <strong>Skener – pridávanie tovaru na príjemku a výdajku</strong> (<code>scan.doc_items</code>, modul <em>Doklady</em>). Správca ho zaškrtne pri role (<em>Správa → Roly a práva</em>) a používateľ ho dostane cez svoju rolu.</p>
+<ol type="1">
+<li>V kancelárii založte doklad – stačí hlavička, uložte ho. Zostane <em>Rozpracovaný</em> a v skeneri sa ukáže v zozname dokladov.</li>
+<li>V skeneri otvorte doklad. Prázdny doklad píše <em>Naskenujte tovar a zadajte množstvo – pridá sa na doklad.</em></li>
+<li>Pri príjme naskenujte <strong>regál</strong>, pri výdaji regál podľa potreby.</li>
+<li>Naskenujte <strong>tovar</strong> a zadajte množstvo. Na doklade vznikne riadok označený <em>＋ pridané skenerom</em>. Ďalší sken toho istého tovaru množstvo pripočíta; na inom regáli vznikne nový riadok.</li>
+<li><strong>Ukončiť doklad</strong> – doklad sa zrealizuje, alebo sa odovzdá vedúcemu (podľa práv, ako v kapitole 14.8).</li>
+</ol>
+<p>Pri pridávaní platí všetko z kapitoly 14.9: tovar musí existovať a byť aktívny, pri výdaji musí byť na sklade (a na naskenovanom regáli) dosť zásoby. Cena na riadku sa vezme z karty (nákupná pri príjme, predajná pri výdaji), DPH a jednotka tiež – kancelária ich môže pred realizáciou upraviť.</p>
+<p>Na doklade, ktorý už položky má, sa dá právom pridať aj tovar, ktorý na ňom nie je. Bez práva skener hlási <em>Tovar X na doklade nie je. Na pridávanie tovaru na doklad nemáte právo.</em> Pri ručnom zadaní (⌨) sa s právom hľadá v celom tovare (pri výdaji v tovare so zásobou), tovar z dokladu je prvý.</p>
+<h2 id="ukončenie-dokladu">14.8 Ukončenie dokladu</h2>
 <p>Tlačidlo <strong>Ukončiť doklad</strong> dole. Keď nie je všetko naskenované, skener sa opýta: <em>Pokračovať v skenovaní</em>, alebo <em>Ukončiť s naskenovaným</em> – vtedy sa množstvá na doklade prispôsobia skutočnosti a nenaskenované riadky sa odstránia.</p>
 <p>Čo sa stane potom, závisí od práv skladníka:</p>
 <ul>
 <li>smie realizovať doklady → doklad sa <strong>rovno zrealizuje</strong> a zásoby sa zmenia,</li>
 <li>nesmie → doklad sa <strong>odovzdá vedúcemu</strong> v stave <em>Potvrdený</em> a tovar sa rezervuje; zrealizuje ho kancelária.</li>
 </ul>
-<h2 id="čo-skener-kontroluje">14.8 Čo skener kontroluje</h2>
+<h2 id="čo-skener-kontroluje">14.9 Čo skener kontroluje</h2>
 <p>Kontroluje to server pri každom zápise, či kód prišiel z čítačky, kamery alebo ručného zadania:</p>
 <ul>
 <li>tovar a regál musia existovať a nesmú byť vyradené,</li>
-<li>naskenovaný tovar musí byť na doklade – inak <em>Tovar X na doklade nie je</em>,</li>
+<li>naskenovaný tovar musí byť na doklade – inak <em>Tovar X na doklade nie je</em> (s právom <code>scan.doc_items</code> sa pridá, kapitola 14.7),</li>
 <li>regál musí patriť vybranému skladu,</li>
 <li><strong>pri výdaji musí byť na naskenovanom regáli dosť tovaru</strong> – inak <em>Na regáli A-01 je X len 3 ks. Naskenujte iný regál.</em> Započíta sa aj to, čo je z regála už naskenované na iných riadkoch toho istého dokladu,</li>
 <li>skladník musí mať právo na danú činnosť a zariadenie musí byť na sklade povolené.</li>
@@ -2607,70 +2623,74 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td>realizácia dokladu do zásob</td>
 </tr>
 <tr class="odd">
+<td><code>scan.doc_items</code></td>
+<td>skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera</td>
+</tr>
+<tr class="even">
 <td><code>doc.cancel</code></td>
 <td>storno zrealizovaného dokladu</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stock.view</code></td>
 <td>zásoby a pohyby</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>inventory.view</code> / <code>inventory.edit</code></td>
 <td>inventúry</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>order.view</code> / <code>order.edit</code></td>
 <td>objednávky</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>report.view</code></td>
 <td>prehľady a export</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.users</code></td>
 <td>správa používateľov</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.roles</code></td>
 <td>roly a práva</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.company</code></td>
 <td>nastavenia spoločnosti, uzávierka, integrita</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.series</code></td>
 <td>číselné rady</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.audit</code></td>
 <td>auditný denník</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.errors</code></td>
 <td>chyby aplikácie</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stock.block</code></td>
 <td>blokovanie zásoby (karanténa) a vyradenie sériového kusa</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>price.purchase</code></td>
 <td>nákupné a obstarávacie ceny (bez neho sa zakryjú)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>claim.view</code> / <code>claim.edit</code></td>
 <td>reklamácie a vratky</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>serial.view</code></td>
 <td>evidencia sériových čísel</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>kit.edit</code></td>
 <td>montáž a rozobranie sád</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>shipment.view</code> / <code>shipment.edit</code></td>
 <td>expedícia, zásielky a prepravcovia</td>
 </tr>

@@ -1211,8 +1211,40 @@ akéhokoľvek riadka), otvorí ponuku:
 | *Pridať ďalšie kusy* | ďalšie množstvo k naskenovanému |
 | *Opraviť množstvo (prepísať)* | zadáte, koľko je naozaj naskenované; staré číslo sa prepíše |
 | *Vynulovať riadok* | naskenované na riadku sa zruší (po potvrdení) |
+| *Odobrať z dokladu* | len pri riadku pridanom skenerom – riadok sa vymaže |
 
-## 14.7 Ukončenie dokladu
+## 14.7 Pridávanie tovaru na doklad zo skenera
+
+Keď kancelária pripraví len **hlavičku** príjemky alebo výdajky (dodávateľ
+či odberateľ, dátum, poznámka) bez položiek, skladník ich doplní skenerom.
+Potrebuje na to právo **Skener – pridávanie tovaru na príjemku a výdajku**
+(`scan.doc_items`, modul *Doklady*). Správca ho zaškrtne pri role
+(*Správa → Roly a práva*) a používateľ ho dostane cez svoju rolu.
+
+1. V kancelárii založte doklad – stačí hlavička, uložte ho. Zostane
+   *Rozpracovaný* a v skeneri sa ukáže v zozname dokladov.
+2. V skeneri otvorte doklad. Prázdny doklad píše *Naskenujte tovar
+   a zadajte množstvo – pridá sa na doklad.*
+3. Pri príjme naskenujte **regál**, pri výdaji regál podľa potreby.
+4. Naskenujte **tovar** a zadajte množstvo. Na doklade vznikne riadok
+   označený *＋ pridané skenerom*. Ďalší sken toho istého tovaru množstvo
+   pripočíta; na inom regáli vznikne nový riadok.
+5. **Ukončiť doklad** – doklad sa zrealizuje, alebo sa odovzdá vedúcemu
+   (podľa práv, ako v kapitole 14.8).
+
+Pri pridávaní platí všetko z kapitoly 14.9: tovar musí existovať a byť
+aktívny, pri výdaji musí byť na sklade (a na naskenovanom regáli) dosť
+zásoby. Cena na riadku sa vezme z karty (nákupná pri príjme, predajná
+pri výdaji), DPH a jednotka tiež – kancelária ich môže pred realizáciou
+upraviť.
+
+Na doklade, ktorý už položky má, sa dá právom pridať aj tovar, ktorý na
+ňom nie je. Bez práva skener hlási *Tovar X na doklade nie je. Na
+pridávanie tovaru na doklad nemáte právo.* Pri ručnom zadaní (⌨) sa
+s právom hľadá v celom tovare (pri výdaji v tovare so zásobou), tovar
+z dokladu je prvý.
+
+## 14.8 Ukončenie dokladu
 
 Tlačidlo **Ukončiť doklad** dole. Keď nie je všetko naskenované, skener
 sa opýta: *Pokračovať v skenovaní*, alebo *Ukončiť s naskenovaným* –
@@ -1226,13 +1258,14 @@ riadky sa odstránia.
 - nesmie → doklad sa **odovzdá vedúcemu** v stave *Potvrdený* a tovar sa
   rezervuje; zrealizuje ho kancelária.
 
-## 14.8 Čo skener kontroluje
+## 14.9 Čo skener kontroluje
 
 Kontroluje to server pri každom zápise, či kód prišiel z čítačky,
 kamery alebo ručného zadania:
 
 - tovar a regál musia existovať a nesmú byť vyradené,
-- naskenovaný tovar musí byť na doklade – inak *Tovar X na doklade nie je*,
+- naskenovaný tovar musí byť na doklade – inak *Tovar X na doklade nie je*
+  (s právom `scan.doc_items` sa pridá, kapitola 14.7),
 - regál musí patriť vybranému skladu,
 - **pri výdaji musí byť na naskenovanom regáli dosť tovaru** – inak
   *Na regáli A-01 je X len 3 ks. Naskenujte iný regál.* Započíta sa aj to,
@@ -2518,6 +2551,7 @@ naďalej – nové právo nikomu nič nezoberie.
 | `doc.out.view` / `doc.out.edit` | výdajky |
 | `doc.transfer.view` / `doc.transfer.edit` | prevodky a presun lokácií |
 | `doc.post` | realizácia dokladu do zásob |
+| `scan.doc_items` | skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera |
 | `doc.cancel` | storno zrealizovaného dokladu |
 | `stock.view` | zásoby a pohyby |
 | `inventory.view` / `inventory.edit` | inventúry |

@@ -115,7 +115,9 @@ public class TaskActivity extends BaseActivity {
         lines.removeAllViews();
         JSONArray ls = t.optJSONArray("lines");
         if (ls == null || ls.length() == 0) {
-            lines.addView(empty("Doklad nemá položky."));
+            lines.addView(empty(t.optBoolean("can_add")
+                    ? "Doklad je zatiaľ prázdny. Naskenujte tovar a zadajte množstvo – pridá sa na doklad."
+                    : "Doklad nemá položky."));
             next.setVisibility(View.GONE);
             return;
         }
@@ -159,8 +161,12 @@ public class TaskActivity extends BaseActivity {
                 left.addView(Ui.text(this, "Návrh: regál " + l.optString("suggest")
                         + (l.optString("suggest_why").isEmpty() ? "" : " · " + l.optString("suggest_why")), 16, Ui.BACK, true));
             }
+            final boolean added = l.optBoolean("added");
+            if (added) {
+                left.addView(Ui.text(this, "＋ pridané skenerom", 14, Ui.MUTED, true));
+            }
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView n = Ui.text(this, Ui.qty(p) + " / " + Ui.qty(q), 22, done ? Ui.OK : Ui.INK, true);
+            TextView n = Ui.text(this, added ? Ui.qty(p) : Ui.qty(p) + " / " + Ui.qty(q), 22, done ? Ui.OK : Ui.INK, true);
             n.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             row.addView(n, new LinearLayout.LayoutParams(-2, -1));
             card.addView(row);
@@ -197,7 +203,7 @@ public class TaskActivity extends BaseActivity {
 
     @Override
     protected void onScan(String code) {
-        post("task_scan", Api.o("id", id, "code", code), r -> {
+        post("task_scan", Api.o("id", id, "code", code, "location_id", ctxLocId), r -> {
             if (failed(r)) {
                 return;
             }
@@ -239,7 +245,7 @@ public class TaskActivity extends BaseActivity {
             double pack = r.optDouble("pack", 0);
             if (pack > 0) {
                 JSONObject l = line(itemId);
-                double rem = l == null ? pack : Math.max(0, l.optDouble("qty") - l.optDouble("picked"));
+                double rem = l == null || l.optBoolean("added") ? pack : Math.max(0, l.optDouble("qty") - l.optDouble("picked"));
                 send(itemId, Math.min(pack, rem));
                 return;
             }
@@ -263,8 +269,16 @@ public class TaskActivity extends BaseActivity {
                 return;
             }
         }
-        double rem = Math.max(0, l.optDouble("qty") - l.optDouble("picked"));
         String where = ctxLocId > 0 ? ctxLoc : l.optString("loc");
+        if (l.optBoolean("added")) {
+            String info = l.optString("name") + "\n" + (inbound() ? "Ukladá sa na: " : "Berie sa z: ")
+                    + (where.isEmpty() ? "—" : "regál " + where) + "\nUž na doklade: " + Ui.qty(l.optDouble("picked")) + " "
+                    + l.optString("unit") + "\nTovar sa na doklad pridá.";
+            QtyDialog.show(this, l.optString("code") + " – koľko " + (inbound() ? "ukladáte?" : "beriete?"), info, 1, 0,
+                    "", q -> send(itemId, q));
+            return;
+        }
+        double rem = Math.max(0, l.optDouble("qty") - l.optDouble("picked"));
         String info = l.optString("name") + "\n" + (inbound() ? "Ukladá sa na: " : "Berie sa z: ")
                 + (where.isEmpty() ? "—" : "regál " + where) + "\nNa doklade: " + Ui.qty(l.optDouble("qty")) + " "
                 + l.optString("unit") + "\nNaskenované: " + Ui.qty(l.optDouble("picked")) + " " + l.optString("unit")
@@ -282,7 +296,7 @@ public class TaskActivity extends BaseActivity {
         double picked = l.optDouble("picked");
         String u = l.optString("unit");
         String loc = l.optString("loc");
-        new Sheet(this)
+        Sheet sh = new Sheet(this)
                 .title(l.optString("code"))
                 .sub(l.optString("name"))
                 .info("Na doklade: " + Ui.qty(l.optDouble("qty")) + " " + u + "\nNaskenované: " + Ui.qty(picked) + " " + u
@@ -293,18 +307,28 @@ public class TaskActivity extends BaseActivity {
                     String info = l.optString("name") + "\nNa doklade: " + Ui.qty(l.optDouble("qty")) + " " + u
                             + "\nTeraz naskenované: " + Ui.qty(picked) + " " + u;
                     QtyDialog.show(this, l.optString("code") + " – koľko je naozaj naskenované?", info, picked,
-                            l.optDouble("qty"), "Celé množstvo", q -> send(itemId, q, "set"));
-                })
-                .action("↺", "Vynulovať riadok", "naskenované na riadku sa zruší", Ui.BAD, () ->
+                            l.optBoolean("added") ? 0 : l.optDouble("qty"), "Celé množstvo", q -> send(itemId, q, "set"));
+                });
+        if (l.optBoolean("added")) {
+            sh.action("✕", "Odobrať z dokladu", "riadok pridaný skenerom sa vymaže", Ui.BAD, () ->
+                    confirm("Odobrať " + l.optString("code") + " z dokladu?", "Odobrať",
+                            () -> post("task_reset", Api.o("id", id, "item_id", itemId), r -> {
+                                if (!failed(r)) {
+                                    render(r.optJSONObject("task"));
+                                    msgInfo(l.optString("code") + " odobraté z dokladu.");
+                                }
+                            })));
+        } else {
+            sh.action("↺", "Vynulovať riadok", "naskenované na riadku sa zruší", Ui.BAD, () ->
                         confirm("Vynulovať naskenované množstvo na " + l.optString("code") + "?", "Vynulovať",
                                 () -> post("task_reset", Api.o("id", id, "item_id", itemId), r -> {
                                     if (!failed(r)) {
                                         render(r.optJSONObject("task"));
                                         msgInfo("Riadok vynulovaný.");
                                     }
-                                })))
-                .secondary("Zavrieť", null)
-                .show();
+                                })));
+        }
+        sh.secondary("Zavrieť", null).show();
     }
 
     private void send(int itemId, double qty) {

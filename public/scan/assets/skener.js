@@ -1234,7 +1234,12 @@
     s.setTitles((t.type_name || '') + ' ' + (t.number || ''), (t.partner ? t.partner + ' · ' : '') + (t.progress || 0) + ' % hotovo');
     s.lines.innerHTML = '';
     var ls = t.lines || [];
-    if (!ls.length) { s.lines.appendChild(s.empty('Doklad nemá položky.')); s.next.style.display = 'none'; return; }
+    if (!ls.length) {
+      s.lines.appendChild(s.empty(t.can_add ? 'Doklad je zatiaľ prázdny. Naskenujte tovar a zadajte množstvo – pridá sa na doklad.'
+        : 'Doklad nemá položky.'));
+      s.next.style.display = 'none';
+      return;
+    }
     /* trasa: prvý nevybavený riadok (server ich radí podľa regálov) */
     var nx = null;
     ls.forEach(function (l) { if (!nx && l.picked < l.qty - 0.0005) { nx = l; } });
@@ -1253,8 +1258,9 @@
       var where = (l.loc || '') + (l.target ? ' → ' + l.target : '');
       card.appendChild(s.row([el('div', 't20', l.code), el('div', 't16', l.name),
         where.trim() ? el('div', 't16 b mut', 'Regál ' + where.trim()) : null,
-        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest + (l.suggest_why ? ' · ' + l.suggest_why : '')) : null],
-        qty(p) + ' / ' + qty(q), 't22' + (done ? ' okc' : '')));
+        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest + (l.suggest_why ? ' · ' + l.suggest_why : '')) : null,
+        l.added ? el('div', 't14 b mut', '＋ pridané skenerom') : null],
+        l.added ? qty(p) : qty(p) + ' / ' + qty(q), 't22' + (done ? ' okc' : '')));
       var u = el('div', 't14 mut', l.unit);
       u.style.textAlign = 'right';
       card.appendChild(u);
@@ -1281,7 +1287,7 @@
   };
   TaskScreen.prototype.onScan = function (code) {
     var s = this;
-    s.post('task_scan', { id: s.id, code: code }, function (r) {
+    s.post('task_scan', { id: s.id, code: code, location_id: s.ctxLocId || 0 }, function (r) {
       if (s.failed(r)) { return; }
       if (r.kind === 'document') {
         beep('ok');
@@ -1317,7 +1323,7 @@
       var pack = Number(r.pack) || 0;
       if (pack > 0) {
         var l = s.line(itemId);
-        var rem = l ? Math.max(0, l.qty - l.picked) : pack;
+        var rem = l && !l.added ? Math.max(0, l.qty - l.picked) : pack;
         s.send(itemId, Math.min(pack, rem), 'add');
         return;
       }
@@ -1337,8 +1343,15 @@
         return;
       }
     }
-    var rem = Math.max(0, l.qty - l.picked);
     var where = s.ctxLocId > 0 ? s.ctxLoc : (l.loc || '');
+    if (l.added) {
+      qtyDialog(l.code + ' – koľko ' + (s.inbound() ? 'ukladáte?' : 'beriete?'),
+        l.name + '\n' + (s.inbound() ? 'Ukladá sa na: ' : 'Berie sa z: ') + (where ? 'regál ' + where : '—')
+        + '\nUž na doklade: ' + qty(l.picked) + ' ' + l.unit + '\nTovar sa na doklad pridá.', 1, 0, '',
+        function (q) { s.send(itemId, q, 'add'); });
+      return;
+    }
+    var rem = Math.max(0, l.qty - l.picked);
     var info = l.name + '\n' + (s.inbound() ? 'Ukladá sa na: ' : 'Berie sa z: ') + (where ? 'regál ' + where : '—')
       + '\nNa doklade: ' + qty(l.qty) + ' ' + l.unit + '\nNaskenované: ' + qty(l.picked) + ' ' + l.unit
       + '\nZostáva: ' + qty(rem) + ' ' + l.unit;
@@ -1358,10 +1371,16 @@
         ['+', 'Pridať ďalšie kusy', 'k naskenovaným ' + qty(picked) + ' ' + l.unit, 'ok', function () { s.pickLine(itemId); }],
         ['✎', 'Opraviť množstvo', 'prepíše naskenované číslo', '', function () {
           qtyDialog(l.code + ' – koľko je naozaj naskenované?', l.name + '\nNa doklade: ' + qty(l.qty) + ' ' + l.unit
-            + '\nTeraz naskenované: ' + qty(picked) + ' ' + l.unit, picked, l.qty, 'Celé množstvo',
+            + '\nTeraz naskenované: ' + qty(picked) + ' ' + l.unit, picked, l.added ? 0 : l.qty, 'Celé množstvo',
             function (q) { s.send(itemId, q, 'set'); });
         }],
-        ['↺', 'Vynulovať riadok', 'naskenované na riadku sa zruší', 'bad', function () {
+        l.added ? ['✕', 'Odobrať z dokladu', 'riadok pridaný skenerom sa vymaže', 'bad', function () {
+          confirmDlg('Odobrať ' + l.code + ' z dokladu?', 'Odobrať', function () {
+            s.post('task_reset', { id: s.id, item_id: itemId }, function (r) {
+              if (!s.failed(r)) { s.render(r.task); s.msgInfo(l.code + ' odobraté z dokladu.'); }
+            });
+          });
+        }] : ['↺', 'Vynulovať riadok', 'naskenované na riadku sa zruší', 'bad', function () {
           confirmDlg('Vynulovať naskenované množstvo na ' + l.code + '?', 'Vynulovať', function () {
             s.post('task_reset', { id: s.id, item_id: itemId }, function (r) {
               if (!s.failed(r)) { s.render(r.task); s.msgInfo('Riadok vynulovaný.'); }
