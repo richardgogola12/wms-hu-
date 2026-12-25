@@ -144,7 +144,7 @@ tbody tr:nth-child(even){background:#fafbfc}
 <body>
 <div class="bar"><b>RGA WMS</b><span>Príručku vytlačíte klávesmi Ctrl+P – formát A4, zlomy strán sú pripravené.</span><button onclick="window.print()">Vytlačiť</button></div>
 <div class="sheet">
-<section class="cover"><div class="mark">WMS</div><h1>RGA WMS</h1><p class="sub">Používateľská a správcovská príručka – systém, skener pre Android a skener v prehliadači</p><div class="meta"><div>Verzia dokumentu 24. 12. 2026</div><div>Skladový systém pre PHP a MySQL</div></div></section>
+<section class="cover"><div class="mark">WMS</div><h1>RGA WMS</h1><p class="sub">Používateľská a správcovská príručka – systém, skener pre Android a skener v prehliadači</p><div class="meta"><div>Verzia dokumentu 25. 12. 2026</div><div>Skladový systém pre PHP a MySQL</div></div></section>
 <nav class="toc"><h1 class="chapter">Obsah</h1>
 <ul>
 <li class="t-chapter"><a href="#o-tejto-príručke">O tejto príručke</a></li>
@@ -1066,6 +1066,7 @@ Rezervuje: VY2026-00042.</code></pre>
 <h2 id="uzavretie-a-tovar-na-správnom-mieste">9.3 Uzavretie a tovar na správnom mieste</h2>
 <p>Pri uzavretí systém najprv <strong>spáruje manko s prebytkom toho istého tovaru</strong> (a tej istej šarže) na inom regáli toho istého skladu. Tovar, ktorý nechýba, len leží inde, sa <strong>presunie</strong> tam, kde naozaj je – ako bežný presun medzi lokáciami. Doklady IP a IM vzniknú len zo zvyšku.</p>
 <p>Príklad: na A-01 chýba 6 ks, na B-02 je navyše 4 ks a na C-03 navyše 5 ks. Systém presunie 4 ks z A-01 na B-02 a 2 ks z A-01 na C-03. Manko nevznikne, prebytok 3 ks zostane na C-03.</p>
+<p><strong>Pôvodný regál netreba chodiť zapisovať nulou.</strong> Keď skladník naskenuje kliešte na regáli B a systém ich vedie na A, ktorý zatiaľ nikto nespočítal, systém pri uzavretí (aj pri <em>Potvrdiť zvyšok bez rozdielu</em>) sám zníži stav na A o množstvo nájdené na B a tovar presunie. Skener to povie už pri skenovaní: <em>v systéme je na A-01 (5) – pri uzavretí sa presunie sem</em>. Pri slepej inventúre sa regál ani množstvo neukazujú. Ak skladník regál A spočíta sám, platí jeho počet.</p>
 <p>Pri presunutých riadkoch je v súpise poznámka, odkiaľ a kam sa presúvalo, a hlásenie po uzavretí povie, koľko položiek sa presunulo. Inventúrny súpis tak ukazuje skutočnú stratu, nie tovar položený vedľa.</p>
 <blockquote>
 <p><strong>Čo sa nepresunie.</strong> Tovar odložený pre iný doklad (rezervovaný) alebo blokovaný sa nehýbe – zostane ako manko a prebytok, aby sa nerozbila rezervácia.</p>
@@ -1590,7 +1591,7 @@ Rezervuje: VY2026-00042.</code></pre>
 </ol>
 <p>Zvolený postup si skener pamätá.</p>
 <h2 id="nález">17.4 Nález</h2>
-<p>Tovar, ktorý na regáli podľa systému nemá byť, sa zapíše ako <strong>nález</strong> – nový riadok inventúry s poznámkou <em>nájdené navyše</em>. Pri uzavretí inventúry ho systém najprv skúsi spárovať s mankom toho istého tovaru na inom regáli (kapitola 9.3).</p>
+<p>Tovar, ktorý na regáli podľa systému nemá byť, sa zapíše ako <strong>nález</strong> – nový riadok inventúry s poznámkou <em>nájdené navyše</em>. Skener hneď povie, kde ho systém vedie. Pri uzavretí ho systém presunie z pôvodného regála – ten netreba chodiť zapisovať nulou (kapitola 9.3).</p>
 <h2 id="oprava-spočítaného">17.5 Oprava spočítaného</h2>
 <p><em>Spočítané – oprava</em> ukáže všetko spočítané v tejto inventúre, najnovšie hore. Predvolene len vaše záznamy, tlačidlom sa prepne na všetky. Hľadá sa podľa kódu, názvu, regálu alebo naskenovaním. Ťuknutím na záznam:</p>
 <ul>

@@ -739,6 +739,14 @@ Príklad: na A-01 chýba 6 ks, na B-02 je navyše 4 ks a na C-03 navyše
 5 ks. Systém presunie 4 ks z A-01 na B-02 a 2 ks z A-01 na C-03. Manko
 nevznikne, prebytok 3 ks zostane na C-03.
 
+**Pôvodný regál netreba chodiť zapisovať nulou.** Keď skladník naskenuje
+kliešte na regáli B a systém ich vedie na A, ktorý zatiaľ nikto
+nespočítal, systém pri uzavretí (aj pri *Potvrdiť zvyšok bez rozdielu*)
+sám zníži stav na A o množstvo nájdené na B a tovar presunie. Skener to
+povie už pri skenovaní: *v systéme je na A-01 (5) – pri uzavretí sa
+presunie sem*. Pri slepej inventúre sa regál ani množstvo neukazujú.
+Ak skladník regál A spočíta sám, platí jeho počet.
+
 Pri presunutých riadkoch je v súpise poznámka, odkiaľ a kam sa
 presúvalo, a hlásenie po uzavretí povie, koľko položiek sa presunulo.
 Inventúrny súpis tak ukazuje skutočnú stratu, nie tovar položený vedľa.
@@ -1305,9 +1313,9 @@ Zvolený postup si skener pamätá.
 ## 17.4 Nález
 
 Tovar, ktorý na regáli podľa systému nemá byť, sa zapíše ako **nález** –
-nový riadok inventúry s poznámkou *nájdené navyše*. Pri uzavretí
-inventúry ho systém najprv skúsi spárovať s mankom toho istého tovaru na
-inom regáli (kapitola 9.3).
+nový riadok inventúry s poznámkou *nájdené navyše*. Skener hneď povie,
+kde ho systém vedie. Pri uzavretí ho systém presunie z pôvodného regála –
+ten netreba chodiť zapisovať nulou (kapitola 9.3).
 
 ## 17.5 Oprava spočítaného
 

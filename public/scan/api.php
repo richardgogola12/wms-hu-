@@ -238,6 +238,25 @@ $need = static function (string $fn) use ($rights): void {
 };
 
 /** Doklad ako úloha + riadky pre aplikáciu. */
+/* Nález: kde tento tovar podľa systému leží (nespočítané regály tej istej
+   inventúry). Pri uzavretí sa odtiaľ presunie sem – skladník tam nemusí
+   chodiť zapisovať nulu. */
+$foundHint = static function (int $invId, int $pid, int $locId): string {
+    $rows = DB::all('SELECT l.code, ii.system_quantity FROM inventory_items ii
+                       LEFT JOIN locations l ON l.id = ii.location_id
+                      WHERE ii.inventory_id = :i AND ii.product_id = :p AND ii.location_id <> :l
+                        AND ii.is_counted = 0 AND ii.system_quantity > 0
+                      ORDER BY ii.system_quantity DESC LIMIT 3', ['i' => $invId, 'p' => $pid, 'l' => $locId]);
+    if (!$rows) {
+        return '';
+    }
+    return ' · v systéme je na ' . implode(', ', array_map(static fn($r) => ($r['code'] ?: 'bez lokácie')
+           . ' (' . fmt_qty((float)$r['system_quantity']) . ')', $rows)) . ' – pri uzavretí sa presunie sem';
+};
+
+$blindInv = static fn(int $invId): bool =>
+    (int)DB::val('SELECT is_blind FROM inventories WHERE id = :i', ['i' => $invId], 0) === 1;
+
 $taskOut = static function (array $doc) use ($cid, $whId): array {
     $lines = DB::all(
         'SELECT di.id, di.product_id, di.location_id, di.target_location_id, di.batch_no, di.quantity,
@@ -1003,8 +1022,11 @@ switch ($a) {
         } catch (Throwable $e) {
             api_err(api_txt($e->getMessage()));
         }
+        $sysHere = (float)DB::val('SELECT system_quantity FROM inventory_items WHERE inventory_id = :i AND product_id = :p
+                                     AND location_id = :l ORDER BY id LIMIT 1', ['i' => $invId, 'p' => $pid, 'l' => (int)$loc['id']], 0.0);
         api_out(['ok' => true, 'message' => $prod['code'] . ' → regál ' . $loc['code'] . ': +' . fmt_qty($qty)
-                 . ' (spolu ' . fmt_qty($total) . ' ' . $prod['unit_code'] . ')']);
+                 . ' (spolu ' . fmt_qty($total) . ' ' . $prod['unit_code'] . ')'
+                 . ($total > $sysHere + 0.0000001 && !$blindInv($invId) ? $foundHint($invId, $pid, (int)$loc['id']) : '')]);
 
     /* čo už je v inventúre spočítané – na kontrolu a opravu */
     case 'inv_counted':
@@ -1094,7 +1116,10 @@ switch ($a) {
             } catch (Throwable $e) {
                 api_err(api_txt($e->getMessage()));
             }
-            api_out(['ok' => true, 'message' => 'Zapísané: ' . fmt_qty($qty, 0)]);
+            $it = DB::one('SELECT product_id, location_id, system_quantity FROM inventory_items WHERE id = :i', ['i' => $itemId]);
+            $hint = ($it && $qty > (float)$it['system_quantity'] + 0.0000001 && !$blindInv($invId))
+                ? $foundHint($invId, (int)$it['product_id'], (int)$it['location_id']) : '';
+            api_out(['ok' => true, 'message' => 'Zapísané: ' . fmt_qty($qty, 0) . $hint]);
         }
         /* tovar navyše – nový riadok inventúry na lokácii */
         $pid = post_int('product_id');
@@ -1127,7 +1152,9 @@ switch ($a) {
         } catch (Throwable $e) {
             api_err('Nepodarilo sa doplniť: ' . api_txt($e->getMessage()));
         }
-        api_out(['ok' => true, 'message' => $prod['code'] . ' zapísané ako nález: ' . fmt_qty($qty, 0)]);
+        api_out(['ok' => true, 'message' => $prod['code'] . ' zapísané ako nález: ' . fmt_qty($qty, 0)
+                 . ($blindInv($invId) ? ' · pri uzavretí sa presunie z regála, kde ho systém vedie'
+                    : $foundHint($invId, $pid, $locId))]);
 }
 
 api_err('Neznáma požiadavka.', 'request', 400);

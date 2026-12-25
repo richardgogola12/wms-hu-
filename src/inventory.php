@@ -246,6 +246,60 @@ final class Inventory
     }
 
     /**
+     * Tovar nájdený navyše na inom regáli doplní pôvodné regály samo.
+     *
+     * Skladník naskenuje kliešte na regáli B, ale systém ich vedie na A.
+     * Regál A netreba chodiť zapisovať nulou: pre NEZAPÍSANÉ položky toho
+     * istého tovaru na iných regáloch sa napočítané množstvo zníži o to,
+     * čo sa našlo navyše inde (najviac na nulu). Pri uzavretí potom systém
+     * tovar presunie z A na B namiesto manka a prebytku. Čo sa skladník
+     * spočítal sám, sa nemení. Vráti počet doplnených položiek.
+     */
+    public static function resolveFound(int $inventoryId, int $userId): int
+    {
+        $surplus = DB::all(
+            'SELECT product_id, SUM(counted_quantity - system_quantity) AS s
+               FROM inventory_items
+              WHERE inventory_id = :i AND is_counted = 1 AND counted_quantity > system_quantity
+              GROUP BY product_id', ['i' => $inventoryId]);
+        $done = 0;
+        foreach ($surplus as $sp) {
+            $left = round((float)$sp['s'], 3);
+            /* odkiaľ sa tovar „stratil“: nezapísané regály s najväčším stavom ako prvé */
+            $rows = DB::all(
+                'SELECT ii.id, ii.system_quantity, ii.unit_price
+                   FROM inventory_items ii
+                  WHERE ii.inventory_id = :i AND ii.product_id = :p AND ii.is_counted = 0 AND ii.system_quantity > 0
+                  ORDER BY ii.system_quantity DESC', ['i' => $inventoryId, 'p' => (int)$sp['product_id']]);
+            $where = DB::all(
+                'SELECT l.code FROM inventory_items ii LEFT JOIN locations l ON l.id = ii.location_id
+                  WHERE ii.inventory_id = :i AND ii.product_id = :p AND ii.is_counted = 1
+                    AND ii.counted_quantity > ii.system_quantity', ['i' => $inventoryId, 'p' => (int)$sp['product_id']]);
+            $to = implode(', ', array_filter(array_map(static fn($w) => (string)$w['code'], $where)));
+            foreach ($rows as $r) {
+                if ($left <= 0.0000001) {
+                    break;
+                }
+                $sys = (float)$r['system_quantity'];
+                $take = round(min($sys, $left), 3);
+                $cq = round($sys - $take, 3);
+                $diff = round($cq - $sys, 3);
+                DB::q('UPDATE inventory_items
+                          SET counted_quantity = :cq, difference_quantity = :dq, difference_value = :dv,
+                              is_counted = 1, counted_by = :u, counted_at = NOW(),
+                              note = LEFT(:n, 255)
+                        WHERE id = :id AND is_counted = 0',
+                      ['cq' => $cq, 'dq' => $diff, 'dv' => round($diff * (float)$r['unit_price'], 2), 'u' => $userId,
+                       'n' => 'nájdené na inom regáli' . ($to !== '' ? ' (' . $to . ')' : '') . ' – doplnené automaticky',
+                       'id' => (int)$r['id']]);
+                $left = round($left - $take, 3);
+                $done++;
+            }
+        }
+        return $done;
+    }
+
+    /**
      * Pošle všetky zapísané položky s rozdielom na prepočítanie. Prvý počet
      * sa odloží (first_quantity), položka čaká, kým ju niekto spočíta znova.
      * $other = 1 → prepočítať musí iný človek než ten, kto počítal prvýkrát.
@@ -296,6 +350,8 @@ final class Inventory
             if ($inv['status'] === 'CANCELLED') {
                 throw new RuntimeException('Zrušenú inventúru nemožno uzavrieť.');
             }
+            /* nájdený tovar doplní svoje pôvodné (nezapísané) regály sám */
+            $autoFound = self::resolveFound($inventoryId, $userId);
             $uncounted = (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i AND is_counted = 0', ['i' => $inventoryId]);
             if ($uncounted > 0) {
                 $ex = DB::all('SELECT p.code, l.code AS loc FROM inventory_items ii JOIN products p ON p.id = ii.product_id
