@@ -113,7 +113,7 @@ public class RecountActivity extends BaseActivity {
             msgWarn("Tento rozdiel ste počítali vy – prepočítať ho musí iný skladník.");
             return;
         }
-        String info = x.optString("name") + "\nRegál " + (x.optString("loc").isEmpty() ? "—" : x.optString("loc"))
+        String info = x.optString("name") + "\nRegál: " + (x.optString("loc").isEmpty() ? "—" : x.optString("loc"))
                 + "\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.";
         QtyDialog.show(this, x.optString("code") + " – koľko je na regáli?", info, 0, 0, null, q ->
                 post("inv_count", Api.o("inv_id", invId, "item_id", x.optInt("item_id"), "qty", q,

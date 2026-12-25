@@ -144,33 +144,70 @@ html, body {
 
 .sk-logo { display: block; width: 84px; height: 84px; margin: 12px auto; border-radius: 18px; }
 
-/* ---------- dialógy (ako na Androide) ---------- */
-.sk-ov { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 50; display: flex; align-items: center;
-  justify-content: center; padding: 16px; }
-.sk-dlg { background: #fff; border-radius: 6px; width: 100%; max-width: 560px; max-height: calc(100% - 20px);
-  display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
-.sk-dlg-t { font-size: 24px; font-weight: 500; padding: 22px 24px 8px; color: #1b1b1b; }
-.sk-dlg-c { padding: 4px 16px 0; overflow-y: auto; flex: 1; }
-.sk-dlg-m { font-size: 18px; padding: 4px 8px 8px; color: #333; white-space: pre-line; }
+/* ---------- okná: panel zdola, ako v aplikácii ---------- */
+.sk-ov { position: fixed; inset: 0; background: rgba(9,22,36,.5); z-index: 50; display: flex; align-items: flex-end;
+  justify-content: center; animation: sk-fade .15s ease-out; }
+.sk-dlg { background: #fff; border-radius: 24px 24px 0 0; width: 100%; max-width: 720px; max-height: calc(100% - 24px);
+  display: flex; flex-direction: column; box-shadow: 0 -10px 40px rgba(0,0,0,.25);
+  padding-bottom: env(safe-area-inset-bottom); animation: sk-up .2s cubic-bezier(.2,.8,.3,1); }
+@keyframes sk-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes sk-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sk-dlg, .sk-ov { animation: none; } }
+.sk-dlg-h { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 6px; flex: none; }
+.sk-dlg-t { font-size: 22px; font-weight: 700; padding: 4px 20px 0; color: var(--ink); line-height: 1.25; }
+.sk-dlg-s { font-size: 16px; color: var(--muted); padding: 2px 20px 0; }
+.sk-dlg-c { padding: 12px 20px 4px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+.sk-dlg-m { font-size: 18px; padding: 0 0 8px; color: var(--ink); white-space: pre-line; line-height: 1.4; }
+.sk-dlg-b { display: flex; gap: 10px; padding: 10px 20px 16px; flex: none; }
+.sk-dlg-b button { flex: 1; min-height: 60px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; padding: 0 10px; }
+.sk-dlg-b button.pri { background: var(--ink); border-color: var(--ink); color: #fff; font-size: 19px; }
+.sk-dlg-b button.bad { background: var(--bad); border-color: var(--bad); color: #fff; font-size: 19px; }
+.sk-dlg-b button:active { filter: brightness(.9); }
+
+/* karta s údajmi v okne */
+.sk-info { background: var(--bg); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
+.sk-info .nm { font-size: 18px; font-weight: 700; padding: 2px 0 4px; }
+.sk-info .tx { font-size: 16px; color: var(--muted); padding: 2px 0; }
+.sk-info .kv { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 16px; }
+.sk-info .kv span:first-child { color: var(--muted); }
+.sk-info .kv span:last-child { font-weight: 700; font-size: 17px; text-align: right; }
 .sk-dlg-info { font-size: 17px; color: var(--muted); padding: 0 2px 12px; white-space: pre-line; }
-.sk-dlg-b { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; padding: 12px 14px 12px; }
-.sk-dlg-b button { border: 0; background: transparent; color: var(--dlg-btn); font: inherit; font-size: 17px;
-  font-weight: 500; text-transform: uppercase; padding: 12px 10px; border-radius: 4px; cursor: pointer; }
-.sk-dlg-b button:active { background: #f3ecd2; }
-.sk-dlg-b .sp { flex: 1; }
-.sk-list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; font: inherit;
-  font-size: 19px; padding: 16px 10px; color: #1b1b1b; cursor: pointer; border-radius: 4px; }
+
+/* ponuka akcií v okne */
+.sk-act { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: #fff;
+  border: 1.5px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 8px; font: inherit;
+  color: var(--ink); cursor: pointer; }
+.sk-act:active { background: #f3f5f7; }
+.sk-act .ic { width: 48px; height: 48px; border-radius: 24px; flex: none; display: flex; align-items: center;
+  justify-content: center; font-size: 22px; font-weight: 700; background: rgba(22,50,79,.1); color: var(--ink); }
+.sk-act .ic.ok { background: rgba(29,122,70,.12); color: var(--ok); }
+.sk-act .ic.bad { background: rgba(180,35,24,.12); color: var(--bad); }
+.sk-act .tx { flex: 1; min-width: 0; }
+.sk-act .lb { font-size: 19px; font-weight: 700; }
+.sk-act .lb.bad { color: var(--bad); }
+.sk-act .ds { font-size: 15px; color: var(--muted); }
+.sk-act .ar { font-size: 28px; color: var(--line); font-weight: 700; }
+.sk-list button { display: block; width: 100%; text-align: left; border: 1.5px solid var(--line); background: #fff;
+  font: inherit; font-size: 19px; font-weight: 700; padding: 16px 14px; color: var(--ink); cursor: pointer;
+  border-radius: 16px; margin-bottom: 8px; }
 .sk-list button:active { background: #eef1f4; }
 
-.sk-qty { display: flex; gap: 8px; align-items: center; }
-.sk-qty .sk-field { flex: 1; min-width: 0; height: 68px; }
-.sk-qty .pm { width: 72px; height: 68px; flex: none; border-radius: 16px; border: 1.5px solid var(--line);
-  background: #fff; color: var(--ink); font-size: 30px; font-weight: 700; cursor: pointer; }
+/* zadanie množstva */
+.sk-qty { display: flex; gap: 10px; align-items: center; }
+.sk-qty .sk-field { flex: 1; min-width: 0; height: 80px; font-size: 40px; font-weight: 700; border-radius: 18px; }
+.sk-qty .pm { width: 68px; height: 68px; flex: none; border-radius: 50%; border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--ink); font-size: 32px; font-weight: 700; cursor: pointer; line-height: 1; }
+.sk-qty .pm:active { filter: brightness(.9); }
+.sk-chipsrow { display: flex; gap: 8px; padding: 12px 0 2px; overflow-x: auto; }
+.sk-chip { flex: none; height: 46px; padding: 0 16px; border-radius: 23px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.sk-chip.strong { background: var(--mark); border-color: var(--mark); color: var(--mark-ink); }
 
-.sk-tabs { display: flex; gap: 8px; }
-.sk-tabs button { flex: 1; height: 54px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff;
+.sk-tabs { display: flex; gap: 6px; background: var(--bg); border-radius: 16px; padding: 4px; }
+.sk-tabs button { flex: 1; height: 50px; border-radius: 12px; border: 0; background: transparent;
   color: var(--ink); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
-.sk-tabs button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.sk-tabs button.on { background: var(--ink); color: #fff; }
 .sk-man-list { height: 300px; overflow-y: auto; }
 .sk-hint { font-size: 15px; color: var(--muted); padding: 8px 0 4px; }
 

@@ -370,11 +370,11 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             return;
         }
         if (!r.optBoolean("ok", false) && "device".equals(code)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Skener nemá prístup")
-                    .setMessage(r.optString("error"))
-                    .setPositiveButton("Zmeniť sklad", (d, w) -> startActivity(new Intent(this, WarehouseActivity.class)))
-                    .setNegativeButton("Zavrieť", null)
+            new Sheet(this)
+                    .title("Skener nemá prístup")
+                    .text(r.optString("error"))
+                    .secondary("Zavrieť", null)
+                    .primary("Zmeniť sklad", () -> startActivity(new Intent(this, WarehouseActivity.class)))
                     .show();
             beep("err");
             return;
@@ -392,11 +392,14 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
     }
 
     protected void confirm(String text, String yes, Runnable onYes) {
-        new AlertDialog.Builder(this)
-                .setMessage(text)
-                .setPositiveButton(yes, (d, w) -> onYes.run())
-                .setNegativeButton("Zrušiť", null)
-                .show();
+        boolean bad = yes.matches("(?i).*(vynul|zruš|odhlás|vymaž|zavrieť).*");
+        Sheet s = new Sheet(this).text(text).secondary("Späť", null);
+        if (bad) {
+            s.danger(yes, onYes);
+        } else {
+            s.primary(yes, onYes);
+        }
+        s.show();
     }
 
     /* ---------------- životný cyklus ---------------- */

@@ -174,10 +174,10 @@ public class MenuActivity extends BaseActivity {
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            new AlertDialog.Builder(this)
-                    .setMessage("Zavrieť skener?")
-                    .setPositiveButton("Zavrieť", (d, w) -> finish())
-                    .setNegativeButton("Zostať", null)
+            new Sheet(this)
+                    .title("Zavrieť skener?")
+                    .secondary("Zostať", null)
+                    .danger("Zavrieť", this::finish)
                     .show();
             return true;
         }

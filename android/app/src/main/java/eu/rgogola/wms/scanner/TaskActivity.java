@@ -70,14 +70,15 @@ public class TaskActivity extends BaseActivity {
     private void load() {
         get("task", Api.o("id", id, "force", force ? 1 : 0), r -> {
             if ("busy".equals(r.optString("code"))) {
-                new AlertDialog.Builder(this)
-                        .setMessage(r.optString("error"))
-                        .setPositiveButton("Prevziať", (d, w) -> {
+                new Sheet(this)
+                        .title("Doklad práve vybavuje kolega")
+                        .text(r.optString("error"))
+                        .cancelable(false)
+                        .secondary("Späť", this::finish)
+                        .primary("Prevziať", () -> {
                             force = true;
                             load();
                         })
-                        .setNegativeButton("Späť", (d, w) -> finish())
-                        .setCancelable(false)
                         .show();
                 return;
             }
@@ -265,9 +266,11 @@ public class TaskActivity extends BaseActivity {
         double rem = Math.max(0, l.optDouble("qty") - l.optDouble("picked"));
         String where = ctxLocId > 0 ? ctxLoc : l.optString("loc");
         String info = l.optString("name") + "\n" + (inbound() ? "Ukladá sa na: " : "Berie sa z: ")
-                + (where.isEmpty() ? "—" : where) + "\nNaskenované " + Ui.qty(l.optDouble("picked"))
-                + " z " + Ui.qty(l.optDouble("qty")) + " " + l.optString("unit");
-        QtyDialog.show(this, l.optString("code"), info, rem, rem, "Zvyšok", q -> send(itemId, q));
+                + (where.isEmpty() ? "—" : "regál " + where) + "\nNa doklade: " + Ui.qty(l.optDouble("qty")) + " "
+                + l.optString("unit") + "\nNaskenované: " + Ui.qty(l.optDouble("picked")) + " " + l.optString("unit")
+                + "\nZostáva: " + Ui.qty(rem) + " " + l.optString("unit");
+        QtyDialog.show(this, l.optString("code") + " – koľko " + (inbound() ? "ukladáte?" : "beriete?"), info, rem, rem,
+                "Zvyšok", q -> send(itemId, q));
     }
 
     /** Oprava naskenovaného na riadku: pridať, prepísať množstvo, vynulovať. */
@@ -277,29 +280,30 @@ public class TaskActivity extends BaseActivity {
             return;
         }
         double picked = l.optDouble("picked");
-        String head = l.optString("code") + " · naskenované " + Ui.qty(picked) + " z "
-                + Ui.qty(l.optDouble("qty")) + " " + l.optString("unit");
-        new AlertDialog.Builder(this)
-                .setTitle(head)
-                .setItems(new String[]{"Pridať ďalšie kusy", "Opraviť množstvo (prepísať)", "Vynulovať riadok"}, (d, w) -> {
-                    if (w == 0) {
-                        pickLine(itemId);
-                    } else if (w == 1) {
-                        String info = l.optString("name") + "\nZadajte, koľko je naozaj naskenované. Na doklade je "
-                                + Ui.qty(l.optDouble("qty")) + " " + l.optString("unit") + ".";
-                        QtyDialog.show(this, "Oprava " + l.optString("code"), info, picked, l.optDouble("qty"),
-                                "Celé množstvo", q -> send(itemId, q, "set"));
-                    } else {
+        String u = l.optString("unit");
+        String loc = l.optString("loc");
+        new Sheet(this)
+                .title(l.optString("code"))
+                .sub(l.optString("name"))
+                .info("Na doklade: " + Ui.qty(l.optDouble("qty")) + " " + u + "\nNaskenované: " + Ui.qty(picked) + " " + u
+                        + (loc.isEmpty() ? "" : "\nRegál: " + loc))
+                .action("+", "Pridať ďalšie kusy", "k naskenovaným " + Ui.qty(picked) + " " + u, Ui.OK,
+                        () -> pickLine(itemId))
+                .action("✎", "Opraviť množstvo", "prepíše naskenované číslo", Ui.INK, () -> {
+                    String info = l.optString("name") + "\nNa doklade: " + Ui.qty(l.optDouble("qty")) + " " + u
+                            + "\nTeraz naskenované: " + Ui.qty(picked) + " " + u;
+                    QtyDialog.show(this, l.optString("code") + " – koľko je naozaj naskenované?", info, picked,
+                            l.optDouble("qty"), "Celé množstvo", q -> send(itemId, q, "set"));
+                })
+                .action("↺", "Vynulovať riadok", "naskenované na riadku sa zruší", Ui.BAD, () ->
                         confirm("Vynulovať naskenované množstvo na " + l.optString("code") + "?", "Vynulovať",
                                 () -> post("task_reset", Api.o("id", id, "item_id", itemId), r -> {
                                     if (!failed(r)) {
                                         render(r.optJSONObject("task"));
                                         msgInfo("Riadok vynulovaný.");
                                     }
-                                }));
-                    }
-                })
-                .setNegativeButton("Zavrieť", null)
+                                })))
+                .secondary("Zavrieť", null)
                 .show();
     }
 
@@ -340,10 +344,12 @@ public class TaskActivity extends BaseActivity {
     private void finishTask(boolean adjust) {
         post("task_finish", Api.o("id", id, "adjust", adjust ? 1 : 0), r -> {
             if ("short".equals(r.optString("code"))) {
-                new AlertDialog.Builder(this)
-                        .setMessage(r.optString("error"))
-                        .setPositiveButton("Ukončiť s naskenovaným", (d, w) -> finishTask(true))
-                        .setNegativeButton("Pokračovať v skenovaní", null)
+                new Sheet(this)
+                        .title("Nie je všetko naskenované")
+                        .text(r.optString("error"))
+                        .action("▶", "Pokračovať v skenovaní", "doklad zostane otvorený", Ui.INK, () -> { })
+                        .action("✓", "Ukončiť s naskenovaným", "množstvá na doklade sa prispôsobia skutočnosti",
+                                Ui.OK, () -> finishTask(true))
                         .show();
                 beep("warn");
                 return;
@@ -352,11 +358,11 @@ public class TaskActivity extends BaseActivity {
                 return;
             }
             beep("ok");
-            new AlertDialog.Builder(this)
-                    .setTitle("Hotovo")
-                    .setMessage(r.optString("message"))
-                    .setPositiveButton("OK", (d, w) -> finish())
-                    .setCancelable(false)
+            new Sheet(this)
+                    .title("✓ Hotovo")
+                    .text(r.optString("message"))
+                    .cancelable(false)
+                    .primary("OK", this::finish)
                     .show();
         });
     }

@@ -1,6 +1,5 @@
 package eu.rgogola.wms.scanner;
 
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
@@ -34,8 +33,7 @@ final class ManualDialog {
 
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(a, 16);
-        box.setPadding(p, Ui.dp(a, 4), p, 0);
+        box.setPadding(0, 0, 0, 0);
 
         /* prepínač: čo hľadám */
         LinearLayout tabs = new LinearLayout(a);
@@ -45,10 +43,13 @@ final class ManualDialog {
         for (int i = 0; i < 3; i++) {
             tb[i] = Ui.button(a, opts[i][1], Color.WHITE, Ui.INK);
             tb[i].setTextSize(17);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(a, 54), 1);
+            tb[i].setAllCaps(false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(a, 50), 1);
             lp.setMargins(i == 0 ? 0 : Ui.dp(a, 4), 0, i == 2 ? 0 : Ui.dp(a, 4), 0);
             tabs.addView(tb[i], lp);
         }
+        tabs.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4));
+        tabs.setBackground(Ui.round(a, Ui.BG, 16, 0));
         box.addView(tabs);
 
         EditText q = Ui.field(a, "Kód, názov alebo EAN", false);
@@ -64,20 +65,18 @@ final class ManualDialog {
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
         ScrollView sv = new ScrollView(a);
+        sv.setNestedScrollingEnabled(true);
         sv.addView(list);
         box.addView(sv, new LinearLayout.LayoutParams(-1, Ui.dp(a, 300)));
 
-        AlertDialog d = new AlertDialog.Builder(a)
-                .setTitle("Zadať bez skenovania")
-                .setView(box)
-                .setNegativeButton("Zavrieť", null)
-                .setPositiveButton("Použiť napísaný kód", null)
-                .create();
+        Sheet d = new Sheet(a).title("Zadať bez skenovania")
+                .sub("Keď štítok nejde naskenovať – nájdite tovar alebo regál podľa kódu či názvu.");
+        d.add(box);
 
         Runnable paintTabs = () -> {
             for (int i = 0; i < 3; i++) {
                 boolean on = opts[i][0].equals(kind[0]);
-                tb[i].setBackground(Ui.press(a, on ? Ui.INK : Color.WHITE, 12, on ? 0 : Ui.LINE));
+                tb[i].setBackground(Ui.press(a, on ? Ui.INK : Ui.BG, 12, 0));
                 tb[i].setTextColor(on ? Color.WHITE : Ui.INK);
             }
         };
@@ -92,7 +91,7 @@ final class ManualDialog {
             JSONObject query = Api.o("q", text, "kind", kind[0]);
             a.lookupScope(query);
             a.api.get("lookup", query, r -> {
-                if (!d.isShowing() || !text.equals(q.getText().toString().trim())) {
+                if (!d.dialog().isShowing() || !text.equals(q.getText().toString().trim())) {
                     return;
                 }
                 list.removeAllViews();
@@ -118,7 +117,7 @@ final class ManualDialog {
                     }
                     String code = o.optString("code");
                     c.setOnClickListener(v -> {
-                        d.dismiss();
+                        d.close();
                         a.hideKeyboard();
                         a.deliverManual(code);
                     });
@@ -170,31 +169,28 @@ final class ManualDialog {
             return true;
         });
 
-        d.setOnShowListener(x -> {
-            paintTabs.run();
-            String t0 = a.prefs.manualText(kind[0]);
-            if (!t0.isEmpty()) {
-                loading[0] = true;
-                q.setText(t0);
-                q.setSelection(t0.length());
-                loading[0] = false;
-                search.run();
+        d.secondary("Zavrieť", a::hideKeyboard);
+        d.primary("Použiť kód", Ui.INK, sh -> {
+            String code = q.getText().toString().trim();
+            if (code.isEmpty()) {
+                Ui.toast(a, "Najprv napíšte kód.");
+                return;
             }
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                String code = q.getText().toString().trim();
-                if (code.isEmpty()) {
-                    Ui.toast(a, "Najprv napíšte kód.");
-                    return;
-                }
-                d.dismiss();
-                a.hideKeyboard();
-                a.deliverManual(code);
-            });
-            q.requestFocus();
+            sh.close();
+            a.hideKeyboard();
+            a.deliverManual(code);
         });
-        if (d.getWindow() != null) {
-            d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        }
+        d.keyboard();
         d.show();
+        paintTabs.run();
+        String t0 = a.prefs.manualText(kind[0]);
+        if (!t0.isEmpty()) {
+            loading[0] = true;
+            q.setText(t0);
+            q.setSelection(t0.length());
+            loading[0] = false;
+            search.run();
+        }
+        q.requestFocus();
     }
 }

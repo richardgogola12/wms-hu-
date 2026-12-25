@@ -113,8 +113,10 @@ public class MoveActivity extends BaseActivity {
                 if (free < x.optDouble("qty") - 0.0005) {
                     card.addView(Ui.text(this, "voľné " + Ui.qty(free), 14, Ui.BACK, true));
                 }
-                card.setOnClickListener(v -> QtyDialog.show(this, "Koľko presúvate?",
-                        x.optString("code") + " z regálu " + x.optString("loc"), free, free, "Všetko voľné", q2 -> {
+                card.setOnClickListener(v -> QtyDialog.show(this, x.optString("code") + " – koľko presúvate?",
+                        x.optString("name") + "\nZ regálu: " + x.optString("loc") + "\nNa regáli: " + Ui.qty(x.optDouble("qty"))
+                                + " " + x.optString("unit") + "\nVoľné: " + Ui.qty(free) + " " + x.optString("unit"),
+                        free, free, "Všetko voľné", q2 -> {
                             if (q2 <= 0) {
                                 msgWarn("Zadajte množstvo väčšie ako 0.");
                                 return;

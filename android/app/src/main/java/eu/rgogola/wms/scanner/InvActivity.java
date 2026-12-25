@@ -284,7 +284,7 @@ public class InvActivity extends BaseActivity {
     private void ask(int itemId, int productId, String code, String name, String unit, double sys, double counted,
                      boolean extra) {
         StringBuilder info = new StringBuilder(name);
-        info.append("\nRegál ").append(loc);
+        info.append("\nRegál: ").append(loc);
         if (extra) {
             info.append("\nPodľa systému tu tento tovar nemá byť – zapíše sa ako nález.");
         }

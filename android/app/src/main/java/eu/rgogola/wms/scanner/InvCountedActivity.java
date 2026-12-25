@@ -119,14 +119,17 @@ public class InvCountedActivity extends BaseActivity {
     }
 
     private void edit(JSONObject x) {
-        String info = x.optString("name") + "\nRegál " + x.optString("loc")
-                + (x.isNull("system_qty") ? "" : "\nPodľa systému: " + Ui.qty(x.optDouble("system_qty")))
-                + "\nTeraz zapísané: " + Ui.qty(x.optDouble("counted_qty"));
-        new AlertDialog.Builder(this)
-                .setTitle(x.optString("code"))
-                .setMessage(info)
-                .setPositiveButton("Opraviť množstvo", (d, w) ->
-                        QtyDialog.show(this, x.optString("code") + " – správne množstvo", info,
+        String u = x.optString("unit");
+        String info = "Regál: " + x.optString("loc")
+                + (x.isNull("system_qty") ? "" : "\nPodľa systému: " + Ui.qty(x.optDouble("system_qty")) + " " + u)
+                + "\nZapísané: " + Ui.qty(x.optDouble("counted_qty")) + " " + u
+                + (x.optString("who").isEmpty() ? "" : "\nPočítal: " + x.optString("who"));
+        new Sheet(this)
+                .title(x.optString("code"))
+                .sub(x.optString("name"))
+                .info(info)
+                .action("✎", "Opraviť množstvo", "prepíše zapísaný počet", Ui.INK, () ->
+                        QtyDialog.show(this, x.optString("code") + " – správne množstvo", x.optString("name") + "\n" + info,
                                 x.optDouble("counted_qty"), 0, null, q ->
                                         post("inv_count", Api.o("inv_id", invId, "item_id", x.optInt("item_id"),
                                                 "qty", q, "token", Api.scanToken()), r -> {
@@ -135,7 +138,7 @@ public class InvCountedActivity extends BaseActivity {
                                                 load();
                                             }
                                         })))
-                .setNeutralButton("Zrušiť spočítanie", (d, w) ->
+                .action("↺", "Zrušiť spočítanie", "položka bude znova nespočítaná", Ui.BAD, () ->
                         confirm("Zrušiť spočítanie " + x.optString("code") + " na regáli " + x.optString("loc")
                                 + "? Položka bude znova nespočítaná.", "Zrušiť spočítanie", () ->
                                 post("inv_uncount", Api.o("inv_id", invId, "item_id", x.optInt("item_id")), r -> {
@@ -144,7 +147,7 @@ public class InvCountedActivity extends BaseActivity {
                                         load();
                                     }
                                 })))
-                .setNegativeButton("Späť", null)
+                .secondary("Zavrieť", null)
                 .show();
     }
 }

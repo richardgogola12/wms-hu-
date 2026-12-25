@@ -1,6 +1,5 @@
 package eu.rgogola.wms.scanner;
 
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -121,8 +120,7 @@ public class DiagActivity extends BaseActivity {
     private void report() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(18);
-        box.setPadding(p, dp(4), p, 0);
+        box.setPadding(0, 0, 0, 0);
         TextView t = Ui.text(this, "Opíšte, čo sa stalo a kedy. K hláseniu sa pripojí denník posledných krokov skenera (bez hesiel).",
                 16, Ui.MUTED, false);
         t.setPadding(0, 0, 0, dp(10));
@@ -135,27 +133,26 @@ public class DiagActivity extends BaseActivity {
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         e.setGravity(android.view.Gravity.TOP);
         box.addView(e);
-        AlertDialog d = new AlertDialog.Builder(this)
-                .setTitle("Nahlásiť problém")
-                .setView(box)
-                .setNegativeButton("Zrušiť", null)
-                .setPositiveButton("Odoslať", null)
-                .create();
-        d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String text = e.getText().toString().trim();
-            if (text.isEmpty()) {
-                e.setError("Napíšte, čo sa stalo");
-                return;
-            }
-            d.dismiss();
-            hideKeyboard();
-            post("report", Api.o("text", text, "info", info(), "log", Log.text()), r -> {
-                if (!failed(r)) {
-                    msgOk(r.optString("message"));
-                }
-            });
-        }));
-        d.show();
+        new Sheet(this)
+                .title("Nahlásiť problém")
+                .add(box)
+                .secondary("Zrušiť", this::hideKeyboard)
+                .primary("Odoslať", Ui.INK, sh -> {
+                    String text = e.getText().toString().trim();
+                    if (text.isEmpty()) {
+                        e.setError("Napíšte, čo sa stalo");
+                        return;
+                    }
+                    sh.close();
+                    hideKeyboard();
+                    post("report", Api.o("text", text, "info", info(), "log", Log.text()), r -> {
+                        if (!failed(r)) {
+                            msgOk(r.optString("message"));
+                        }
+                    });
+                })
+                .show()
+                .keyboard();
         e.requestFocus();
     }
 }

@@ -383,15 +383,51 @@
      DIALÓGY
      ------------------------------------------------------------------ */
   var dialogs = [];
+  /** Karta s údajmi: riadok „Názov: hodnota" ako dvojica, prvý riadok ako názov tovaru. */
+  function infoCard(lines) {
+    var card = el('div', 'sk-info');
+    var first = true;
+    String(lines || '').split('\n').forEach(function (l) {
+      l = l.trim();
+      if (!l) { return; }
+      var k = l.indexOf(': ');
+      if (k > 0 && k < 28) {
+        var r = el('div', 'kv');
+        add(r, el('span', '', l.slice(0, k)), el('span', '', l.slice(k + 2)));
+        card.appendChild(r);
+      } else {
+        card.appendChild(el('div', first ? 'nm' : 'tx', l));
+      }
+      first = false;
+    });
+    return card;
+  }
+  /**
+   * Okno – panel zdola. o.title, o.sub, o.info (karta s údajmi), o.message,
+   * o.content, o.actions [[ikona, názov, popis, 'ok'|'bad'|'', fn]],
+   * o.buttons [[text, fn, 'keep'?]] – posledné je hlavné (plné), červené pri mazaní.
+   */
   function dialog(o) {
     var ov = el('div', 'sk-ov');
     var d = el('div', 'sk-dlg');
+    d.setAttribute('role', 'dialog');
+    d.appendChild(el('div', 'sk-dlg-h'));
     if (o.title) { d.appendChild(el('div', 'sk-dlg-t', o.title)); }
+    if (o.sub) { d.appendChild(el('div', 'sk-dlg-s', o.sub)); }
     var c = el('div', 'sk-dlg-c');
+    if (o.info) { c.appendChild(infoCard(o.info)); }
     if (o.message) { c.appendChild(el('div', 'sk-dlg-m', o.message)); }
     if (o.content) { c.appendChild(o.content); }
     d.appendChild(c);
     var api = { close: close, el: d, buttons: {} };
+    (o.actions || []).forEach(function (a) {
+      var b = el('button', 'sk-act');
+      add(b, el('span', 'ic ' + (a[3] || ''), a[0]),
+        add(el('span', 'tx'), el('div', 'lb' + (a[3] === 'bad' ? ' bad' : ''), a[1]), a[2] ? el('div', 'ds', a[2]) : null),
+        el('span', 'ar', '›'));
+      b.onclick = function () { close(); a[4](); };
+      c.appendChild(b);
+    });
     if (o.items) {
       var list = el('div', 'sk-list');
       o.items.forEach(function (it, i) {
@@ -402,9 +438,11 @@
       c.appendChild(list);
     }
     var bs = el('div', 'sk-dlg-b');
-    (o.buttons || []).forEach(function (b) {
-      if (b === '|') { bs.appendChild(el('span', 'sp')); return; }
-      var x = el('button', '', b[0]);
+    var btns = (o.buttons || []).filter(function (b) { return b !== '|'; });
+    btns.forEach(function (b, i) {
+      var main = i === btns.length - 1 && btns.length > 0 && (btns.length > 1 || o.single !== 'sec');
+      var bad = main && /vynul|zruš|odhlás|vymaž|zavrieť skener/i.test(b[0]) && btns.length > 1;
+      var x = el('button', main ? (bad ? 'bad' : 'pri') : '', b[0]);
       x.onclick = function () {
         if (b[2] === 'keep') { b[1](api); return; }
         close();
@@ -439,14 +477,12 @@
     if (d && d.cancelable) { d.close(); }
   }
   function confirmDlg(text, yes, onYes) {
-    dialog({ message: text, buttons: [['Zrušiť', null], [yes, onYes]] });
+    dialog({ message: text, buttons: [['Späť', null], [yes, onYes]] });
   }
 
-  /** Zadanie množstva – veľké číslo, −/+ a „všetko". */
+  /** Zadanie množstva – karta s údajmi, veľké číslo, okrúhle −/+ a rýchle voľby. */
   function qtyDialog(title, info, initial, all, allLabel, ok) {
     var box = el('div');
-    box.style.padding = '0 2px';
-    if (info) { box.appendChild(el('div', 'sk-dlg-info', info)); }
     var row = el('div', 'sk-qty');
     var minus = el('button', 'pm', '−');
     var plus = el('button', 'pm', '+');
@@ -457,14 +493,26 @@
     f.value = initial > 0 ? qty(initial) : '';
     add(row, minus, f, plus);
     box.appendChild(row);
-    minus.onclick = function () { f.value = qty(Math.max(0, parseNum(f.value) - 1)); };
-    plus.onclick = function () { f.value = qty(Math.max(0, parseNum(f.value)) + 1); };
-    if (all > 0) {
-      var b = el('button', 'sk-btn sec', (allLabel || 'Všetko') + ' (' + qty(all) + ')');
-      b.onclick = function () { f.value = qty(all); f.focus(); };
-      box.appendChild(b);
+    function step(by) { f.value = qty(Math.max(0, Math.max(0, parseNum(f.value)) + by)); }
+    minus.onclick = function () { step(-1); };
+    plus.onclick = function () { step(1); };
+    var chips = el('div', 'sk-chipsrow');
+    function chip(t, strong, fn) {
+      var c = el('button', 'sk-chip' + (strong ? ' strong' : ''), t);
+      c.onclick = function () { fn(); f.focus(); };
+      chips.appendChild(c);
     }
-    var d = dialog({ title: title, content: box, buttons: [['Zrušiť', null], ['Potvrdiť', confirmIt, 'keep']] });
+    if (all > 0) { chip((allLabel || 'Všetko') + ' ' + qty(all), true, function () { f.value = qty(all); }); }
+    chip('+5', false, function () { step(5); });
+    chip('+10', false, function () { step(10); });
+    chip('Vymazať', false, function () { f.value = ''; });
+    box.appendChild(chips);
+    var k = title.indexOf(' – ');
+    var head = k > 0 ? title.slice(0, k) : title;
+    var sub = k > 0 ? title.slice(k + 3) : '';
+    sub = sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : '';
+    var d = dialog({ title: head, sub: sub, info: info, content: box,
+      buttons: [['Zrušiť', null], ['Potvrdiť', confirmIt, 'keep']] });
     function confirmIt() {
       var q = parseNum(f.value);
       if (q < 0) { f.style.borderColor = 'var(--bad)'; f.focus(); return; }
@@ -472,14 +520,13 @@
       ok(q);
     }
     f.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); confirmIt(); } });
-    setTimeout(function () { f.focus(); f.select(); }, 50);
+    setTimeout(function () { f.focus(); f.select(); }, 60);
   }
 
   /** Zadanie bez skenovania – hľadá len tam, kde sa pracuje; text sa pamätá pre každú záložku. */
   function manualDialog(screen, expect) {
     var kind = expect || 'any';
     var box = el('div');
-    box.style.padding = '0 8px';
     var tabs = el('div', 'sk-tabs');
     var opts = [['product', 'Tovar'], ['location', 'Regál'], ['any', 'Všetko']];
     var tb = opts.map(function (o) {
@@ -540,8 +587,10 @@
       timer = setTimeout(search, 300);
     });
     f.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); search(); } });
-    var d = dialog({ title: 'Zadať bez skenovania', content: box, buttons: [['Zavrieť', null],
-      ['Použiť napísaný kód', function () {
+    var d = dialog({ title: 'Zadať bez skenovania',
+      sub: 'Keď štítok nejde naskenovať – nájdite tovar alebo regál podľa kódu či názvu.',
+      content: box, buttons: [['Zavrieť', null],
+      ['Použiť kód', function () {
         var code = f.value.trim();
         if (!code) { toast('Najprv napíšte kód.'); return; }
         d.close();
@@ -1159,8 +1208,8 @@
     var s = this;
     s.get('task', { id: s.id, force: s.force ? 1 : 0 }, function (r) {
       if (r.code === 'busy') {
-        dialog({ message: r.error, cancelable: false, buttons: [['Späť', function () { s.left = true; finish(); }],
-          ['Prevziať', function () { s.force = true; s.load(); }]] });
+        dialog({ title: 'Doklad práve vybavuje kolega', message: r.error, cancelable: false,
+          buttons: [['Späť', function () { s.left = true; finish(); }], ['Prevziať', function () { s.force = true; s.load(); }]] });
         return;
       }
       if (s.failed(r)) { return; }
@@ -1290,9 +1339,11 @@
     }
     var rem = Math.max(0, l.qty - l.picked);
     var where = s.ctxLocId > 0 ? s.ctxLoc : (l.loc || '');
-    var info = l.name + '\n' + (s.inbound() ? 'Ukladá sa na: ' : 'Berie sa z: ') + (where || '—')
-      + '\nNaskenované ' + qty(l.picked) + ' z ' + qty(l.qty) + ' ' + l.unit;
-    qtyDialog(l.code, info, rem, rem, 'Zvyšok', function (q) { s.send(itemId, q, 'add'); });
+    var info = l.name + '\n' + (s.inbound() ? 'Ukladá sa na: ' : 'Berie sa z: ') + (where ? 'regál ' + where : '—')
+      + '\nNa doklade: ' + qty(l.qty) + ' ' + l.unit + '\nNaskenované: ' + qty(l.picked) + ' ' + l.unit
+      + '\nZostáva: ' + qty(rem) + ' ' + l.unit;
+    qtyDialog(l.code + ' – koľko ' + (s.inbound() ? 'ukladáte?' : 'beriete?'), info, rem, rem, 'Zvyšok',
+      function (q) { s.send(itemId, q, 'add'); });
   };
   TaskScreen.prototype.lineMenu = function (itemId) {
     var s = this;
@@ -1300,22 +1351,24 @@
     if (!l) { return; }
     var picked = Number(l.picked) || 0;
     dialog({
-      title: l.code + ' · naskenované ' + qty(picked) + ' z ' + qty(l.qty) + ' ' + l.unit,
-      items: ['Pridať ďalšie kusy', 'Opraviť množstvo (prepísať)', 'Vynulovať riadok'],
-      onItem: function (w) {
-        if (w === 0) { s.pickLine(itemId); return; }
-        if (w === 1) {
-          qtyDialog('Oprava ' + l.code, l.name + '\nZadajte, koľko je naozaj naskenované. Na doklade je ' + qty(l.qty) + ' ' + l.unit + '.',
-            picked, l.qty, 'Celé množstvo', function (q) { s.send(itemId, q, 'set'); });
-          return;
-        }
-        confirmDlg('Vynulovať naskenované množstvo na ' + l.code + '?', 'Vynulovať', function () {
-          s.post('task_reset', { id: s.id, item_id: itemId }, function (r) {
-            if (!s.failed(r)) { s.render(r.task); s.msgInfo('Riadok vynulovaný.'); }
+      title: l.code, sub: l.name,
+      info: 'Na doklade: ' + qty(l.qty) + ' ' + l.unit + '\nNaskenované: ' + qty(picked) + ' ' + l.unit
+        + (l.loc ? '\nRegál: ' + l.loc : ''),
+      actions: [
+        ['+', 'Pridať ďalšie kusy', 'k naskenovaným ' + qty(picked) + ' ' + l.unit, 'ok', function () { s.pickLine(itemId); }],
+        ['✎', 'Opraviť množstvo', 'prepíše naskenované číslo', '', function () {
+          qtyDialog(l.code + ' – koľko je naozaj naskenované?', l.name + '\nNa doklade: ' + qty(l.qty) + ' ' + l.unit
+            + '\nTeraz naskenované: ' + qty(picked) + ' ' + l.unit, picked, l.qty, 'Celé množstvo',
+            function (q) { s.send(itemId, q, 'set'); });
+        }],
+        ['↺', 'Vynulovať riadok', 'naskenované na riadku sa zruší', 'bad', function () {
+          confirmDlg('Vynulovať naskenované množstvo na ' + l.code + '?', 'Vynulovať', function () {
+            s.post('task_reset', { id: s.id, item_id: itemId }, function (r) {
+              if (!s.failed(r)) { s.render(r.task); s.msgInfo('Riadok vynulovaný.'); }
+            });
           });
-        });
-      },
-      buttons: [['Zavrieť', null]]
+        }]],
+      buttons: [['Zavrieť', null]], single: 'sec'
     });
   };
   TaskScreen.prototype.send = function (itemId, q, mode) {
@@ -1335,12 +1388,14 @@
     s.post('task_finish', { id: s.id, adjust: adjust ? 1 : 0 }, function (r) {
       if (r.code === 'short') {
         beep('warn');
-        dialog({ message: r.error, buttons: [['Pokračovať v skenovaní', null], ['Ukončiť s naskenovaným', function () { s.finishTask(true); }]] });
+        dialog({ title: 'Nie je všetko naskenované', message: r.error, actions: [
+          ['▶', 'Pokračovať v skenovaní', 'doklad zostane otvorený', '', function () { }],
+          ['✓', 'Ukončiť s naskenovaným', 'množstvá na doklade sa prispôsobia skutočnosti', 'ok', function () { s.finishTask(true); }]] });
         return;
       }
       if (s.failed(r)) { return; }
       beep('ok');
-      dialog({ title: 'Hotovo', message: r.message, cancelable: false, buttons: [['OK', function () { s.left = true; finish(); }]] });
+      dialog({ title: '✓ Hotovo', message: r.message, cancelable: false, buttons: [['OK', function () { s.left = true; finish(); }]] });
     });
   };
   TaskScreen.prototype.onBack = function () {
@@ -1406,7 +1461,8 @@
       (r.rows || []).forEach(function (x) {
         var free = Number(x.free) || 0;
         var card = s.card('', function () {
-          qtyDialog('Koľko presúvate?', x.code + ' z regálu ' + x.loc, free, free, 'Všetko voľné', function (q) {
+          qtyDialog(x.code + ' – koľko presúvate?', x.name + '\nZ regálu: ' + x.loc + '\nNa regáli: ' + qty(x.qty) + ' ' + x.unit
+            + '\nVoľné: ' + qty(free) + ' ' + x.unit, free, free, 'Všetko voľné', function (q) {
             if (q <= 0) { s.msgWarn('Zadajte množstvo väčšie ako 0.'); return; }
             s.si = x.si; s.qty = q; s.what = x.code;
             s.paint();
@@ -1633,7 +1689,7 @@
   };
   InvScreen.prototype.ask = function (itemId, productId, code, name, unit, sys, counted, extra) {
     var s = this;
-    var info = name + '\nRegál ' + s.loc;
+    var info = name + '\nRegál: ' + s.loc;
     if (extra) { info += '\nPodľa systému tu tento tovar nemá byť – zapíše sa ako nález.'; }
     if (this.lastRecount) { info += '\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.'; }
     if (!s.blind && sys >= 0) { info += '\nPodľa systému: ' + qty(sys) + ' ' + unit; }
@@ -1715,24 +1771,27 @@
   };
   InvCountedScreen.prototype.edit = function (x) {
     var s = this;
-    var info = x.name + '\nRegál ' + x.loc
-      + (x.system_qty === null || x.system_qty === undefined ? '' : '\nPodľa systému: ' + qty(x.system_qty))
-      + '\nTeraz zapísané: ' + qty(x.counted_qty);
+    var info = 'Regál: ' + x.loc
+      + (x.system_qty === null || x.system_qty === undefined ? '' : '\nPodľa systému: ' + qty(x.system_qty) + ' ' + x.unit)
+      + '\nZapísané: ' + qty(x.counted_qty) + ' ' + x.unit + (x.who ? '\nPočítal: ' + x.who : '');
     dialog({
-      title: x.code, message: info,
-      buttons: [['Zrušiť spočítanie', function () {
-        confirmDlg('Zrušiť spočítanie ' + x.code + ' na regáli ' + x.loc + '? Položka bude znova nespočítaná.', 'Zrušiť spočítanie', function () {
-          s.post('inv_uncount', { inv_id: s.invId, item_id: x.item_id }, function (r) {
-            if (!s.failed(r)) { s.msgOk(r.message); s.load(); }
+      title: x.code, sub: x.name, info: info,
+      actions: [
+        ['✎', 'Opraviť množstvo', 'prepíše zapísaný počet', '', function () {
+          qtyDialog(x.code + ' – správne množstvo', x.name + '\n' + info, x.counted_qty, 0, null, function (q) {
+            s.post('inv_count', { inv_id: s.invId, item_id: x.item_id, qty: q, token: scanToken() }, function (r) {
+              if (!s.failed(r)) { s.msgOk(x.code + ' opravené na ' + qty(q)); s.load(); }
+            });
           });
-        });
-      }], '|', ['Späť', null], ['Opraviť množstvo', function () {
-        qtyDialog(x.code + ' – správne množstvo', info, x.counted_qty, 0, null, function (q) {
-          s.post('inv_count', { inv_id: s.invId, item_id: x.item_id, qty: q, token: scanToken() }, function (r) {
-            if (!s.failed(r)) { s.msgOk(x.code + ' opravené na ' + qty(q)); s.load(); }
+        }],
+        ['↺', 'Zrušiť spočítanie', 'položka bude znova nespočítaná', 'bad', function () {
+          confirmDlg('Zrušiť spočítanie ' + x.code + ' na regáli ' + x.loc + '? Položka bude znova nespočítaná.', 'Zrušiť spočítanie', function () {
+            s.post('inv_uncount', { inv_id: s.invId, item_id: x.item_id }, function (r) {
+              if (!s.failed(r)) { s.msgOk(r.message); s.load(); }
+            });
           });
-        });
-      }]]
+        }]],
+      buttons: [['Zavrieť', null]], single: 'sec'
     });
   };
 
@@ -1785,7 +1844,7 @@
   RecountScreen.prototype.ask = function (x) {
     var s = this;
     if (x.blocked) { s.msgWarn('Tento rozdiel ste počítali vy – prepočítať ho musí iný skladník.'); return; }
-    qtyDialog(x.code + ' – koľko je na regáli?', x.name + '\nRegál ' + (x.loc || '—')
+    qtyDialog(x.code + ' – koľko je na regáli?', x.name + '\nRegál: ' + (x.loc || '—')
       + '\nPrepočítanie rozdielu – spočítajte znova, bez ohľadu na prvý počet.', 0, 0, null, function (q) {
       s.post('inv_count', { inv_id: s.invId, item_id: x.item_id, qty: q, token: scanToken() }, function (r) {
         if (s.failed(r)) { return; }
@@ -1882,7 +1941,6 @@
   DiagScreen.prototype.report = function () {
     var s = this;
     var box = el('div');
-    box.style.padding = '0 8px';
     box.appendChild(el('div', 'sk-dlg-info', 'Opíšte, čo sa stalo a kedy. K hláseniu sa pripojí denník posledných krokov skenera (bez hesiel).'));
     var ta = el('textarea', 'sk-field');
     ta.style.cssText = 'height:140px;padding:10px 12px;font-family:inherit;font-size:18px;resize:vertical';
