@@ -67,15 +67,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('danger', 'Inventúra už nie je otvorená.');
             redirect(url('inventory_form', ['id' => $id]));
         }
+        /* Tovar, ktorý sa našiel na inom regáli (nález), sa na pôvodnom
+           regáli NEPOTVRDÍ naslepo. Potvrdením by systém uveril, že leží
+           aj tam, a nájdený kus by skončil ako prebytok namiesto presunu
+           na správne miesto. Tieto položky treba spočítať (často je tam 0). */
+        $hold = DB::all(
+            'SELECT ii.id, p.code, l.code AS loc FROM inventory_items ii
+               JOIN products p ON p.id = ii.product_id
+               LEFT JOIN locations l ON l.id = ii.location_id
+              WHERE ii.inventory_id = :i AND ii.is_counted = 0
+                AND ii.product_id IN (SELECT f.product_id FROM inventory_items f
+                                       WHERE f.inventory_id = :i2 AND f.is_counted = 1
+                                         AND f.counted_quantity > f.system_quantity)',
+            ['i' => $id, 'i2' => $id]);
+        $holdIds = array_map(static fn($r) => (int)$r['id'], $hold);
         DB::q(
             'UPDATE inventory_items
              SET counted_quantity = system_quantity, difference_quantity = 0, difference_value = 0,
                  is_counted = 1, counted_by = :u, counted_at = NOW()
-             WHERE inventory_id = :i AND is_counted = 0',
+             WHERE inventory_id = :i AND is_counted = 0'
+            . ($holdIds ? ' AND id NOT IN (' . implode(',', $holdIds) . ')' : ''),
             ['u' => $uid, 'i' => $id]
         );
-        Audit::log('INVENTORY', $id, 'CONFIRM_REST', 'Hromadné potvrdenie nezapísaných položiek');
-        flash('info', 'Nezapísané položky boli potvrdené v systémovom stave (bez rozdielu).');
+        Audit::log('INVENTORY', $id, 'CONFIRM_REST', 'Hromadné potvrdenie nezapísaných položiek'
+                   . ($hold ? ' (nepotvrdené pre nález inde: ' . count($hold) . ')' : ''));
+        if ($hold) {
+            $names = array_map(static fn($r) => $r['code'] . ' na ' . ($r['loc'] ?: 'bez lokácie'), array_slice($hold, 0, 8));
+            flash('warning', 'Nezapísané položky sú potvrdené bez rozdielu – okrem ' . count($hold)
+                . ' položiek tovaru, ktorý sa našiel navyše na inom regáli: ' . implode(', ', $names)
+                . (count($hold) > 8 ? ' …' : '') . '. Tie spočítajte (ak tam tovar nie je, zapíšte 0). '
+                . 'Pri uzavretí sa potom nájdený tovar presunie na správne miesto namiesto prebytku.');
+        } else {
+            flash('info', 'Nezapísané položky boli potvrdené v systémovom stave (bez rozdielu).');
+        }
         redirect(url('inventory_form', ['id' => $id]));
     }
 

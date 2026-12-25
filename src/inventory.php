@@ -298,7 +298,12 @@ final class Inventory
             }
             $uncounted = (int)DB::val('SELECT COUNT(*) FROM inventory_items WHERE inventory_id = :i AND is_counted = 0', ['i' => $inventoryId]);
             if ($uncounted > 0) {
-                throw new RuntimeException('Inventúra obsahuje ' . $uncounted . ' nezapísaných položiek. Zapíšte ich alebo použite hromadné potvrdenie.');
+                $ex = DB::all('SELECT p.code, l.code AS loc FROM inventory_items ii JOIN products p ON p.id = ii.product_id
+                                 LEFT JOIN locations l ON l.id = ii.location_id
+                                WHERE ii.inventory_id = :i AND ii.is_counted = 0 LIMIT 5', ['i' => $inventoryId]);
+                throw new RuntimeException('Inventúra obsahuje ' . $uncounted . ' nezapísaných položiek ('
+                    . implode(', ', array_map(static fn($r) => $r['code'] . ' na ' . ($r['loc'] ?: 'bez lokácie'), $ex))
+                    . ($uncounted > 5 ? ' …' : '') . '). Zapíšte ich alebo použite hromadné potvrdenie.');
             }
             $pend = self::recountPending($inventoryId);
             if ($pend > 0) {
@@ -385,9 +390,21 @@ final class Inventory
                     $plus[$key][] = $k;
                 }
             }
+            /* Nález zo skenera nemá šaržu – môže pokryť manko tovaru
+               s ktoroukoľvek šaržou (šarža sa pri presune zachová).
+               Najprv sa párujú presné šarže, potom nálezy bez šarže. */
+            $plusAny = [];
+            foreach ($diffs as $k => $d) {
+                if ((float)$d['difference_quantity'] > 0 && (string)$d['batch_no'] === '') {
+                    $plusAny[(int)$d['product_id']][] = $k;
+                }
+            }
             foreach ($short as $key => $sIdx) {
+                $pid0 = (int)explode('|', $key)[0];
+                $cands = array_merge($plus[$key] ?? [],
+                                     array_values(array_diff($plusAny[$pid0] ?? [], $plus[$key] ?? [])));
                 foreach ($sIdx as $si) {
-                    foreach ($plus[$key] ?? [] as $pi) {
+                    foreach ($cands as $pi) {
                         $need = -(float)$diffs[$si]['difference_quantity'];
                         $have = (float)$diffs[$pi]['difference_quantity'];
                         $m = round(min($need, $have), 3);
