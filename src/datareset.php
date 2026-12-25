@@ -30,7 +30,17 @@ final class DataReset
         'orders'    => ['Vymazať objednávky', 'Objednávky u dodávateľov aj od odberateľov na tento sklad.'],
         'locations' => ['Vymazať lokácie', 'Regály skladu, na ktorých nie je zásoba ani pohyb. Pri tovare sa zruší predvolená lokácia.'],
         'devices'   => ['Vymazať zariadenia skenerov', 'Zaregistrované čítačky a prehliadače skladu – pri ďalšom prihlásení sa zaregistrujú znova.'],
+        /* celá spoločnosť – karty sú spoločné pre všetky sklady */
+        'products'  => ['Vymazať skladové karty',
+                        'Celá spoločnosť: zmažú sa karty tovaru, na ktoré nič neukazuje na žiadnom sklade (doklad, pohyb, '
+                        . 'objednávka, inventúra, zásoba, reklamácia) – aj s EAN kódmi, cenami, cenníkmi a prepočtami. '
+                        . 'Zvoľte spolu s „Vymazať doklady…“, inventúrami a objednávkami a zmažú sa aj karty uvoľnené z tohto skladu.'],
+        'products_off' => ['Deaktivovať zvyšné použité karty',
+                        'Celá spoločnosť: karty, ktoré sa vymazať nedajú (majú históriu), sa skryjú z ponúk. História zostane.'],
     ];
+
+    /** Voľby, ktoré sa týkajú celej spoločnosti, nie len vybraného skladu. */
+    public const COMPANY_SCOPES = ['products', 'products_off'];
 
     /** Čo by sa zmazalo – počty pre náhľad. */
     public static function preview(int $cid, int $wid): array
@@ -50,6 +60,8 @@ final class DataReset
             'orders'       => $n('SELECT COUNT(*) FROM orders WHERE company_id = :c AND warehouse_id = :w'),
             'locations'    => $n('SELECT COUNT(*) FROM locations WHERE warehouse_id = :w', ['w' => $wid]),
             'devices'      => $n('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $wid]),
+            'products'     => $n('SELECT COUNT(*) FROM products WHERE company_id = :c', ['c' => $cid]),
+            'products_free' => $n('SELECT COUNT(*) FROM products p WHERE p.company_id = :c AND ' . self::unusedSql(), ['c' => $cid]),
         ];
     }
 
@@ -91,6 +103,9 @@ final class DataReset
                     'locations' => self::locations($cid, $wid),
                     'devices'   => 'zariadenia skenerov: ' . DB::q('DELETE FROM scanner_devices WHERE warehouse_id = :w',
                                                                    ['w' => $wid])->rowCount(),
+                    'products'  => self::products($cid),
+                    'products_off' => 'deaktivované použité karty: ' . DB::q(
+                        'UPDATE products SET is_active = 0 WHERE company_id = :c AND is_active = 1', ['c' => $cid])->rowCount(),
                 };
             }
             Audit::log('SYSTEM', $wid, 'DATA_RESET', 'Sklad ' . $wh['code'] . ' – ' . implode('; ', $done)
@@ -230,6 +245,36 @@ final class DataReset
         }
         $kept = $total - $n;
         return 'lokácie: ' . $n . ($kept > 0 ? ' (ponechaných ' . $kept . ' s pohybmi alebo zásobou)' : '');
+    }
+
+    /** Podmienka „na kartu p nič neukazuje" (tabuľky, ktoré mazanie karty nedovolia). */
+    private static function unusedSql(): string
+    {
+        return 'NOT EXISTS (SELECT 1 FROM document_items x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM stock_movements x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM order_items x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM inventory_items x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM stock_layers x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM claim_items x WHERE x.product_id = p.id)
+            AND NOT EXISTS (SELECT 1 FROM stock_items x WHERE x.product_id = p.id
+                              AND (x.quantity <> 0 OR x.reserved_quantity <> 0 OR x.blocked_quantity <> 0))';
+    }
+
+    /** Karty bez väzieb – zmažú sa aj s EAN, cenami a ďalším, čo na nich visí (cudzie kľúče CASCADE). */
+    private static function products(int $cid): string
+    {
+        $ids = array_map('intval', array_column(DB::all(
+            'SELECT p.id FROM products p WHERE p.company_id = :c AND ' . self::unusedSql(), ['c' => $cid]), 'id'));
+        $n = 0;
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $in = implode(',', $chunk);
+            DB::q("DELETE FROM attachments WHERE company_id = :c AND entity = 'PRODUCT' AND entity_id IN ($in)", ['c' => $cid]);
+            DB::q("DELETE FROM comments WHERE company_id = :c AND entity = 'PRODUCT' AND entity_id IN ($in)", ['c' => $cid]);
+            DB::q("DELETE FROM stock_items WHERE product_id IN ($in)");     // len prázdne riadky (podmienka vyššie)
+            $n += DB::q("DELETE FROM products WHERE company_id = :c AND id IN ($in)", ['c' => $cid])->rowCount();
+        }
+        $left = (int)DB::val('SELECT COUNT(*) FROM products WHERE company_id = :c', ['c' => $cid], 0);
+        return 'skladové karty: ' . $n . ($left > 0 ? ' (ponechaných ' . $left . ' s históriou)' : '');
     }
 
     private static function del(string $sql, array $p): int

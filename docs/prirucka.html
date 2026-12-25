@@ -2110,15 +2110,24 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td><strong>Vymazať zariadenia skenerov</strong></td>
 <td>zaregistrované čítačky – pri ďalšom prihlásení sa zaregistrujú znova</td>
 </tr>
+<tr class="odd">
+<td><strong>Vymazať skladové karty</strong> <em>(celá spoločnosť)</em></td>
+<td>karty tovaru bez histórie na žiadnom sklade – aj s EAN, cenami, cenníkmi a prepočtami</td>
+</tr>
+<tr class="even">
+<td><strong>Deaktivovať zvyšné použité karty</strong> <em>(celá spoločnosť)</em></td>
+<td>karty s históriou sa skryjú z ponúk, história zostane</td>
+</tr>
 </tbody>
 </table>
-<p>Na potvrdenie treba <strong>opísať kód skladu</strong> a zaškrtnúť, že rozumiete následkom. Potom:</p>
+<p>Keď chcete začať úplne načisto aj s kartami, zaškrtnite naraz <em>Vymazať doklady, pohyby a zásoby</em>, <em>inventúry</em>, <em>objednávky</em> a <em>Vymazať skladové karty</em> – karty uvoľnené z tohto skladu sa zmažú v tom istom kroku. Pri viacerých skladoch to urobte postupne pre každý sklad; karta sa zmaže, až keď ju nepoužíva žiadny.</p>
+<p>Na potvrdenie treba <strong>opísať kód skladu</strong> a zaškrtnúť, že rozumiete následkom. Počty v náhľade ukazujú aj, koľko kariet je bez histórie. Potom:</p>
 <ol type="1">
 <li>uloží sa <strong>záloha celej databázy</strong> (<code>storage/backups/databaza_reset-…</code>; správca systému ju stiahne v <em>Aktualizácii systému</em>),</li>
 <li>vybrané kroky prebehnú v jednej transakcii – buď všetko, alebo nič,</li>
 <li>do auditu sa zapíše, kto, kedy a koľko čoho vymazal.</li>
 </ol>
-<p><em>Vynulovať zásoby</em> nejde, kým je časť zásoby odložená pre potvrdené doklady alebo blokovaná – systém povie, ktoré doklady to sú. Tovar, partneri, ceny, používatelia a nastavenia sa nikdy nemažú.</p>
+<p><em>Vynulovať zásoby</em> nejde, kým je časť zásoby odložená pre potvrdené doklady alebo blokovaná – systém povie, ktoré doklady to sú. Partneri, používatelia a nastavenia sa nikdy nemažú; karty tovaru len vtedy, keď zvolíte <em>Vymazať skladové karty</em>.</p>
 <h2 id="aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</h2>
 <p>Zdroj aplikácie je v priečinku <code>android/</code> v repozitári. Na server sa nekopíruje.</p>
 <ul>

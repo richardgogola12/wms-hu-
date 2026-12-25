@@ -1789,9 +1789,18 @@ zaškrtnete, čo sa má urobiť:
 | **Vymazať objednávky** | objednávky na tento sklad |
 | **Vymazať lokácie** | regály bez zásoby a bez pohybov; pri tovare sa zruší predvolená lokácia |
 | **Vymazať zariadenia skenerov** | zaregistrované čítačky – pri ďalšom prihlásení sa zaregistrujú znova |
+| **Vymazať skladové karty** *(celá spoločnosť)* | karty tovaru bez histórie na žiadnom sklade – aj s EAN, cenami, cenníkmi a prepočtami |
+| **Deaktivovať zvyšné použité karty** *(celá spoločnosť)* | karty s históriou sa skryjú z ponúk, história zostane |
+
+Keď chcete začať úplne načisto aj s kartami, zaškrtnite naraz *Vymazať
+doklady, pohyby a zásoby*, *inventúry*, *objednávky* a *Vymazať skladové
+karty* – karty uvoľnené z tohto skladu sa zmažú v tom istom kroku. Pri
+viacerých skladoch to urobte postupne pre každý sklad; karta sa zmaže,
+až keď ju nepoužíva žiadny.
 
 Na potvrdenie treba **opísať kód skladu** a zaškrtnúť, že rozumiete
-následkom. Potom:
+následkom. Počty v náhľade ukazujú aj, koľko kariet je bez histórie.
+Potom:
 
 1. uloží sa **záloha celej databázy** (`storage/backups/databaza_reset-…`;
    správca systému ju stiahne v *Aktualizácii systému*),
@@ -1799,8 +1808,9 @@ následkom. Potom:
 3. do auditu sa zapíše, kto, kedy a koľko čoho vymazal.
 
 *Vynulovať zásoby* nejde, kým je časť zásoby odložená pre potvrdené
-doklady alebo blokovaná – systém povie, ktoré doklady to sú. Tovar,
-partneri, ceny, používatelia a nastavenia sa nikdy nemažú.
+doklady alebo blokovaná – systém povie, ktoré doklady to sú. Partneri,
+používatelia a nastavenia sa nikdy nemažú; karty tovaru len vtedy, keď
+zvolíte *Vymazať skladové karty*.
 
 ## 21.10 Aplikácia pre Android – zostavenie a vydanie
 

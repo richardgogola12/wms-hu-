@@ -93,6 +93,8 @@ include __DIR__ . '/../views/header.php';
           ['Objednávky', fmt_qty($pv['orders'], 0)],
           ['Lokácie', fmt_qty($pv['locations'], 0)],
           ['Zariadenia skenerov', fmt_qty($pv['devices'], 0)],
+          ['Skladové karty (celá spoločnosť)', fmt_qty($pv['products'], 0)],
+          ['Karty bez histórie', fmt_qty($pv['products_free'], 0)],
       ] as [$k, $v]): ?>
         <div class="col-6 col-md-4 col-xl-2"><div class="hx-kpi"><span class="k-label"><?= h($k) ?></span>
           <span class="k-value" style="font-size:20px"><?= h((string)$v) ?></span></div></div>
@@ -113,7 +115,12 @@ include __DIR__ . '/../views/header.php';
   <input type="hidden" name="w" value="<?= (int)$wh['id'] ?>">
   <div class="hx-panel-head"><i class="fa-solid fa-eraser"></i> <b>Čo vymazať</b></div>
   <div class="hx-panel-body">
+    <div class="mb-2" style="font-weight:700"><i class="fa-solid fa-warehouse"></i> Sklad <?= h($wh['code']) ?></div>
     <?php foreach (DataReset::SCOPES as $k => [$label, $desc]): ?>
+      <?php if ($k === DataReset::COMPANY_SCOPES[0]): ?>
+        <div class="mt-3 mb-2" style="font-weight:700"><i class="fa-solid fa-building"></i> Celá spoločnosť
+          <span class="text-muted" style="font-weight:400;font-size:13px">– skladové karty sú spoločné pre všetky sklady</span></div>
+      <?php endif; ?>
       <label class="d-flex gap-2 align-items-start p-2 mb-2" style="border:1px solid var(--hx-border);border-radius:8px;cursor:pointer">
         <input type="checkbox" class="form-check-input mt-1" name="scope[]" value="<?= h($k) ?>" data-scope="<?= h($k) ?>">
         <span><b><?= h($label) ?></b><?= $k === 'wipe' ? ' <span class="badge text-bg-danger">nedá sa vrátiť</span>' : '' ?><br>
