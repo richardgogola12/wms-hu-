@@ -1506,7 +1506,7 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu
 ```
 
 Z tohto repozitára berie novú verziu *Aktualizácia systému* (kapitola 2.2)
-a z jeho vydaní aj aplikácia pre Android (kapitola 21.9).
+a z jeho vydaní aj aplikácia pre Android (kapitola 21.10).
 
 ## 19.7 Prevádzkovateľ a právne stránky
 
@@ -1771,7 +1771,38 @@ Hlásenia sa ukladajú do `storage/scan_reports/` (z webu nedostupné)
 a odoslanie sa zapíše do auditu. Vyriešené hlásenie správca vymaže
 tlačidlom *Vymazať*.
 
-## 21.9 Aplikácia pre Android – zostavenie a vydanie
+## 21.9 Vymazanie a reset dát skladu
+
+*Správa systému → Vymazanie a reset dát* (právo **Vymazanie a reset dát
+skladu**, predvolene len rola *Administrátor*). Hodí sa po skúšobnej
+prevádzke, pred ostrým štartom alebo pri novom začiatku skladu.
+
+Najprv vyberiete sklad – ukáže sa, čo na ňom je (zásoby, hodnota,
+doklady, pohyby, inventúry, objednávky, lokácie, skenery). Potom
+zaškrtnete, čo sa má urobiť:
+
+| Voľba | Čo urobí |
+|---|---|
+| **Vynulovať zásoby** | celý stav sa odpíše dokladom inventúrneho manka; doklady a história zostanú |
+| **Vymazať doklady, pohyby a zásoby** | čistý štart – zmažú sa doklady skladu (aj prevodky z neho a doň), pohyby, zásoby, FIFO vrstvy, sériové čísla, blokácie, palety, vlny, zásielky a reklamácie skladu |
+| **Vymazať inventúry** | všetky inventúry skladu s položkami |
+| **Vymazať objednávky** | objednávky na tento sklad |
+| **Vymazať lokácie** | regály bez zásoby a bez pohybov; pri tovare sa zruší predvolená lokácia |
+| **Vymazať zariadenia skenerov** | zaregistrované čítačky – pri ďalšom prihlásení sa zaregistrujú znova |
+
+Na potvrdenie treba **opísať kód skladu** a zaškrtnúť, že rozumiete
+následkom. Potom:
+
+1. uloží sa **záloha celej databázy** (`storage/backups/databaza_reset-…`;
+   správca systému ju stiahne v *Aktualizácii systému*),
+2. vybrané kroky prebehnú v jednej transakcii – buď všetko, alebo nič,
+3. do auditu sa zapíše, kto, kedy a koľko čoho vymazal.
+
+*Vynulovať zásoby* nejde, kým je časť zásoby odložená pre potvrdené
+doklady alebo blokovaná – systém povie, ktoré doklady to sú. Tovar,
+partneri, ceny, používatelia a nastavenia sa nikdy nemažú.
+
+## 21.10 Aplikácia pre Android – zostavenie a vydanie
 
 Zdroj aplikácie je v priečinku `android/` v repozitári. Na server sa
 nekopíruje.
@@ -1877,7 +1908,7 @@ Najčastejšie chýba povolenie inštalácie pre samotnú aplikáciu – okno
 s ponukou vás pošle do nastavení, zapnite *Povoliť z tohto zdroja*.
 Ak Android hlási, že aplikácia sa **nezhoduje s nainštalovanou**, bola
 pôvodná aplikácia podpísaná iným kľúčom; odinštalujte ju a nainštalujte
-novú (kapitola 21.9).
+novú (kapitola 21.10).
 
 ## 22.11 Výdaj: „Na regáli … je len …"
 
@@ -2510,6 +2541,9 @@ s čiarovým kódom, kapitola 21.7):
 | `INV` Inventúra | počítanie, oprava spočítaného, prepočítanie rozdielov |
 | `MAN` Ručné zadanie | zadanie bez skenovania (⌨) – predvolene povolené |
 
+Právo **Vymazanie a reset dát skladu** (`data.reset`) má predvolene len
+rola *Administrátor* (kapitola 21.9).
+
 \newpage
 
 # Príloha B — Nástroje príkazového riadka
@@ -3087,6 +3121,7 @@ Inštalácia vyžaduje **HTTPS** (výnimkou je `localhost`).
 | aktualizovať systém | *meno vpravo hore → Aktualizácia systému* |
 | ručne dorovnať databázu | `mysql … < install/wms.sql` |
 | obmedziť počet skenerov | *Číselníky → Skenery → Najviac* |
+| vynulovať alebo vymazať sklad | *Správa systému → Vymazanie a reset dát* |
 | nastaviť, čo smie skladník v skeneri | *Správa → Používatelia → tlačidlo s čiarovým kódom* |
 | pozrieť hlásenia zo skenerov | *Číselníky → Skenery → Hlásenia problémov* |
 | odhlásiť stratené zariadenie | *Správa → Používatelia* alebo *Môj profil → Prihlásené zariadenia* |

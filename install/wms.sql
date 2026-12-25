@@ -2610,6 +2610,7 @@ INSERT IGNORE INTO `permissions` (`code`,`name`,`module`) VALUES
 ('shipment.edit','Expedícia – balenie a odosielanie','Sklad'),
 ('claim.edit','Reklamácie – zakladanie a vybavenie','Sklad'),
 ('admin.errors','Chyby aplikácie','Správa'),
+('data.reset','Vymazanie a reset dát skladu','Správa'),
 ('price.purchase','Zobrazenie nákupných a obstarávacích cien','Sklad'),
 ('export.accounting','Export do účtovníctva','Ostatné');
 

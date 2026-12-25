@@ -193,6 +193,7 @@ if (is_fragment()) {
           ['roles',     'Role a práva',      'user-shield',        'admin.roles'],
           ['company',   'Spoločnosti',       'building',           'admin.company'],
           ['integrity', 'Kontrola integrity','shield-halved',      'admin.company'],
+          ['data_reset','Vymazanie a reset dát','eraser',          'data.reset'],
           ['audit',     'Auditný denník',    'clock-rotate-left',  'admin.audit'],
           ['errors',    'Chyby aplikácie',   'triangle-exclamation', 'admin.errors'],
           ['update',    'Aktualizácia systému', 'cloud-arrow-down', 'super'],

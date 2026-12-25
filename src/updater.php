@@ -495,6 +495,23 @@ final class Updater
         return $ok;
     }
 
+    /**
+     * Záloha databázy do storage/backups (napr. pred vymazaním dát).
+     * Vráti cestu k súboru; súbor je na stránke Aktualizácia systému.
+     */
+    public static function backupDatabase(string $tag): string
+    {
+        $bdir = self::root() . '/storage/backups';
+        if (!is_dir($bdir) && !@mkdir($bdir, 0770, true) && !is_dir($bdir)) {
+            throw new RuntimeException('Priečinok na zálohy sa nepodarilo vytvoriť.');
+        }
+        self::protect(self::root() . '/storage');
+        @set_time_limit(0);
+        $file = $bdir . '/databaza_' . $tag . '_' . date('Y-m-d_His') . '.sql.gz';
+        self::backupDb($file);
+        return $file;
+    }
+
     /** Záloha databázy čistým PHP (hosting často nemá mysqldump). Vráti počet tabuliek. */
     private static function backupDb(string $file): int
     {

@@ -1,0 +1,157 @@
+<?php
+declare(strict_types=1);
+defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
+/**
+ * Vymazanie a reset dát skladu (právo data.reset – predvolene len rola Administrátor).
+ * Pred každou zmenou sa uloží záloha databázy; všetko beží v jednej transakcii.
+ */
+Auth::require('data.reset');
+$cid = Auth::companyId();
+
+$whs = DB::all('SELECT id, code, name FROM warehouses WHERE company_id = :c ORDER BY code', ['c' => $cid]);
+$allowed = Auth::warehouseIds();            // null = všetky sklady spoločnosti
+if ($allowed !== null) {
+    $whs = array_values(array_filter($whs, static fn($w) => in_array((int)$w['id'], array_map('intval', $allowed), true)));
+}
+$whIds = array_map(static fn($w) => (int)$w['id'], $whs);
+$wid = get_int('w') ?: (int)(Context::warehouseId() ?: ($whs[0]['id'] ?? 0));
+$wh = null;
+foreach ($whs as $w) {
+    if ((int)$w['id'] === $wid) {
+        $wh = $w;
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'run') {
+    csrf_verify();
+    $wid = post_int('w');
+    $wh = DB::one('SELECT id, code, name FROM warehouses WHERE id = :w AND company_id = :c', ['w' => $wid, 'c' => $cid]);
+    $scopes = array_map('strval', (array)($_POST['scope'] ?? []));
+    if (!$wh || !in_array((int)$wh['id'], $whIds, true)) {
+        flash('danger', 'Vyberte sklad, ku ktorému máte prístup.');
+    } elseif (!$scopes) {
+        flash('danger', 'Vyberte, čo sa má vymazať.');
+    } elseif (mb_strtoupper(trim(post_str('confirm_code'))) !== mb_strtoupper((string)$wh['code'])) {
+        flash('danger', 'Na potvrdenie opíšte presne kód skladu <b>' . h($wh['code']) . '</b>. Nič sa nevymazalo.');
+    } elseif (post_str('understand') !== '1') {
+        flash('danger', 'Potvrďte, že rozumiete, že sa to nedá vrátiť. Nič sa nevymazalo.');
+    } else {
+        @set_time_limit(0);
+        $res = DataReset::run($cid, (int)$wh['id'], $scopes, (int)Auth::id());
+        flash($res['ok'] ? 'success' : 'danger', h($res['message'])
+            . (!empty($res['backup']) ? '<br><small>Záloha pred zmenou: <b>' . h($res['backup']) . '</b>'
+                . (Auth::isSuperadmin() ? ' – na stiahnutie v <a href="' . url('update') . '">Aktualizácii systému</a>' : ' (uložená na serveri)')
+                . '</small>' : ''));
+    }
+    redirect(url('data_reset', ['w' => $wid]));
+}
+
+$pv = $wh ? DataReset::preview($cid, (int)$wh['id']) : null;
+
+$PAGE_TITLE = 'Vymazanie a reset dát';
+$PAGE_ICON = 'eraser';
+$PAGE_SUBTITLE = 'vynulovanie zásob alebo čistý štart skladu – číselníky zostanú';
+include __DIR__ . '/../views/header.php';
+?>
+
+<div class="alert alert-warning hx-alert">
+  <i class="fa-solid fa-triangle-exclamation"></i>
+  <strong>Pozor – zásah do dát.</strong> Pred každým vymazaním sa automaticky uloží záloha celej databázy
+  a všetko prebehne naraz (buď všetko, alebo nič). Vymazané údaje sa dajú vrátiť len obnovením zálohy.
+  Tovar, partneri, ceny, používatelia a nastavenia sa nemažú.
+</div>
+
+<form method="get" class="hx-panel mb-3">
+  <input type="hidden" name="p" value="data_reset">
+  <div class="hx-panel-head"><i class="fa-solid fa-warehouse"></i> <b>Sklad</b></div>
+  <div class="hx-panel-body d-flex gap-2 align-items-end flex-wrap">
+    <div style="min-width:260px">
+      <label class="form-label">Sklad, ktorého sa to týka</label>
+      <select name="w" class="form-select" onchange="this.form.submit()">
+        <?php foreach ($whs as $w): ?>
+          <option value="<?= (int)$w['id'] ?>" <?= $wh && (int)$w['id'] === (int)$wh['id'] ? 'selected' : '' ?>>
+            <?= h($w['code'] . ' – ' . $w['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
+    <noscript><button class="hx-btn hx-btn-line">Zobraziť</button></noscript>
+  </div>
+</form>
+
+<?php if ($wh && $pv): ?>
+<div class="hx-panel mb-3">
+  <div class="hx-panel-head"><i class="fa-solid fa-chart-simple"></i> <b>Čo je teraz na sklade <?= h($wh['code']) ?></b></div>
+  <div class="hx-panel-body">
+    <div class="row g-2">
+      <?php foreach ([
+          ['Riadky zásoby', fmt_qty($pv['stock_rows'], 0)],
+          ['Množstvo spolu', fmt_qty($pv['stock_qty'])],
+          ['Hodnota zásoby', fmt_money($pv['stock_value'])],
+          ['Doklady', fmt_qty($pv['documents'], 0)],
+          ['Pohyby', fmt_qty($pv['movements'], 0)],
+          ['Inventúry', fmt_qty($pv['inventories'], 0)],
+          ['Objednávky', fmt_qty($pv['orders'], 0)],
+          ['Lokácie', fmt_qty($pv['locations'], 0)],
+          ['Zariadenia skenerov', fmt_qty($pv['devices'], 0)],
+      ] as [$k, $v]): ?>
+        <div class="col-6 col-md-4 col-xl-2"><div class="hx-kpi"><span class="k-label"><?= h($k) ?></span>
+          <span class="k-value" style="font-size:20px"><?= h((string)$v) ?></span></div></div>
+      <?php endforeach; ?>
+    </div>
+    <?php if ($pv['reserved'] > 0 || $pv['blocked'] > 0): ?>
+      <p class="text-muted mt-2 mb-0" style="font-size:13px">
+        Odložené pre potvrdené doklady: <b><?= h(fmt_qty($pv['reserved'])) ?></b> ·
+        blokované: <b><?= h(fmt_qty($pv['blocked'])) ?></b>. Pri <i>Vynulovať zásoby</i> ich treba najprv uvoľniť;
+        <i>Vymazať doklady, pohyby a zásoby</i> ich zmaže spolu s dokladmi.</p>
+    <?php endif; ?>
+  </div>
+</div>
+
+<form method="post" class="hx-panel" id="resetForm">
+  <?= csrf_field() ?>
+  <input type="hidden" name="act" value="run">
+  <input type="hidden" name="w" value="<?= (int)$wh['id'] ?>">
+  <div class="hx-panel-head"><i class="fa-solid fa-eraser"></i> <b>Čo vymazať</b></div>
+  <div class="hx-panel-body">
+    <?php foreach (DataReset::SCOPES as $k => [$label, $desc]): ?>
+      <label class="d-flex gap-2 align-items-start p-2 mb-2" style="border:1px solid var(--hx-border);border-radius:8px;cursor:pointer">
+        <input type="checkbox" class="form-check-input mt-1" name="scope[]" value="<?= h($k) ?>" data-scope="<?= h($k) ?>">
+        <span><b><?= h($label) ?></b><?= $k === 'wipe' ? ' <span class="badge text-bg-danger">nedá sa vrátiť</span>' : '' ?><br>
+          <span class="text-muted" style="font-size:13px"><?= h($desc) ?></span></span>
+      </label>
+    <?php endforeach; ?>
+
+    <div class="row g-2 mt-2">
+      <div class="col-md-5">
+        <label class="form-label">Na potvrdenie opíšte kód skladu <b><?= h($wh['code']) ?></b></label>
+        <input type="text" name="confirm_code" class="form-control" autocomplete="off" required>
+      </div>
+    </div>
+    <label class="d-flex gap-2 align-items-center mt-3" style="cursor:pointer">
+      <input type="checkbox" class="form-check-input" name="understand" value="1" required>
+      <span>Rozumiem, že vymazané údaje sa dajú vrátiť len obnovením zálohy.</span>
+    </label>
+
+    <div class="mt-3">
+      <button type="submit" class="hx-btn hx-btn-danger" style="background:var(--bad);color:#fff!important;border-color:var(--bad)!important"
+              onclick="return confirm('Naozaj vykonať vybrané kroky na sklade <?= h($wh['code']) ?>? Pred zmenou sa uloží záloha databázy.')">
+        <i class="fa-solid fa-eraser"></i> Vykonať na sklade <?= h($wh['code']) ?></button>
+      <span class="text-muted ms-2" style="font-size:13px">Pri veľkom sklade to môže trvať aj minútu (záloha).</span>
+    </div>
+  </div>
+</form>
+<script>
+(function () {
+  /* Vymazanie dokladov a zásob obsahuje aj vynulovanie – obe naraz nemajú zmysel. */
+  var f = document.getElementById('resetForm');
+  var z = f.querySelector('[data-scope="zero"]'), w = f.querySelector('[data-scope="wipe"]');
+  function sync() { z.disabled = w.checked; if (w.checked) { z.checked = false; } }
+  w.addEventListener('change', sync);
+  sync();
+})();
+</script>
+<?php else: ?>
+  <div class="hx-panel"><div class="hx-panel-body text-muted">Spoločnosť nemá žiadny sklad.</div></div>
+<?php endif; ?>
+
+<?php include __DIR__ . '/../views/footer.php'; ?>

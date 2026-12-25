@@ -60,6 +60,7 @@ require __DIR__ . '/settings.php';
 require __DIR__ . '/context.php';
 require __DIR__ . '/gridquery.php';
 require __DIR__ . '/integrity.php';
+require __DIR__ . '/datareset.php';
 require __DIR__ . '/schema_check.php';
 require __DIR__ . '/mailer.php';
 require __DIR__ . '/passwordreset.php';

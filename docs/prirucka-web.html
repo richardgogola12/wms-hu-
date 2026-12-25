@@ -129,7 +129,8 @@
 <li class="t-section"><a href="#dymový-test-skenera-a-terminálu">21.6 Dymový test skenera a terminálu</a></li>
 <li class="t-section"><a href="#skenery-limit-zariadenia-a-práva">21.7 Skenery – limit, zariadenia a práva</a></li>
 <li class="t-section"><a href="#hlásenia-problémov-zo-skenerov">21.8 Hlásenia problémov zo skenerov</a></li>
-<li class="t-section"><a href="#aplikácia-pre-android-zostavenie-a-vydanie">21.9 Aplikácia pre Android – zostavenie a vydanie</a></li>
+<li class="t-section"><a href="#vymazanie-a-reset-dát-skladu">21.9 Vymazanie a reset dát skladu</a></li>
+<li class="t-section"><a href="#aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</a></li>
 <li class="t-chapter"><a href="#riešenie-problémov">22. Riešenie problémov</a></li>
 <li class="t-section"><a href="#biela-stránka-alebo-chyba-500">22.1 Biela stránka alebo chyba 500</a></li>
 <li class="t-section"><a href="#chyba-headers-already-sent">22.2 Chyba „headers already sent”</a></li>
@@ -1651,7 +1652,7 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
     &#39;branch&#39; =&gt; &#39;main&#39;,
     &#39;token&#39;  =&gt; &#39;&#39;,                          // len pre súkromný repozitár
 ],</code></pre>
-<p>Z tohto repozitára berie novú verziu <em>Aktualizácia systému</em> (kapitola 2.2) a z jeho vydaní aj aplikácia pre Android (kapitola 21.9).</p>
+<p>Z tohto repozitára berie novú verziu <em>Aktualizácia systému</em> (kapitola 2.2) a z jeho vydaní aj aplikácia pre Android (kapitola 21.10).</p>
 <h2 id="prevádzkovateľ-a-právne-stránky">19.7 Prevádzkovateľ a právne stránky</h2>
 <pre class="php"><code>&#39;legal&#39; =&gt; [
     &#39;operator&#39; =&gt; &#39;RGA s.r.o.&#39;,
@@ -1943,7 +1944,55 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <h2 id="hlásenia-problémov-zo-skenerov">21.8 Hlásenia problémov zo skenerov</h2>
 <p>Na spodku stránky <em>Číselníky → Skenery</em> sú <strong>Hlásenia problémov zo skenerov</strong> – posledných 30, najnovšie hore. Pri každom je čas, kto ho poslal a popis; po rozbalení údaje o zariadení a denník posledných krokov skenera (obrazovky, skeny, odpovede servera s časom a chyby).</p>
 <p>Hlásenia sa ukladajú do <code>storage/scan_reports/</code> (z webu nedostupné) a odoslanie sa zapíše do auditu. Vyriešené hlásenie správca vymaže tlačidlom <em>Vymazať</em>.</p>
-<h2 id="aplikácia-pre-android-zostavenie-a-vydanie">21.9 Aplikácia pre Android – zostavenie a vydanie</h2>
+<h2 id="vymazanie-a-reset-dát-skladu">21.9 Vymazanie a reset dát skladu</h2>
+<p><em>Správa systému → Vymazanie a reset dát</em> (právo <strong>Vymazanie a reset dát skladu</strong>, predvolene len rola <em>Administrátor</em>). Hodí sa po skúšobnej prevádzke, pred ostrým štartom alebo pri novom začiatku skladu.</p>
+<p>Najprv vyberiete sklad – ukáže sa, čo na ňom je (zásoby, hodnota, doklady, pohyby, inventúry, objednávky, lokácie, skenery). Potom zaškrtnete, čo sa má urobiť:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Voľba</th>
+<th>Čo urobí</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Vynulovať zásoby</strong></td>
+<td>celý stav sa odpíše dokladom inventúrneho manka; doklady a história zostanú</td>
+</tr>
+<tr class="even">
+<td><strong>Vymazať doklady, pohyby a zásoby</strong></td>
+<td>čistý štart – zmažú sa doklady skladu (aj prevodky z neho a doň), pohyby, zásoby, FIFO vrstvy, sériové čísla, blokácie, palety, vlny, zásielky a reklamácie skladu</td>
+</tr>
+<tr class="odd">
+<td><strong>Vymazať inventúry</strong></td>
+<td>všetky inventúry skladu s položkami</td>
+</tr>
+<tr class="even">
+<td><strong>Vymazať objednávky</strong></td>
+<td>objednávky na tento sklad</td>
+</tr>
+<tr class="odd">
+<td><strong>Vymazať lokácie</strong></td>
+<td>regály bez zásoby a bez pohybov; pri tovare sa zruší predvolená lokácia</td>
+</tr>
+<tr class="even">
+<td><strong>Vymazať zariadenia skenerov</strong></td>
+<td>zaregistrované čítačky – pri ďalšom prihlásení sa zaregistrujú znova</td>
+</tr>
+</tbody>
+</table>
+<p>Na potvrdenie treba <strong>opísať kód skladu</strong> a zaškrtnúť, že rozumiete následkom. Potom:</p>
+<ol type="1">
+<li>uloží sa <strong>záloha celej databázy</strong> (<code>storage/backups/databaza_reset-…</code>; správca systému ju stiahne v <em>Aktualizácii systému</em>),</li>
+<li>vybrané kroky prebehnú v jednej transakcii – buď všetko, alebo nič,</li>
+<li>do auditu sa zapíše, kto, kedy a koľko čoho vymazal.</li>
+</ol>
+<p><em>Vynulovať zásoby</em> nejde, kým je časť zásoby odložená pre potvrdené doklady alebo blokovaná – systém povie, ktoré doklady to sú. Tovar, partneri, ceny, používatelia a nastavenia sa nikdy nemažú.</p>
+<h2 id="aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</h2>
 <p>Zdroj aplikácie je v priečinku <code>android/</code> v repozitári. Na server sa nekopíruje.</p>
 <ul>
 <li>Po každej zmene v <code>android/</code> ju <strong>GitHub Actions</strong> zostaví sami (<code>.github/workflows/android.yml</code>), podpíšu a zverejnia ako vydanie <code>android-v&lt;číslo&gt;</code> so súborom <code>rga-wms-skener.apk</code>.</li>
@@ -1989,7 +2038,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <li>Svetlo nejde: prehliadač alebo kamera ho neovládajú – skener to oznámi.</li>
 </ul>
 <h2 id="skener-aktualizácia-sa-nenainštaluje">22.10 Skener: aktualizácia sa nenainštaluje</h2>
-<p>Najčastejšie chýba povolenie inštalácie pre samotnú aplikáciu – okno s ponukou vás pošle do nastavení, zapnite <em>Povoliť z tohto zdroja</em>. Ak Android hlási, že aplikácia sa <strong>nezhoduje s nainštalovanou</strong>, bola pôvodná aplikácia podpísaná iným kľúčom; odinštalujte ju a nainštalujte novú (kapitola 21.9).</p>
+<p>Najčastejšie chýba povolenie inštalácie pre samotnú aplikáciu – okno s ponukou vás pošle do nastavení, zapnite <em>Povoliť z tohto zdroja</em>. Ak Android hlási, že aplikácia sa <strong>nezhoduje s nainštalovanou</strong>, bola pôvodná aplikácia podpísaná iným kľúčom; odinštalujte ju a nainštalujte novú (kapitola 21.10).</p>
 <h2 id="výdaj-na-regáli-je-len">22.11 Výdaj: „Na regáli … je len …”</h2>
 <p>Na naskenovanom regáli nie je podľa evidencie dosť tovaru. Skontrolujte regál cez <em>Kontrola</em>. Keď tovar fyzicky je, ale v systéme leží inde, presuňte ho najprv <em>Zmenou umiestnenia</em>, alebo ho vezmite z regála, ktorý ukazuje <em>Kontrola</em> tovaru.</p>
 <h2 id="inventúra-sa-nedá-uzavrieť">22.12 Inventúra sa nedá uzavrieť</h2>
@@ -2658,6 +2707,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 </tr>
 </tbody>
 </table>
+<p>Právo <strong>Vymazanie a reset dát skladu</strong> (<code>data.reset</code>) má predvolene len rola <em>Administrátor</em> (kapitola 21.9).</p>
 
 <div class="pagebreak"></div>
 <h1 id="príloha-b-nástroje-príkazového-riadka" class="chapter">Príloha B — Nástroje príkazového riadka</h1>
@@ -3430,26 +3480,30 @@ Množ.:  40 ks           (1/12)
 <td><em>Číselníky → Skenery → Najviac</em></td>
 </tr>
 <tr class="odd">
+<td>vynulovať alebo vymazať sklad</td>
+<td><em>Správa systému → Vymazanie a reset dát</em></td>
+</tr>
+<tr class="even">
 <td>nastaviť, čo smie skladník v skeneri</td>
 <td><em>Správa → Používatelia → tlačidlo s čiarovým kódom</em></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>pozrieť hlásenia zo skenerov</td>
 <td><em>Číselníky → Skenery → Hlásenia problémov</em></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>odhlásiť stratené zariadenie</td>
 <td><em>Správa → Používatelia</em> alebo <em>Môj profil → Prihlásené zariadenia</em></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>pridať človeka</td>
 <td><em>Správa systému → Používatelia</em></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>obmedziť na sklad</td>
 <td><em>Správa → Používatelia → ikona domčeka</em></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>uzavrieť mesiac</td>
 <td><em>Správa → Spoločnosť → Uzávierka</em></td>
 </tr>

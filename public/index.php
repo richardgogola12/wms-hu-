@@ -96,6 +96,7 @@ $ROUTES = [
     'series'         => ['series.php',         'admin.series'],
     'audit'          => ['audit.php',          'admin.audit'],
     'integrity'      => ['integrity.php',      'admin.company'],
+    'data_reset'     => ['data_reset.php',     'data.reset'],
     'profile'        => ['profile.php',        null],
     'update'         => ['update.php',         null],   /* stránka sama overí správcu systému */
 ];
