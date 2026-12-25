@@ -145,9 +145,9 @@ include __DIR__ . '/../views/header.php';
   /* Vymazanie dokladov a zásob obsahuje aj vynulovanie – obe naraz nemajú zmysel. */
   var f = document.getElementById('resetForm');
   var z = f.querySelector('[data-scope="zero"]'), w = f.querySelector('[data-scope="wipe"]');
-  function sync() { z.disabled = w.checked; if (w.checked) { z.checked = false; } }
-  w.addEventListener('change', sync);
-  sync();
+  function syncScopes() { z.disabled = w.checked; if (w.checked) { z.checked = false; } }
+  w.addEventListener("change", syncScopes);
+  syncScopes();
 })();
 </script>
 <?php else: ?>
