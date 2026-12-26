@@ -413,6 +413,10 @@ switch ($p) {
                 echo '<li class="' . (in_array($k, $mods, true) ? '' : 'muted strike') . '">' . h($nm) . '</li>';
             }
             echo '</ul></div></div>';
+            if (key_fingerprint() !== WMS_KEY_FINGERPRINT) {
+                echo '<div class="err">Pozor: kľúč portálu sa nezhoduje so systémom WMS – tento kód WMS odmietne '
+                   . '(„podpis nesedí"). Pozrite Nastavenia → Podpisový kľúč.</div>';
+            }
             echo '<h2>Licenčný kód</h2><textarea readonly rows="5" class="code" onclick="this.select()">' . h($l['code']) . '</textarea>'
                . '<p class="muted small">Zákazník ho zadá v systéme: Správa systému → Licencia a značka (alebo pri inštalácii).</p>';
             echo '<h2>Inštalácie, ktoré túto licenciu používajú</h2>';
@@ -468,7 +472,12 @@ switch ($p) {
                 $ok = false;
                 echo '<div class="err">' . h($e->getMessage()) . '</div>';
             }
+            $fp = $ok ? key_fingerprint() : '';
             echo '<h2>Podpisový kľúč</h2><p>' . ($ok ? '<span class="st ok">Súkromný kľúč je načítaný</span>' : '') . '</p>'
+               . ($ok ? '<p>Odtlačok kľúča: <b>' . h($fp) . '</b> '
+                   . ($fp === WMS_KEY_FINGERPRINT ? '<span class="st ok">zhoduje sa so systémom WMS</span>'
+                      : '<span class="st bad">NEZHODUJE sa so systémom WMS (' . h(WMS_KEY_FINGERPRINT) . ') – vydané kódy WMS odmietne. '
+                        . 'Nahrajte do portálu správny súkromný kľúč.</span>') . '</p>' : '')
                . '<p class="muted small">Adresa portálu v licenciách: <b>' . h((string)pcfg('portal_url', '')) . '</b></p>';
             echo '<h2>Posledné akcie</h2><table><tbody>';
             foreach (qall('SELECT l.*, a.username FROM log l LEFT JOIN admins a ON a.id = l.admin_id ORDER BY l.id DESC LIMIT 30') as $r) {

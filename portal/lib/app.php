@@ -242,6 +242,17 @@ function private_key()
     return $k;
 }
 
+/** Odtlačok kľúča, ktorý pozná WMS (src/license_key.php) – portál s iným kľúčom vydá kódy, ktoré WMS odmietne. */
+const WMS_KEY_FINGERPRINT = '9259:f656:8bc4:a0f2';
+
+/** Odtlačok verejnej časti súkromného kľúča portálu. */
+function key_fingerprint(): string
+{
+    $pem = (string)(openssl_pkey_get_details(private_key())['key'] ?? '');
+    $der = (string)base64_decode(preg_replace('/-----[^-]+-----|\s+/', '', $pem) ?? '');
+    return implode(':', str_split(substr(hash('sha256', $der), 0, 16), 4));
+}
+
 function b64u(string $s): string
 {
     return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');

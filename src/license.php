@@ -160,14 +160,28 @@ final class License
             return ['ok' => false, 'error' => 'Licenčný kód je poškodený (neúplne skopírovaný?).', 'data' => []];
         }
         if (!self::verify('WMS1.' . $parts[1], $sig)) {
-            return ['ok' => false, 'error' => 'Licenčný kód nie je platný – podpis nesedí (kód bol zmenený alebo nie je od vášho predajcu).',
-                    'data' => []];
+            return ['ok' => false, 'error' => 'Licenčný kód nie je platný – podpis nesedí. Buď sa kód pri kopírovaní zmenil '
+                    . '(kopírujte ho z textového poľa v licenčnom portáli, nie z PDF), alebo portál podpisuje iným kľúčom, '
+                    . 'než pozná tento systém: odtlačok kľúča v portáli (Nastavenia → Podpisový kľúč) musí byť '
+                    . self::keyFingerprint() . '.', 'data' => []];
         }
         $d = json_decode($json, true);
         if (!is_array($d) || empty($d['lic'])) {
             return ['ok' => false, 'error' => 'Licenčný kód má neznámy obsah.', 'data' => []];
         }
         return ['ok' => true, 'error' => '', 'data' => $d];
+    }
+
+    /** Odtlačok verejného kľúča predajcu – musí sa zhodovať s odtlačkom v licenčnom portáli. */
+    public static function keyFingerprint(): string
+    {
+        $k = function_exists('openssl_pkey_get_public') ? openssl_pkey_get_public(WMS_LICENSE_PUBLIC_KEY) : false;
+        if ($k === false) {
+            return '';
+        }
+        $pem = (string)(openssl_pkey_get_details($k)['key'] ?? '');
+        $der = (string)base64_decode(preg_replace('/-----[^-]+-----|\s+/', '', $pem) ?? '');
+        return implode(':', str_split(substr(hash('sha256', $der), 0, 16), 4));
     }
 
     /** Overenie podpisu verejným kľúčom (RSA-SHA256). */

@@ -92,6 +92,8 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
           <?php if ($lic['domain'] !== ''): ?>
             <tr><td class="text-muted">Doména</td><td><?= h($lic['domain']) ?></td></tr>
           <?php endif; ?>
+          <tr><td class="text-muted">Odtlačok kľúča predajcu</td><td><code><?= h(License::keyFingerprint()) ?></code>
+            <span class="text-muted small">– musí sa zhodovať s odtlačkom v licenčnom portáli</span></td></tr>
           <tr><td class="text-muted">ID inštalácie</td><td><code><?= h(SysConf::installId()) ?></code>
               <span class="text-muted" style="font-size:12px">– pošlite predajcovi pri objednávke</span></td></tr>
           <tr><td class="text-muted">Doména systému</td><td><?= h(License::host()) ?></td></tr>
