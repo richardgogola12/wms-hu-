@@ -91,8 +91,12 @@
       + '<div class="hx-sel-foot"></div>';
     wrap.appendChild(pop);
 
+    /* Vzdialený zoznam (data-remote="products"): možnosti sa nenačítavajú
+       všetky do stránky (pri 100 000 kartách by mala megabajty), ale
+       hľadajú sa na serveri. V <select> sú len vybrané + výsledky hľadania. */
+    var remote = sel.getAttribute('data-remote') || '';
     /* Krátky zoznam sa prehľadne prečíta aj bez políčka na hľadanie. */
-    if (sel.options.length < MIN_OPTIONS) { pop.classList.add('nofind'); }
+    if (sel.options.length < MIN_OPTIONS && !remote) { pop.classList.add('nofind'); }
 
     var find = pop.querySelector('input');
     var list = pop.querySelector('.hx-sel-list');
@@ -119,7 +123,7 @@
       /** Jeden riadok zoznamu; vráti '' keď sa položka do hľadania netrafí. */
       function row(o) {
         var t = o.textContent.trim();
-        if (q && fold(t).indexOf(q) === -1) { return ''; }
+        if (q && !remote && fold(t).indexOf(q) === -1) { return ''; }
         var i = Array.prototype.indexOf.call(sel.options, o);
         shown.push(i);
         return '<div class="hx-sel-opt' + (o.selected ? ' on' : '')
@@ -220,7 +224,7 @@
       if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
         open();
         find.value = e.key;
-        draw();
+        if (remote) { remoteSearch(); } else { draw(); }
         e.preventDefault();
       }
     });
@@ -243,7 +247,44 @@
       cursor();
     });
 
-    find.addEventListener('input', draw);
+    var rTimer = null, rSeq = 0;
+    function remoteSearch() {
+      var q = find.value.trim();
+      clearTimeout(rTimer);
+      if (q.length < (remote === 'locations' ? 1 : 2)) {
+        draw();
+        foot.textContent = remote === 'locations' ? 'Zadajte začiatok kódu lokácie' : 'Zadajte aspoň 2 znaky kódu, názvu alebo EAN';
+        return;
+      }
+      rTimer = setTimeout(function () {
+        var my = ++rSeq;
+        var wh = encodeURIComponent(sel.getAttribute('data-warehouse') || '0');
+        fetch(remote === 'locations'
+                ? 'index.php?p=api&act=locsearch&q=' + encodeURIComponent(q) + '&wh=' + wh
+                : 'api/product_search.php?q=' + encodeURIComponent(q) + '&wh=' + wh,
+              { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+          .then(function (j) {
+            if (my !== rSeq) { return; }
+            var keep = sel.options[sel.selectedIndex];
+            Array.prototype.slice.call(sel.options).forEach(function (o) {
+              if (o !== keep && o.value !== '0' && o.value !== '') { o.remove(); }
+            });
+            (j.items || []).forEach(function (it) {
+              if (keep && String(keep.value) === String(it.id)) { return; }
+              var o = document.createElement('option');
+              o.value = String(it.id);
+              o.textContent = it.code + (it.name ? ' – ' + it.name : '');
+              o.setAttribute('data-price', it.sale || '');
+              o.setAttribute('data-unit', it.unit || '');
+              sel.appendChild(o);
+            });
+            draw();
+          })
+          .catch(function () { foot.textContent = 'Hľadanie zlyhalo – skúste znova'; });
+      }, 250);
+    }
+    find.addEventListener('input', remote ? remoteSearch : draw);
     find.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(at + 1, shown.length - 1); cursor(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(at - 1, 0); cursor(); }

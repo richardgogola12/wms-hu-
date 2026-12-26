@@ -202,6 +202,24 @@ function post_num(string $key, float $default = 0.0): float
     return is_finite($f) && abs($f) <= 1e12 ? $f : $default;
 }
 
+/**
+ * Číslo z formulára (aj z poľa riadkov): čiarka aj medzery povolené,
+ * pole, text či „1e999" (nekonečno) dajú 0. Strop 1e12 – nič rozumné
+ * v sklade nie je väčšie a výpočty sa nepretečú.
+ */
+function num_in(mixed $v): float
+{
+    if (!is_scalar($v)) {
+        return 0.0;
+    }
+    $v = str_replace([' ', ',', "\u{00A0}"], ['', '.', ''], trim((string)$v));
+    if (!is_numeric($v)) {
+        return 0.0;
+    }
+    $f = (float)$v;
+    return is_finite($f) && abs($f) <= 1e12 ? $f : 0.0;
+}
+
 function post_str(string $key, string $default = ''): string
 {
     $v = $_POST[$key] ?? $default;

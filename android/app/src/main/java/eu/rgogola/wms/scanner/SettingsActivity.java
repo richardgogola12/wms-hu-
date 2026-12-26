@@ -242,6 +242,7 @@ public class SettingsActivity extends Activity {
         super.onResume();
         AppUpdater.current = this;
         AppUpdater.showPending(this);
+        explainPower();
     }
 
     @Override
@@ -280,6 +281,25 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** Obrazovka zhasla počas nastavovania spúšte = stlačené tlačidlo zapínania. */
+    private boolean powerPressed = false;
+
+    private void explainPower() {
+        if (powerPressed) {
+            powerPressed = false;
+            new AlertDialog.Builder(this)
+                    .setTitle("Tlačidlo zapínania sa nedá použiť")
+                    .setMessage("Tlačidlo, ktorým zamykáte obrazovku, Android žiadnej aplikácii neposiela – "
+                            + "obrazovku vypne systém skôr, než o ňom aplikácia vie. Toto obmedzenie sa v aplikácii "
+                            + "obísť nedá.\n\nPoužite namiesto neho tlačidlo hlasitosti (+ alebo −), bočné tlačidlo "
+                            + "(napr. PTT / Scan na odolných telefónoch) alebo spúšť čítačky. Na niektorých telefónoch "
+                            + "sa dá bočné tlačidlo v nastaveniach systému prestaviť (Nastavenia → Pokročilé funkcie "
+                            + "→ Bočné tlačidlo) – potom ho aplikácia zachytí.")
+                    .setPositiveButton("Rozumiem", null)
+                    .show();
+        }
+    }
+
     private void buildTriggerAndSound(LinearLayout box) {
         /* ---- spúšť ---- */
         box.addView(label("Spúšť skenera – hardvérové tlačidlo"));
@@ -288,15 +308,39 @@ public class SettingsActivity extends Activity {
         box.addView(cur);
         box.addView(button("Nastaviť tlačidlo", false, v -> {
             TextView msg = text("Stlačte tlačidlo, ktoré má spúšťať skener – napríklad hlasitosť, bočné tlačidlo "
-                    + "alebo spúšť čítačky.\n\nSpäť = zrušiť.", 18, INK, false);
+                    + "alebo spúšť čítačky.\n\nTlačidlo zapínania (zamknutie obrazovky) Android aplikáciám "
+                    + "neposiela, to sa použiť nedá.\n\nSpäť = zrušiť.", 18, INK, false);
             msg.setPadding(dp(22), dp(10), dp(22), dp(10));
             AlertDialog d = new AlertDialog.Builder(this)
                     .setTitle("Nastaviť spúšť")
                     .setView(msg)
                     .setNegativeButton("Zrušiť", null)
                     .create();
+            /* Tlačidlo zapínania / zamknutia obrazovky Android aplikácii nikdy
+               nepošle – vypne obrazovku skôr, než sa o ňom aplikácia dozvie.
+               Keď obrazovka počas nastavovania zhasne, povieme to po návrate. */
+            android.content.BroadcastReceiver off = new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(android.content.Context c, android.content.Intent i) {
+                    powerPressed = true;
+                    if (d.isShowing()) {
+                        d.dismiss();
+                    }
+                }
+            };
+            registerReceiver(off, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
+            d.setOnDismissListener(x -> {
+                try {
+                    unregisterReceiver(off);
+                } catch (Exception ignored) {
+                    // už odregistrovaný
+                }
+            });
             d.setOnKeyListener((dlg, code, ev) -> {
                 if (code == KeyEvent.KEYCODE_BACK) {
+                    return false;
+                }
+                if (code == KeyEvent.KEYCODE_POWER || code == KeyEvent.KEYCODE_SLEEP) {
                     return false;
                 }
                 if (ev.getAction() != KeyEvent.ACTION_UP) {

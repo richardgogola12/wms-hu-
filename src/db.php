@@ -202,6 +202,21 @@ final class DB
         return self::q($sql, $params)->fetchAll();
     }
 
+    /**
+     * Riadky po jednom (generátor) – na exporty a dávky, kde by fetchAll
+     * pri desaťtisícoch riadkov zbytočne zaplnil pamäť PHP.
+     *
+     * @return Generator<int,array<string,mixed>>
+     */
+    public static function each(string $sql, array $params = []): Generator
+    {
+        $st = self::q($sql, $params);
+        while (($r = $st->fetch()) !== false) {
+            yield $r;
+        }
+        $st->closeCursor();
+    }
+
     /** @return array<string,mixed>|null */
     public static function one(string $sql, array $params = []): ?array
     {

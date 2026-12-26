@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'addconv') {
         Auth::require('unit.edit');
         $unitId = post_int('conv_unit_id');
-        $factor = (float)str_replace(',', '.', post_str('conv_factor'));
+        $factor = num_in(post_str('conv_factor'));
         $baseId = (int)DB::val('SELECT unit_id FROM products WHERE id = :p', ['p' => $pid]);
         if ($unitId <= 0 || $factor <= 0) {
             flash('danger', 'Vyberte jednotku a zadajte prevodné číslo väčšie ako nula.');
@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'addlevel') {
         Auth::require('price.edit');
         $levelId = post_int('level_id');
-        $price   = (float)str_replace(',', '.', post_str('level_price'));
+        $price   = num_in(post_str('level_price'));
         if ($levelId <= 0) {
             flash('danger', 'Vyberte cenovú úroveň.');
         } else {

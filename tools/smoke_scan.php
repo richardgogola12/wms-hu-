@@ -305,6 +305,7 @@ final class DB
             'close_note' => '', 'closed_at' => null,
         ];
     }
+    public static function each(string $sql, array $p = []): Generator { yield from self::all($sql, $p); }
     public static function all(string $sql, array $p = []): array
     {
         $a = self::row();

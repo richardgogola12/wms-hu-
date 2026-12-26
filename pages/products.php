@@ -35,6 +35,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('bulk') !== '1') {
         'default_location_id' => post_int('default_location_id') ?: null,
         'is_active'           => post_int('is_active') ? 1 : 0,
     ];
+    /* Odkazy len na záznamy vlastnej spoločnosti – podvrhnuté ID (aj bez
+       JavaScriptu, priamym odoslaním) sa zahodí. */
+    if ($data['category_id'] && !(int)DB::val('SELECT COUNT(*) FROM product_categories WHERE id = :i AND company_id = :c',
+                                             ['i' => $data['category_id'], 'c' => $cid], 0)) {
+        $data['category_id'] = null;
+    }
+    if ($data['default_supplier_id'] && !(int)DB::val('SELECT COUNT(*) FROM partners WHERE id = :i AND company_id = :c',
+                                                     ['i' => $data['default_supplier_id'], 'c' => $cid], 0)) {
+        $data['default_supplier_id'] = null;
+    }
+    if ($data['default_location_id'] && !(int)DB::val('SELECT COUNT(*) FROM locations l JOIN warehouses w ON w.id = l.warehouse_id
+                                                       WHERE l.id = :i AND w.company_id = :c',
+                                                     ['i' => $data['default_location_id'], 'c' => $cid], 0)) {
+        $data['default_location_id'] = null;
+    }
     /* Nákupnú cenu zapisuje len ten, kto ju smie vidieť – inak by sa
        uložením karty prepísala na nulu, pretože políčko vo formulári
        vôbec nebolo. */
@@ -464,9 +479,10 @@ $grid = new GridQuery([
     'unit'       => ['sql' => 'u.code',          'type' => 'text'],
     'on_hand'    => ['sql' => 'on_hand',         'type' => 'number', 'having' => true],
     'min_stock'  => ['sql' => 'p.min_stock',     'type' => 'number'],
-    'purchase'   => ['sql' => 'p.purchase_price', 'type' => 'number'],
+    /* bez práva na nákupné ceny sa podľa nich nedá ani filtrovať či triediť (vyzradilo by ich to) */
+    'purchase'   => ['sql' => can_cost() ? 'p.purchase_price' : '0', 'type' => 'number'],
     'sale'       => ['sql' => 'p.sale_price',    'type' => 'number'],
-    'value'      => ['sql' => 'stock_value',     'type' => 'number', 'having' => true],
+    'value'      => ['sql' => can_cost() ? 'stock_value' : '0', 'type' => 'number', 'having' => true],
 ]);
 $perPage = $grid->perPage();
 $page    = $grid->page();
@@ -543,7 +559,7 @@ $flt = ['q' => $q, 'cat' => $catId, 'active' => $active, 'stockf' => $stockF]
 
 /* ---------- export do CSV ---------- */
 if (in_array(get_str('export'), ['xlsx', 'csv'], true)) {
-    $all = DB::all(
+    $all = DB::each(
         "SELECT p.code, p.ean, p.name, pc.name AS category_name, u.code AS unit_code,
                 p.purchase_price, p.sale_price, p.vat_rate, p.min_stock, p.max_stock, p.pack_size,
                 sup.name AS supplier_name, p.weight_kg, p.volume_m3, p.batch_tracked, p.is_active,
@@ -555,9 +571,19 @@ if (in_array(get_str('export'), ['xlsx', 'csv'], true)) {
          GROUP BY p.id, p.code, p.ean, p.name, pc.name, u.code, p.purchase_price, p.sale_price,
                   p.vat_rate, p.min_stock, p.max_stock, p.pack_size, sup.name, p.weight_kg, p.volume_m3,
                   p.batch_tracked, p.is_active
-         $having ORDER BY p.code", $params
+         $having ORDER BY p.code LIMIT 200000", $params
     );
-    Audit::log('PRODUCT', 0, 'EXPORT', 'Export skladových kariet (' . count($all) . ' riadkov)');
+    if (!can_cost()) {
+        /* nákupná cena a ocenenie zásoby len pre toho, kto na ne má právo */
+        $all = (static function (iterable $src): Generator {
+            foreach ($src as $r) {
+                $r['purchase_price'] = '';
+                $r['stock_value'] = '';
+                yield $r;
+            }
+        })($all);
+    }
+    Audit::log('PRODUCT', 0, 'EXPORT', 'Export skladových kariet');
     Export::xlsx('tovar',
         ['Kód', 'EAN', 'Názov', 'Kategória', 'MJ', 'Nákupná cena', 'Predajná cena', 'DPH %',
          'Min. zásoba', 'Max. zásoba', 'Balenie', 'Dodávateľ', 'Hmotnosť', 'Objem', 'Šarže', 'Aktívna',

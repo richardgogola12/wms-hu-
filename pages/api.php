@@ -312,6 +312,24 @@ switch ($act) {
     /* ---------------- merné jednotky karty ----------------
        Doklad sa po výbere tovaru pýta, v čom sa dá vydávať:
        v kusoch, v balení, na palety… aj s prepočtom na základnú MJ. */
+    /* ---------------- hľadanie lokácie (výbery pri veľkých skladoch) ---------------- */
+    case 'locsearch':
+        $lwh = get_int('wh');
+        if ($lwh <= 0 || !Auth::canWarehouse($lwh)
+            || !(int)DB::val('SELECT COUNT(*) FROM warehouses WHERE id = :w AND company_id = :c',
+                             ['w' => $lwh, 'c' => Auth::companyId()], 0)) {
+            $send(['items' => []]);
+        }
+        $lq = mb_substr(get_str('q'), 0, 40);
+        $lrows = DB::all(
+            "SELECT id, code, name FROM locations
+              WHERE warehouse_id = :w AND is_active = 1 AND (code LIKE :l OR name LIKE :l2)
+              ORDER BY (code = :ex) DESC, code LIMIT 30",
+            ['w' => $lwh, 'l' => addcslashes($lq, '%_\\') . '%', 'l2' => '%' . addcslashes($lq, '%_\\') . '%', 'ex' => $lq]
+        );
+        $send(['items' => array_map(static fn($r) => ['id' => (int)$r['id'], 'code' => (string)$r['code'],
+                                                       'name' => (string)$r['name']], $lrows)]);
+
     case 'units':
         Auth::require('product.view');
         $pid = get_int('product') ?: post_int('product');

@@ -132,10 +132,7 @@ if ($a === 'view' && $id > 0) {
           WHERE pi.pallet_id = :p ORDER BY pi.id',
         ['p' => $id]
     );
-    $products = DB::all(
-        'SELECT id, code, name FROM products WHERE company_id = :c AND is_active = 1 ORDER BY code',
-        ['c' => $cid]
-    );
+    $products = [];   /* tovar sa hľadá na serveri (data-remote) – nie celý katalóg v stránke */
 
     $PAGE_TITLE    = 'Paleta ' . Barcode::ssccHuman((string)$pal['sscc']);
     $PAGE_ICON     = 'pallet';
@@ -211,7 +208,8 @@ if ($a === 'view' && $id > 0) {
             <?= csrf_field() ?>
             <input type="hidden" name="act" value="additem">
             <div class="col-md-6"><label>Tovar</label>
-              <select name="product_id" class="hx-sel form-select">
+              <select name="product_id" class="hx-sel form-select" data-remote="products"
+                      data-warehouse="<?= (int)$pal['warehouse_id'] ?>">
                 <option value="0">— vyberte —</option>
                 <?php foreach ($products as $pr): ?>
                   <option value="<?= (int)$pr['id'] ?>">

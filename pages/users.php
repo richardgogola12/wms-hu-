@@ -160,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('danger', 'Používateľ nepatrí do tejto spoločnosti.');
             redirect(url('users'));
         }
-        $picked = array_map('intval', array_keys($_POST['wh'] ?? []));
+        $picked = array_map('intval', array_keys((array)($_POST['wh'] ?? [])));
         /* overíme, že sklady patria tejto spoločnosti */
         $valid = [];
         foreach ($picked as $w) {

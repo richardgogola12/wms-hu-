@@ -222,8 +222,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$own) {
                 continue;
             }
-            $qv = is_string($val) ? (float)str_replace([' ', ','], ['', '.'], $val) : (float)$val;
-            $pv = isset($prices[$itemId]) ? (float)str_replace([' ', ','], ['', '.'], (string)$prices[$itemId]) : 0.0;
+            $qv = num_in($val);
+            $pv = num_in($prices[$itemId] ?? 0);
             if ($qv <= 0) {
                 continue;
             }
@@ -354,6 +354,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $items = [];
 $locations = [];
+$targetLocations = [];
+$locRemote = $tlocRemote = false;
 if ($id > 0) {
     $items = DB::all(
         'SELECT di.*, p.code AS product_code, p.name AS product_name, u.code AS unit_code,
@@ -368,14 +370,23 @@ if ($id > 0) {
          WHERE di.document_id = :d ORDER BY di.line_no, di.id',
         ['d' => $id, 'w' => (int)($doc['warehouse_id'] ?? 0)]
     );
-    $locations = DB::all(
-        'SELECT id, code, name FROM locations WHERE warehouse_id = :w AND is_active = 1 ORDER BY code',
-        ['w' => (int)$doc['warehouse_id']]
-    );
-    $targetLocations = ($type === 'PP' && $doc['target_warehouse_id'])
-        ? DB::all('SELECT id, code, name FROM locations WHERE warehouse_id = :w AND is_active = 1 ORDER BY code',
-                  ['w' => (int)$doc['target_warehouse_id']])
-        : [];
+    /* Malý sklad: celý zoznam lokácií v každom výbere. Veľký sklad (stovky
+       a tisíce lokácií): vo výbere len zvolená lokácia, ostatné sa hľadajú
+       na serveri – inak by doklad s 200 riadkami mal desiatky megabajtov. */
+    $locLoad = static function (int $whId, array $ids): array {
+        $n = (int)DB::val('SELECT COUNT(*) FROM locations WHERE warehouse_id = :w AND is_active = 1', ['w' => $whId], 0);
+        if ($n <= 300) {
+            return [DB::all('SELECT id, code, name FROM locations WHERE warehouse_id = :w AND is_active = 1 ORDER BY code',
+                            ['w' => $whId]), false];
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        return [$ids ? DB::all('SELECT id, code, name FROM locations WHERE warehouse_id = :w AND id IN ('
+                               . implode(',', $ids) . ') ORDER BY code', ['w' => $whId]) : [], true];
+    };
+    [$locations, $locRemote] = $locLoad((int)$doc['warehouse_id'], array_column($items, 'location_id'));
+    [$targetLocations, $tlocRemote] = ($type === 'PP' && $doc['target_warehouse_id'])
+        ? $locLoad((int)$doc['target_warehouse_id'], array_column($items, 'target_location_id'))
+        : [[], false];
 }
 
 /* predvyplnenie tovaru z karty */
@@ -511,19 +522,21 @@ include __DIR__ . '/../views/header.php';
         </div>
         <div class="col-md-2">
           <label>Lokácia</label>
-          <select name="location_id" class="hx-sel form-select">
+          <select name="location_id" class="hx-sel form-select"
+                  <?= $locRemote ? 'data-remote="locations" data-warehouse="' . (int)$doc['warehouse_id'] . '"' : '' ?>>
             <option value="0">— nezadaná —</option>
-            <?php foreach ($locations as $l): ?>
+            <?php foreach ($locRemote ? [] : $locations as $l): ?>
               <option value="<?= (int)$l['id'] ?>"><?= h($l['code']) ?><?= $l['name'] ? ' – ' . h($l['name']) : '' ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-        <?php if ($type === 'PP' && $targetLocations): ?>
+        <?php if ($type === 'PP' && ($targetLocations || $tlocRemote)): ?>
         <div class="col-md-2">
           <label>Cieľová lokácia</label>
-          <select name="target_location_id" class="hx-sel form-select">
+          <select name="target_location_id" class="hx-sel form-select"
+                  <?= $tlocRemote ? 'data-remote="locations" data-warehouse="' . (int)$doc['target_warehouse_id'] . '"' : '' ?>>
             <option value="0">— nezadaná —</option>
-            <?php foreach ($targetLocations as $tl): ?>
+            <?php foreach ($tlocRemote ? [] : $targetLocations as $tl): ?>
               <option value="<?= (int)$tl['id'] ?>"><?= h($tl['code']) ?></option>
             <?php endforeach; ?>
           </select>
@@ -592,16 +605,18 @@ include __DIR__ . '/../views/header.php';
             <td><input type="number" step="0.001" name="qty[<?= (int)$it['id'] ?>]" class="form-control text-end" data-calc-row value="<?= h((string)$it['quantity']) ?>"></td>
             <td><input type="number" step="0.0001" name="price[<?= (int)$it['id'] ?>]" class="form-control text-end" data-calc-row value="<?= h((string)$it['unit_price']) ?>"></td>
             <td class="hx-num" data-line-total><?= fmt_money($it['line_total']) ?></td>
-            <td><select name="loc[<?= (int)$it['id'] ?>]" class="form-select">
+            <td><select name="loc[<?= (int)$it['id'] ?>]" class="form-select<?= $locRemote ? ' hx-sel' : '' ?>"
+                        <?= $locRemote ? 'data-remote="locations" data-warehouse="' . (int)$doc['warehouse_id'] . '"' : '' ?>>
                   <option value="0">—</option>
-                  <?php foreach ($locations as $l): ?>
+                  <?php foreach ($locations as $l): if ($locRemote && (int)$l['id'] !== (int)$it['location_id']) { continue; } ?>
                     <option value="<?= (int)$l['id'] ?>" <?= (int)$it['location_id'] === (int)$l['id'] ? 'selected' : '' ?>><?= h($l['code']) ?></option>
                   <?php endforeach; ?>
                 </select></td>
             <?php if ($type === 'PP'): ?>
-              <td><select name="tloc[<?= (int)$it['id'] ?>]" class="form-select">
+              <td><select name="tloc[<?= (int)$it['id'] ?>]" class="form-select<?= $tlocRemote ? ' hx-sel' : '' ?>"
+                          <?= $tlocRemote ? 'data-remote="locations" data-warehouse="' . (int)$doc['target_warehouse_id'] . '"' : '' ?>>
                     <option value="0">—</option>
-                    <?php foreach ($targetLocations as $tl): ?>
+                    <?php foreach ($targetLocations as $tl): if ($tlocRemote && (int)$tl['id'] !== (int)$it['target_location_id']) { continue; } ?>
                       <option value="<?= (int)$tl['id'] ?>" <?= (int)$it['target_location_id'] === (int)$tl['id'] ? 'selected' : '' ?>><?= h($tl['code']) ?></option>
                     <?php endforeach; ?>
                   </select></td>
@@ -680,9 +695,10 @@ include __DIR__ . '/../views/header.php';
             </div>
             <div class="col-12 mb-r">
               <label>Lokácia oddelenej časti</label>
-              <select name="new_location_id" class="form-select">
+              <select name="new_location_id" class="form-select<?= $locRemote ? ' hx-sel' : '' ?>"
+                      <?= $locRemote ? 'data-remote="locations" data-warehouse="' . (int)$doc['warehouse_id'] . '"' : '' ?>>
                 <option value="0">— nezadaná —</option>
-                <?php foreach ($locations as $l): ?>
+                <?php foreach ($locRemote ? [] : $locations as $l): ?>
                   <option value="<?= (int)$l['id'] ?>"><?= h($l['code']) ?><?= $l['name'] ? ' – ' . h($l['name']) : '' ?></option>
                 <?php endforeach; ?>
               </select>

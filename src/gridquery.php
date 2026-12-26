@@ -398,7 +398,7 @@ final class GridQuery
     private function cast(string $type, string $v)
     {
         if ($type === 'number') {
-            return (float)str_replace([' ', ','], ['', '.'], $v);
+            return num_in($v);
         }
         if ($type === 'date') {
             /* Prijmeme aj slovenský zápis 31.12.2026. */

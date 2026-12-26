@@ -2126,6 +2126,8 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 </tbody>
 </table>
 <p>Automatický test bezpečnosti výpisov: <code>WMS_SMOKE_XSS=1 php tools/smoke_app.php</code> (a <code>tools/smoke_scan.php</code>) – do všetkých textov vloží útočný kód a overí, že ho žiadna obrazovka nevypíše bez escapovania.</p>
+<p><strong>Veľké objemy dát (desaťtisíce kariet, lokácií, pohybov):</strong> zoznamy sa stránkujú na serveri, tovar sa vo formulároch (doklad, objednávka odberateľa, paleta) hľadá na serveri – do stránky sa nenačítava celý katalóg; sklad s viac ako 300 lokáciami má v riadkoch dokladu vyhľadávací výber lokácie namiesto celého zoznamu. Export do Excelu sa skladá po riadkoch do dočasného súboru (100 000 riadkov zaberie menej než 1 MB pamäte), export pohybov a dokladov má strop 50 000 riadkov, kariet 200 000.</p>
+<p><strong>Tlačidlo zapínania ako spúšť:</strong> Android tlačidlo na zamknutie obrazovky aplikáciám neposiela – nedá sa nastaviť ako spúšť. Aplikácia to pri pokuse rozpozná a vysvetlí; použite tlačidlo hlasitosti alebo bočné tlačidlo.</p>
 <p><strong>Server v sklade bez verejného certifikátu:</strong> aplikácia pre Android nepovolí nešifrované <code>http://</code>. Server musí mať HTTPS certifikát, ktorému zariadenie verí – verejný (napr. Let’s Encrypt) alebo vlastný firemný; ten nainštaluje správca do zariadení (Nastavenia → Zabezpečenie → Šifrovanie a poverenia → Inštalovať certifikát).</p>
 <div class="pagebreak"></div>
 <h1 id="údržba-a-poistky" class="chapter">21. Údržba a poistky</h1>

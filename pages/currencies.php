@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'rate') {
         $curId = post_int('currency_id');
         $from  = post_str('valid_from') ?: date('Y-m-d');
-        $rate  = (float)str_replace(',', '.', post_str('rate'));
+        $rate  = num_in(post_str('rate'));
         if ($curId <= 0 || $rate <= 0) {
             flash('danger', 'Zadajte menu a kurz väčší ako nula.');
         } else {

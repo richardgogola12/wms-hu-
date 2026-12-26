@@ -49,15 +49,19 @@ final class Export
             self::csvRaw($filename, $header, $rows);
         }
 
-        $sheet = self::sheetXml($header, $rows);
+        /* Veľký export (desaťtisíce riadkov) sa skladá do dočasného súboru
+           po riadkoch – v pamäti nie je celý hárok naraz. */
+        @set_time_limit(300);
+        $sheetFile = self::sheetFile($header, $rows);
 
         $zip->addFromString('[Content_Types].xml', self::XML_TYPES);
         $zip->addFromString('_rels/.rels', self::XML_RELS);
         $zip->addFromString('xl/workbook.xml', self::XML_BOOK);
         $zip->addFromString('xl/_rels/workbook.xml.rels', self::XML_BOOK_RELS);
         $zip->addFromString('xl/styles.xml', self::XML_STYLES);
-        $zip->addFromString('xl/worksheets/sheet1.xml', $sheet);
+        $zip->addFile($sheetFile, 'xl/worksheets/sheet1.xml');
         $zip->close();
+        @unlink($sheetFile);
 
         while (ob_get_level() > 0) {
             ob_end_clean();
@@ -174,54 +178,64 @@ final class Export
         . '</styleSheet>';
 
     /** Zostaví XML hárka aj so šírkami stĺpcov, filtrom a zamrznutou hlavičkou. */
-    private static function sheetXml(array $header, iterable $rows): string
+    /**
+     * Hárok do dočasného súboru. Riadky idú najprv do jedného súboru,
+     * šírky stĺpcov sa počítajú popri tom a hlavička so šírkami sa
+     * predradí až na konci – obsah sa pritom kopíruje prúdom, nie v pamäti.
+     */
+    private static function sheetFile(array $header, iterable $rows): string
     {
         $cols  = count($header);
         $width = array_map(static fn($h) => min(46, max(9, mb_strlen((string)$h) + 3)), $header);
-
-        $body = '<row r="1" ht="18" customHeight="1">';
+        $bodyF = (string)tempnam(sys_get_temp_dir(), 'wmsb');
+        $out   = fopen($bodyF, 'wb');
+        $buf = '<row r="1" ht="18" customHeight="1">';
         foreach (array_values($header) as $i => $h) {
-            $body .= '<c r="' . self::colRef($i) . '1" s="1" t="inlineStr"><is><t>'
-                   . self::x((string)$h) . '</t></is></c>';
+            $buf .= '<c r="' . self::colRef($i) . '1" s="1" t="inlineStr"><is><t>' . self::x((string)$h) . '</t></is></c>';
         }
-        $body .= '</row>';
-
+        $buf .= '</row>';
         $r = 1;
         foreach ($rows as $row) {
             $r++;
-            $body .= '<row r="' . $r . '">';
+            $buf .= '<row r="' . $r . '">';
             $i = 0;
             foreach ($row as $v) {
-                $body .= self::cellXml(self::colRef($i) . $r, $v);
-                /* Šírka stĺpca sa odhaduje z obsahu – inak by sa všetko
-                   zobrazilo ako ### alebo by stĺpec bol zbytočne široký. */
+                $buf .= self::cellXml(self::colRef($i) . $r, $v);
                 $len = mb_strlen(self::cell($v));
                 if (isset($width[$i]) && $len + 2 > $width[$i]) {
                     $width[$i] = min(46, $len + 2);
                 }
                 $i++;
             }
-            $body .= '</row>';
+            $buf .= '</row>';
+            if (strlen($buf) > 262144) {
+                fwrite($out, $buf);
+                $buf = '';
+            }
         }
+        fwrite($out, $buf);
+        fclose($out);
         $last = self::colRef(max(0, $cols - 1)) . max(1, $r);
-
         $colsXml = '<cols>';
         foreach ($width as $i => $w) {
-            $colsXml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1)
-                      . '" width="' . $w . '" customWidth="1"/>';
+            $colsXml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
         }
         $colsXml .= '</cols>';
 
-        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        $sheetF = (string)tempnam(sys_get_temp_dir(), 'wmss');
+        $o = fopen($sheetF, 'wb');
+        fwrite($o, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<sheetViews><sheetView workbookViewId="0" tabSelected="1">'
             . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
-            . '</sheetView></sheetViews>'
-            . '<sheetFormatPr defaultRowHeight="15"/>'
-            . $colsXml
-            . '<sheetData>' . $body . '</sheetData>'
-            . '<autoFilter ref="A1:' . $last . '"/>'
-            . '</worksheet>';
+            . '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>' . $colsXml . '<sheetData>');
+        $in = fopen($bodyF, 'rb');
+        stream_copy_to_stream($in, $o);
+        fclose($in);
+        @unlink($bodyF);
+        fwrite($o, '</sheetData><autoFilter ref="A1:' . $last . '"/></worksheet>');
+        fclose($o);
+        return $sheetF;
     }
 
     /** Jedna bunka: číslo číslom, dátum dátumom, zvyšok textom. */

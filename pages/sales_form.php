@@ -49,11 +49,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $discs = (array)($_POST['disc'] ?? []);
     $notes = (array)($_POST['line_note'] ?? []);
 
+    /* len karty vlastnej spoločnosti; čísla len konečné a rozumné (aj bez JavaScriptu) */
+    $okPids = [];
+    $askP = array_values(array_filter(array_map(static fn($v) => is_scalar($v) ? (int)$v : 0, $pids)));
+    if ($askP) {
+        foreach (DB::all('SELECT id FROM products WHERE company_id = :c AND id IN (' . implode(',', $askP) . ')', ['c' => $cid]) as $okr) {
+            $okPids[(int)$okr['id']] = true;
+        }
+    }
+    $numOf = static function ($v): float {
+        $f = is_scalar($v) ? (float)str_replace([' ', ','], ['', '.'], (string)$v) : 0.0;
+        return is_finite($f) && abs($f) <= 1e9 ? $f : 0.0;
+    };
     $lines = [];
     foreach ($pids as $i => $pid) {
-        $pid = (int)$pid;
-        $qty = (float)str_replace(',', '.', (string)($qtys[$i] ?? '0'));
-        if ($pid <= 0 || $qty <= 0) {
+        $pid = is_scalar($pid) ? (int)$pid : 0;
+        $qty = $numOf($qtys[$i] ?? 0);
+        if ($pid <= 0 || $qty <= 0 || !isset($okPids[$pid])) {
             continue;
         }
         /* Jednotka je povinná – bez výberu platí evidenčná z karty. */
@@ -63,9 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'quantity'     => round($qty, 3),
             'unit_id'      => $unitId,
             'unit_factor'  => Units::factor($pid, $unitId),
-            'unit_price'   => round((float)str_replace(',', '.', (string)($prcs[$i] ?? '0')), 4),
-            'discount_pct' => round((float)str_replace(',', '.', (string)($discs[$i] ?? '0')), 3),
-            'note'         => mb_substr((string)($notes[$i] ?? ''), 0, 200),
+            'unit_price'   => round(max(0.0, $numOf($prcs[$i] ?? 0)), 4),
+            'discount_pct' => round(min(100.0, max(0.0, $numOf($discs[$i] ?? 0))), 3),
+            'note'         => mb_substr(is_scalar($notes[$i] ?? '') ? (string)($notes[$i] ?? '') : '', 0, 200),
         ];
     }
     if ($err === '' && !$lines) {
@@ -150,11 +162,14 @@ $partners   = DB::all(
       ORDER BY name",
     ['c' => $cid]
 );
-$products = DB::all(
+/* Do výberu sa načítajú len karty, ktoré už sú na objednávke – ostatné sa
+   hľadajú na serveri (pri desaťtisícoch kariet by stránka mala megabajty). */
+$soPids = array_values(array_filter(array_map(static fn($it) => (int)$it['product_id'], $items ?? [])));
+$products = $soPids ? DB::all(
     'SELECT id, code, name, sale_price, unit_id FROM products
-      WHERE company_id = :c AND is_active = 1 ORDER BY code',
+      WHERE company_id = :c AND id IN (' . implode(',', array_map('intval', $soPids)) . ') ORDER BY code',
     ['c' => $cid]
-);
+) : [];
 
 $PAGE_TITLE = $id ? 'Odberateľská objednávka – oprava' : 'Nová odberateľská objednávka';
 $PAGE_ICON  = 'truck-fast';
@@ -228,9 +243,10 @@ include __DIR__ . '/../views/header.php';
               <tr>
                 <td class="hx-num"><?= $i + 1 ?></td>
                 <td>
-                  <select name="product_id[]" class="hx-sel form-select so-prod">
+                  <select name="product_id[]" class="hx-sel form-select so-prod" data-remote="products"
+                          data-warehouse="<?= (int)$sfWh ?>">
                     <option value="0">— vyberte tovar —</option>
-                    <?php foreach ($products as $pr): ?>
+                    <?php foreach ($products as $pr): if ((int)$pr['id'] !== (int)$it['product_id']) { continue; } ?>
                       <option value="<?= (int)$pr['id'] ?>"
                               data-price="<?= h((string)$pr['sale_price']) ?>"
                         <?= (int)$it['product_id'] === (int)$pr['id'] ? 'selected' : '' ?>>
@@ -367,11 +383,21 @@ include __DIR__ . '/../views/header.php';
   document.getElementById('soAdd').addEventListener('click', function () {
     const tr = tb.rows[0].cloneNode(true);
     tr.querySelectorAll('input').forEach(function (i) { i.value = ''; });
-    tr.querySelector('.so-prod').selectedIndex = 0;
+    /* skopírované vyhľadávacie výbery sú „mŕtve" – vrátime pôvodné <select> a prepneme ich znova */
+    tr.querySelectorAll('.hx-sel-wrap').forEach(function (w) {
+      const s = w.querySelector('select');
+      s.classList.remove('hx-sel-native');
+      delete s.dataset.hxSel;
+      w.parentNode.replaceChild(s, w);
+    });
+    const ps = tr.querySelector('.so-prod');
+    Array.prototype.slice.call(ps.options).forEach(function (o) { if (o.value !== '0') { o.remove(); } });
+    ps.selectedIndex = 0;
+    tr.querySelector('.so-unit').innerHTML = '';
     tr.querySelector('.so-total').textContent = '—';
     tb.appendChild(tr);
+    if (window.hxSelectScan) { window.hxSelectScan(tr); }
     renumber();
-    tr.querySelector('.so-prod').focus();
   });
 
   recalc();

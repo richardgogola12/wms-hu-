@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$own) {
                 continue;
             }
-            $qv = (float)str_replace([' ', ','], ['', '.'], (string)$val);
+            $qv = num_in($val);
             if ($qv < 0) {
                 flash('danger', 'Napočítané množstvo nemôže byť záporné.');
                 continue;

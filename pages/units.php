@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'conv') {
         $unitId = post_int('unit_id');
         $baseId = post_int('base_unit_id');
-        $factor = (float)str_replace(',', '.', post_str('factor'));
+        $factor = num_in(post_str('factor'));
         if ($unitId <= 0 || $baseId <= 0) {
             flash('danger', 'Vyberte obe jednotky.');
         } elseif ($unitId === $baseId) {

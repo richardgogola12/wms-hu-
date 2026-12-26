@@ -643,6 +643,7 @@ final class DB
         }
     }
 
+    public static function each(string $sql, array $p = []): Generator { yield from self::all($sql, $p); }
     public static function all(string $sql, array $p = []): array
     {
         self::sqlSanity($sql);

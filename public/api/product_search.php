@@ -27,7 +27,7 @@ if (mb_strlen($q) < 2) {
     exit;
 }
 
-$like = '%' . $q . '%';
+$like = '%' . addcslashes($q, '%_\\') . '%';   /* % a _ z hľadania sú obyčajné znaky */
 $rows = DB::all(
     'SELECT p.id, p.code, p.name, p.purchase_price, p.sale_price, u.code AS unit_code,
             COALESCE((SELECT SUM(si.quantity) FROM stock_items si

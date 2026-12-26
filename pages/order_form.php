@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$item) {
                 continue;
             }
-            $qv  = round((float)str_replace(',', '.', (string)$qv), 3);
+            $qv  = round(num_in($qv), 3);
             $got = (float)$item['received_quantity'];
             /* Pod to, čo už prišlo, sa ísť nedá – prepočet by potom
                ukazoval viac prijatého ako objednaného. */
@@ -147,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                a zmenilo sa množstvo, prepočíta sa podľa cenníka dodávateľa
                (množstevné ceny). */
             $pRaw = trim((string)($prices[$itemId] ?? ''));
-            $pv   = $pRaw === '' ? (float)$item['unit_price'] : (float)str_replace(',', '.', $pRaw);
+            $pv   = $pRaw === '' ? (float)$item['unit_price'] : num_in($pRaw);
             if (abs($pv - (float)$item['unit_price']) < 0.00005
                 && abs($qv - (float)$item['quantity']) > 0.0000001) {
                 $pv = Orders::priceFor($cid, $partId, (int)$item['product_id'], $qv);
@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lineNo = (int)DB::val('SELECT COALESCE(MAX(line_no),0) FROM order_items WHERE order_id = :o', ['o' => $id], 0);
         foreach ((array)$picked as $pid => $on) {
             $pid = (int)$pid;
-            $qty = (float)str_replace(',', '.', (string)($qtys[$pid] ?? 0));
+            $qty = num_in($qtys[$pid] ?? 0);
             if ($qty <= 0) {
                 continue;
             }

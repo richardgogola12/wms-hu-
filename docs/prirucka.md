@@ -1850,6 +1850,20 @@ Automatický test bezpečnosti výpisov: `WMS_SMOKE_XSS=1 php tools/smoke_app.ph
 (a `tools/smoke_scan.php`) – do všetkých textov vloží útočný kód a overí,
 že ho žiadna obrazovka nevypíše bez escapovania.
 
+**Veľké objemy dát (desaťtisíce kariet, lokácií, pohybov):** zoznamy
+sa stránkujú na serveri, tovar sa vo formulároch (doklad, objednávka
+odberateľa, paleta) hľadá na serveri – do stránky sa nenačítava celý
+katalóg; sklad s viac ako 300 lokáciami má v riadkoch dokladu
+vyhľadávací výber lokácie namiesto celého zoznamu. Export do Excelu sa
+skladá po riadkoch do dočasného súboru (100 000 riadkov zaberie menej
+než 1 MB pamäte), export pohybov a dokladov má strop 50 000 riadkov,
+kariet 200 000.
+
+**Tlačidlo zapínania ako spúšť:** Android tlačidlo na zamknutie
+obrazovky aplikáciám neposiela – nedá sa nastaviť ako spúšť. Aplikácia to
+pri pokuse rozpozná a vysvetlí; použite tlačidlo hlasitosti alebo bočné
+tlačidlo.
+
 **Server v sklade bez verejného certifikátu:** aplikácia pre Android
 nepovolí nešifrované `http://`. Server musí mať HTTPS certifikát, ktorému
 zariadenie verí – verejný (napr. Let's Encrypt) alebo vlastný firemný;
