@@ -611,6 +611,22 @@ Užitočné drobnosti:
 - pri prevodke sa zadáva aj **cieľová lokácia**
 - súčty sa prepočítavajú priebežne
 
+**Výdaj nad voľné množstvo sa nedá zadať.** Pri výdajke, vratke
+dodávateľovi a prevodke systém už pri pridaní alebo uložení riadku
+skontroluje, koľko sa dá naozaj vydať:
+
+- voľné = stav − **blokované** − **rezervované inými dokladmi**
+  (vlastnú rezerváciu doklad smie použiť),
+- odpočíta sa, čo majú iné riadky toho istého dokladu,
+- pri zadanom regáli platí aj to, čo je na tom regáli (bez blokovaného).
+
+Keď je množstvo väčšie, riadok sa nepridá (pri úprave zostane pôvodné
+množstvo) a hláška povie presne prečo: *KLIESTE na regáli A-01: na výdaj
+je voľných najviac 5 ks (blokované 2) (rezervované inými dokladmi 4).*
+Výnimkou je tovar s povoleným výdajom do mínusu a používateľ s právom
+(kapitola 5.3.2) – riadok sa uloží so žltým upozornením *pôjde do
+mínusu*. Rovnako kontroluje aj skener (kapitola 14.9).
+
 ## 6.4 Rezervácie
 
 Potvrdením výdajky alebo prevodky sa tovar rezervuje. Rezervácia sa uvoľní

@@ -166,7 +166,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (!$locOk(post_int('location_id'), $docWh)
                       || ($type === 'PP' && !$locOk(post_int('target_location_id'), $docTgtWh))) {
                 flash('danger', 'Zvolená lokácia nepatrí skladu dokladu.');
+            } elseif (doc_type_dir($type) !== 'in'
+                      && ($lim = Stock::issueAvailable($id, $pid, post_int('location_id'), post_str('batch_no')))['limit'] < $qty - 0.0000001
+                      && !Stock::negativeAllowed($pid)) {
+                /* na výdajku sa nedá dať viac, než sa dá vydať – blokované a cudzie rezervácie sa nerátajú */
+                $lc = post_int('location_id') ? (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => post_int('location_id')], '') : '';
+                $un = (string)DB::val('SELECT code FROM units WHERE id = :i', ['i' => (int)$prod['unit_id']], '');
+                flash('danger', h(Stock::issueLimitText((string)$prod['code'], $lim, $un, $lc)) . ' Položka nebola pridaná.');
             } else {
+                if (doc_type_dir($type) !== 'in' && isset($lim) && $lim['limit'] < $qty - 0.0000001) {
+                    flash('warning', 'POZOR – ' . h((string)$prod['code']) . ' pôjde do mínusu (voľných ' . fmt_qty($lim['limit']) . ').');
+                }
                 $price = post_num('unit_price');
                 if ($price <= 0) {
                     $price = $type === 'VY' ? (float)$prod['sale_price'] : (float)$prod['purchase_price'];
@@ -204,6 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $batches = $_POST['batch'] ?? [];
         $notes  = $_POST['inote'] ?? [];
         $n = 0;
+        $limErr = [];
         foreach ((array)$qtys as $itemId => $val) {
             $itemId = (int)$itemId;
             $own = (int)DB::val('SELECT COUNT(*) FROM document_items WHERE id = :i AND document_id = :d', ['i' => $itemId, 'd' => $id]);
@@ -219,6 +230,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 || ($type === 'PP' && !$locOk((int)($tlocs[$itemId] ?? 0), $docTgtWh))) {
                 continue;   /* cudzia lokácia – riadok sa nemení */
             }
+            if (doc_type_dir($type) !== 'in') {
+                $cur = DB::one('SELECT di.product_id, p.code, u.code AS unit FROM document_items di
+                                  JOIN products p ON p.id = di.product_id JOIN units u ON u.id = di.unit_id
+                                 WHERE di.id = :i', ['i' => $itemId]);
+                $lim = Stock::issueAvailable($id, (int)$cur['product_id'], (int)($locs[$itemId] ?? 0),
+                                             mb_substr((string)($batches[$itemId] ?? ''), 0, 50), $itemId);
+                if ($lim['limit'] < $qv - 0.0000001 && !Stock::negativeAllowed((int)$cur['product_id'])) {
+                    $lc = (int)($locs[$itemId] ?? 0) ? (string)DB::val('SELECT code FROM locations WHERE id = :i',
+                                                                       ['i' => (int)$locs[$itemId]], '') : '';
+                    $limErr[] = Stock::issueLimitText((string)$cur['code'], $lim, (string)$cur['unit'], $lc);
+                    continue;   /* riadok zostane s pôvodným množstvom */
+                }
+            }
             DB::q(
                 'UPDATE document_items SET quantity = :q, unit_price = :p, line_total = :t,
                         location_id = :l, target_location_id = :tl, batch_no = :b, note = :n WHERE id = :i',
@@ -232,6 +256,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Stock::recalcDocument($id);
         Audit::log('DOCUMENT', $id, 'UPDATE_ITEMS', 'Úprava ' . $n . ' položiek dokladu');
         flash('success', 'Položky boli uložené (' . $n . ').');
+        if ($limErr) {
+            flash('danger', 'Neuložené – viac, než sa dá vydať: ' . h(implode(' ', $limErr)));
+        }
         redirect(url('document_form', ['id' => $id]));
     }
 

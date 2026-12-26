@@ -1015,6 +1015,13 @@ chown -R www-data:www-data storage/</code></pre>
 <li>pri prevodke sa zadáva aj <strong>cieľová lokácia</strong></li>
 <li>súčty sa prepočítavajú priebežne</li>
 </ul>
+<p><strong>Výdaj nad voľné množstvo sa nedá zadať.</strong> Pri výdajke, vratke dodávateľovi a prevodke systém už pri pridaní alebo uložení riadku skontroluje, koľko sa dá naozaj vydať:</p>
+<ul>
+<li>voľné = stav − <strong>blokované</strong> − <strong>rezervované inými dokladmi</strong> (vlastnú rezerváciu doklad smie použiť),</li>
+<li>odpočíta sa, čo majú iné riadky toho istého dokladu,</li>
+<li>pri zadanom regáli platí aj to, čo je na tom regáli (bez blokovaného).</li>
+</ul>
+<p>Keď je množstvo väčšie, riadok sa nepridá (pri úprave zostane pôvodné množstvo) a hláška povie presne prečo: <em>KLIESTE na regáli A-01: na výdaj je voľných najviac 5 ks (blokované 2) (rezervované inými dokladmi 4).</em> Výnimkou je tovar s povoleným výdajom do mínusu a používateľ s právom (kapitola 5.3.2) – riadok sa uloží so žltým upozornením <em>pôjde do mínusu</em>. Rovnako kontroluje aj skener (kapitola 14.9).</p>
 <h2 id="rezervácie">6.4 Rezervácie</h2>
 <p>Potvrdením výdajky alebo prevodky sa tovar rezervuje. Rezervácia sa uvoľní pri realizácii, storne, vrátení dokladu do rozpracovania aj pri jeho zmazaní.</p>
 <p>Rezervácia <strong>nie je len informatívna</strong>. Pri realizácii výdaja sa kontroluje a doklad sa odmietne, ak by siahol na kusy rezervované iným dokladom:</p>

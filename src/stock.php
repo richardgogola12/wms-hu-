@@ -762,6 +762,66 @@ final class Stock
         return ['ok' => $moved > 0, 'message' => $msg, 'moved' => $moved, 'skipped' => $skipped];
     }
 
+    /**
+     * Koľko smie doklad ešte vziať z tovaru (a regála), aby výdaj prešiel.
+     *
+     * Voľné = stav − blokované − rezervácie iných dokladov. Vlastnú
+     * rezerváciu dokladu sa vracia späť a odpočíta sa, čo už majú iné
+     * riadky toho istého dokladu. Pri regáli platí menšie z dvoch: čo je
+     * na regáli a čo je voľné na celom sklade.
+     *
+     * @return array{limit:float, blocked:float, reserved:float}
+     */
+    public static function issueAvailable(int $documentId, int $productId, int $locationId = 0,
+                                          string $batch = '', int $excludeItemId = 0): array
+    {
+        $doc = DB::one('SELECT company_id, warehouse_id FROM documents WHERE id = :i', ['i' => $documentId]);
+        if (!$doc) {
+            return ['limit' => 0.0, 'blocked' => 0.0, 'reserved' => 0.0];
+        }
+        $par = ['c' => (int)$doc['company_id'], 'w' => (int)$doc['warehouse_id'], 'p' => $productId];
+        $bSql = '';
+        if ($batch !== '') {
+            $bSql = ' AND batch_no = :b';
+            $par['b'] = $batch;
+        }
+        $wh = DB::one('SELECT COALESCE(SUM(quantity),0) AS q, COALESCE(SUM(blocked_quantity),0) AS bl,
+                              COALESCE(SUM(reserved_quantity),0) AS rs
+                         FROM stock_items WHERE company_id = :c AND warehouse_id = :w AND product_id = :p' . $bSql, $par)
+              ?: ['q' => 0, 'bl' => 0, 'rs' => 0];
+        $own = (float)DB::val('SELECT COALESCE(SUM(reserved_quantity),0) FROM document_items
+                                WHERE document_id = :d AND product_id = :p', ['d' => $documentId, 'p' => $productId], 0.0);
+        $foreign = max(0.0, (float)$wh['rs'] - $own);
+        $others = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM document_items
+                                   WHERE document_id = :d AND product_id = :p AND id <> :x',
+                                 ['d' => $documentId, 'p' => $productId, 'x' => $excludeItemId], 0.0);
+        $limit = (float)$wh['q'] - (float)$wh['bl'] - $foreign - $others;
+        $blocked = (float)$wh['bl'];
+        if ($locationId > 0) {
+            $lp = $par + ['l' => $locationId];
+            $lc = DB::one('SELECT COALESCE(SUM(quantity),0) AS q, COALESCE(SUM(blocked_quantity),0) AS bl,
+                                  COALESCE(SUM(reserved_quantity),0) AS rs
+                             FROM stock_items WHERE company_id = :c AND warehouse_id = :w AND product_id = :p
+                              AND location_id = :l' . $bSql, $lp) ?: ['q' => 0, 'bl' => 0, 'rs' => 0];
+            /* cudzia rezervácia na regáli sa pri výdaji presúva inam, ak je inde voľno –
+               na regáli preto obmedzuje len stav bez blokovaného */
+            $othersHere = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM document_items
+                                           WHERE document_id = :d AND product_id = :p AND location_id = :l AND id <> :x',
+                                         ['d' => $documentId, 'p' => $productId, 'l' => $locationId, 'x' => $excludeItemId], 0.0);
+            $limit = min($limit, (float)$lc['q'] - (float)$lc['bl'] - $othersHere);
+            $blocked = (float)$lc['bl'];
+        }
+        return ['limit' => round(max(0.0, $limit), 3), 'blocked' => round($blocked, 3), 'reserved' => round($foreign, 3)];
+    }
+
+    /** Text chyby pri prekročení – s blokovaným a rezervovaným. */
+    public static function issueLimitText(string $code, array $a, string $unit, string $loc = ''): string
+    {
+        return $code . ($loc !== '' ? ' na regáli ' . $loc : '') . ': na výdaj je voľných najviac ' . fmt_qty($a['limit']) . ' ' . $unit
+            . ($a['blocked'] > 0 ? ' (blokované ' . fmt_qty($a['blocked']) . ')' : '')
+            . ($a['reserved'] > 0 ? ' (rezervované inými dokladmi ' . fmt_qty($a['reserved']) . ')' : '') . '.';
+    }
+
     /** Má karta zapnutý výdaj do mínusu? (Kým databáza stĺpec nemá, nie.) */
     public static function negativeOnCard(int $productId): bool
     {
