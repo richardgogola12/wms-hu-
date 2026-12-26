@@ -1154,7 +1154,7 @@ nepoznám – čo je to za kód?** s voľbami:
 | Voľba | Právo | Čo sa vyplní |
 |---|---|---|
 | **Založiť regál** | `scan.location_new` – *Skener – zakladanie lokácie (regálu)* | kód (predvyplnený naskenovaným), názov nepovinne; regál vznikne na vybranom sklade |
-| **Založiť skladovú kartu** | `scan.product_new` – *Skener – zakladanie skladovej karty* | kód (predvyplnený), názov, merná jednotka |
+| **Založiť skladovú kartu** | `scan.product_new` – *Skener – zakladanie skladovej karty* | kód (predvyplnený), názov, merná jednotka, kategória (výber zo zoznamu s hľadaním; nepovinná) |
 
 Obe práva sú v module *Číselníky*. Správca ich zaškrtne pri role
 (*Správa → Roly a práva*) a používateľ ich dostane cez svoju rolu.
@@ -1168,7 +1168,7 @@ Na čo myslieť:
 - Naskenovaný kód sa uloží na kartu ako **EAN**, keď je to EAN (8, 12, 13
   alebo 14 číslic) alebo keď kód karty prepíšete – tovar sa potom dá
   znova naskenovať.
-- Karta zo skenera má len kód, názov a jednotku. **Cenu, DPH, kategóriu
+- Karta zo skenera má len kód, názov, jednotku a kategóriu. **Cenu, DPH
   a ďalšie údaje doplní kancelária** v *Číselníky → Tovar*. V audite je
   zapísané, že vznikla v skeneri.
 - Keď karta alebo regál s tým kódom existuje, ale je vyradený, skener ho
@@ -1871,6 +1871,7 @@ zaškrtnete, čo sa má urobiť:
 | **Vymazať zariadenia skenerov** | zaregistrované čítačky – pri ďalšom prihlásení sa zaregistrujú znova |
 | **Vymazať skladové karty** *(celá spoločnosť)* | karty tovaru bez histórie na žiadnom sklade – aj s EAN, cenami, cenníkmi a prepočtami |
 | **Deaktivovať zvyšné použité karty** *(celá spoločnosť)* | karty s históriou sa skryjú z ponúk, história zostane |
+| **Vymazať kategórie tovaru** *(celá spoločnosť)* | všetky kategórie aj podkategórie; karty, ktoré zostanú, budú bez kategórie |
 
 Keď chcete začať úplne načisto aj s kartami, zaškrtnite naraz *Vymazať
 doklady, pohyby a zásoby*, *inventúry*, *objednávky* a *Vymazať skladové
@@ -1889,8 +1890,9 @@ Potom:
 
 *Vynulovať zásoby* nejde, kým je časť zásoby odložená pre potvrdené
 doklady alebo blokovaná – systém povie, ktoré doklady to sú. Partneri,
-používatelia a nastavenia sa nikdy nemažú; karty tovaru len vtedy, keď
-zvolíte *Vymazať skladové karty*.
+používatelia a nastavenia sa nikdy nemažú; karty tovaru a kategórie len
+vtedy, keď zvolíte *Vymazať skladové karty* alebo *Vymazať kategórie
+tovaru*.
 
 ## 21.10 Aplikácia pre Android – zostavenie a vydanie
 

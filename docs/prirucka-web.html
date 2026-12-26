@@ -1377,7 +1377,7 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <tr class="even">
 <td><strong>Založiť skladovú kartu</strong></td>
 <td><code>scan.product_new</code> – <em>Skener – zakladanie skladovej karty</em></td>
-<td>kód (predvyplnený), názov, merná jednotka</td>
+<td>kód (predvyplnený), názov, merná jednotka, kategória (výber zo zoznamu s hľadaním; nepovinná)</td>
 </tr>
 </tbody>
 </table>
@@ -1386,7 +1386,7 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <p>Na čo myslieť:</p>
 <ul>
 <li>Naskenovaný kód sa uloží na kartu ako <strong>EAN</strong>, keď je to EAN (8, 12, 13 alebo 14 číslic) alebo keď kód karty prepíšete – tovar sa potom dá znova naskenovať.</li>
-<li>Karta zo skenera má len kód, názov a jednotku. <strong>Cenu, DPH, kategóriu a ďalšie údaje doplní kancelária</strong> v <em>Číselníky → Tovar</em>. V audite je zapísané, že vznikla v skeneri.</li>
+<li>Karta zo skenera má len kód, názov, jednotku a kategóriu. <strong>Cenu, DPH a ďalšie údaje doplní kancelária</strong> v <em>Číselníky → Tovar</em>. V audite je zapísané, že vznikla v skeneri.</li>
 <li>Keď karta alebo regál s tým kódom existuje, ale je vyradený, skener ho znova nezaloží a povie to – obnoviť ho treba v kancelárii.</li>
 <li>Ponuka sa zobrazí len tam, kde dáva zmysel: pri výdaji a pri presune len regál (nová karta nemá zásobu), pri hľadaní tovaru v inventúre len karta.</li>
 </ul>
@@ -2056,6 +2056,10 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td><strong>Deaktivovať zvyšné použité karty</strong> <em>(celá spoločnosť)</em></td>
 <td>karty s históriou sa skryjú z ponúk, história zostane</td>
 </tr>
+<tr class="odd">
+<td><strong>Vymazať kategórie tovaru</strong> <em>(celá spoločnosť)</em></td>
+<td>všetky kategórie aj podkategórie; karty, ktoré zostanú, budú bez kategórie</td>
+</tr>
 </tbody>
 </table>
 <p>Keď chcete začať úplne načisto aj s kartami, zaškrtnite naraz <em>Vymazať doklady, pohyby a zásoby</em>, <em>inventúry</em>, <em>objednávky</em> a <em>Vymazať skladové karty</em> – karty uvoľnené z tohto skladu sa zmažú v tom istom kroku. Pri viacerých skladoch to urobte postupne pre každý sklad; karta sa zmaže, až keď ju nepoužíva žiadny.</p>
@@ -2065,7 +2069,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <li>vybrané kroky prebehnú v jednej transakcii – buď všetko, alebo nič,</li>
 <li>do auditu sa zapíše, kto, kedy a koľko čoho vymazal.</li>
 </ol>
-<p><em>Vynulovať zásoby</em> nejde, kým je časť zásoby odložená pre potvrdené doklady alebo blokovaná – systém povie, ktoré doklady to sú. Partneri, používatelia a nastavenia sa nikdy nemažú; karty tovaru len vtedy, keď zvolíte <em>Vymazať skladové karty</em>.</p>
+<p><em>Vynulovať zásoby</em> nejde, kým je časť zásoby odložená pre potvrdené doklady alebo blokovaná – systém povie, ktoré doklady to sú. Partneri, používatelia a nastavenia sa nikdy nemažú; karty tovaru a kategórie len vtedy, keď zvolíte <em>Vymazať skladové karty</em> alebo <em>Vymazať kategórie tovaru</em>.</p>
 <h2 id="aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</h2>
 <p>Zdroj aplikácie je v priečinku <code>android/</code> v repozitári. Na server sa nekopíruje.</p>
 <ul>

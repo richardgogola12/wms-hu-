@@ -192,6 +192,7 @@ html, body {
   font: inherit; font-size: 19px; font-weight: 700; padding: 16px 14px; color: var(--ink); cursor: pointer;
   border-radius: 16px; margin-bottom: 8px; }
 .sk-list button:active { background: #eef1f4; }
+.sk-list button.on { border-color: var(--ink); background: #eef3f8; font-weight: 700; }
 
 /* zadanie množstva */
 .sk-qty { display: flex; gap: 10px; align-items: center; }

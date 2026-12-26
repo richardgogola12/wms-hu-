@@ -271,6 +271,20 @@ $notFound = static function (string $code, string $msg, bool $prod = true, bool 
     if ($np) {
         $out['units'] = array_map(static fn($u) => ['id' => (int)$u['id'], 'code' => (string)$u['code'], 'name' => (string)$u['name']],
             DB::all("SELECT id, code, name FROM units WHERE is_active = 1 ORDER BY code = 'ks' DESC, code"));
+        /* kategórie s cestou „Nadradená › Podkategória" */
+        $cats = DB::all('SELECT id, parent_id, name FROM product_categories WHERE company_id = :c AND is_active = 1',
+                        ['c' => $cid]);
+        $byId = array_column($cats, null, 'id');
+        $path = static function (array $c) use ($byId): string {
+            $p = [(string)$c['name']];
+            for ($i = 0, $x = $c; $i < 6 && $x['parent_id'] && isset($byId[$x['parent_id']]); $i++) {
+                $x = $byId[$x['parent_id']];
+                array_unshift($p, (string)$x['name']);
+            }
+            return implode(' › ', $p);
+        };
+        $out['categories'] = array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => $path($c)], $cats);
+        usort($out['categories'], static fn($a, $b) => strnatcasecmp($a['name'], $b['name']));
     }
     api_out($out);
 };
@@ -442,8 +456,14 @@ switch ($a) {
         if ($dup) {
             api_err('Skladová karta ' . $dup['code'] . ' už existuje' . ((int)$dup['is_active'] ? '.' : ' – je vyradená, obnovte ju v kancelárii.'));
         }
+        $cat = post_int('category_id') > 0
+            ? (int)DB::val('SELECT id FROM product_categories WHERE id = :i AND company_id = :c AND is_active = 1',
+                           ['i' => post_int('category_id'), 'c' => $cid], 0) : 0;
+        if (post_int('category_id') > 0 && !$cat) {
+            api_err('Kategória neexistuje alebo je vyradená.');
+        }
         $id = DB::insert('products', ['company_id' => $cid, 'code' => $code, 'ean' => $ean !== '' ? $ean : null,
-                                      'name' => $name, 'unit_id' => $unit]);
+                                      'name' => $name, 'unit_id' => $unit, 'category_id' => $cat ?: null]);
         Audit::log('PRODUCT', $id, 'CREATE', 'Vytvorenie karty ' . $code . ' – ' . $name . ' v skeneri');
         api_out(['ok' => true, 'id' => $id, 'code' => $code,
                  'message' => 'Skladová karta ' . $code . ' založená. Cenu a ďalšie údaje doplní kancelária.']);

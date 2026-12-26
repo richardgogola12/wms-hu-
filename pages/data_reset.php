@@ -95,6 +95,7 @@ include __DIR__ . '/../views/header.php';
           ['Zariadenia skenerov', fmt_qty($pv['devices'], 0)],
           ['Skladové karty (celá spoločnosť)', fmt_qty($pv['products'], 0)],
           ['Karty bez histórie', fmt_qty($pv['products_free'], 0)],
+          ['Kategórie tovaru', fmt_qty($pv['categories'], 0)],
       ] as [$k, $v]): ?>
         <div class="col-6 col-md-4 col-xl-2"><div class="hx-kpi"><span class="k-label"><?= h($k) ?></span>
           <span class="k-value" style="font-size:20px"><?= h((string)$v) ?></span></div></div>

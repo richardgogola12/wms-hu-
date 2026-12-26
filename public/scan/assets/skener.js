@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2';
+  var VERSION = '1.3';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -456,12 +456,45 @@
       chips.appendChild(c);
     });
     box.appendChild(chips);
+    var cat = 0;
+    if (r.categories && r.categories.length) {
+      box.appendChild(el('div', 't15 b mut', 'Kategória'));
+      var cb = el('button', 'sk-field');
+      cb.type = 'button';
+      cb.style.cssText = 'margin:4px 0 12px;font-size:19px;text-align:left;width:100%;background:#fff';
+      cb.textContent = 'Bez kategórie ›';
+      cb.onclick = function () {
+        var f = el('input', 'sk-field');
+        f.placeholder = 'Hľadať kategóriu…';
+        f.style.cssText = 'margin-bottom:8px;font-size:18px';
+        var list = el('div', 'sk-list');
+        list.style.cssText = 'max-height:46vh;overflow:auto';
+        var box2 = add(el('div'), f, list);
+        var d2 = dialog({ title: 'Kategória', content: box2, buttons: [['Zrušiť', null]], single: 'sec' });
+        function pick(id, name) { cat = id; cb.textContent = name + ' ›'; d2.close(); }
+        function paint() {
+          var q = f.value.trim().toLowerCase();
+          list.innerHTML = '';
+          if (!q) { var n = el('button', '', 'Bez kategórie'); n.onclick = function () { pick(0, 'Bez kategórie'); }; list.appendChild(n); }
+          r.categories.forEach(function (c) {
+            if (q && c.name.toLowerCase().indexOf(q) < 0) { return; }
+            var b = el('button', c.id === cat ? 'on' : '', c.name);
+            b.onclick = function () { pick(c.id, c.name); };
+            list.appendChild(b);
+          });
+        }
+        f.oninput = paint;
+        paint();
+        if (r.categories.length > 8) { setTimeout(function () { f.focus(); }, 60); } else { f.style.display = 'none'; }
+      };
+      box.appendChild(cb);
+    }
     box.appendChild(el('div', 'sk-dlg-info', 'Naskenovaný kód ' + r.scanned + ' sa uloží na kartu, aby sa dal znova načítať. Cenu, DPH a ďalšie údaje doplní kancelária.'));
     dialog({ title: 'Nová skladová karta', content: box, buttons: [['Zrušiť', null], ['Založiť kartu', function (d) {
       var code = fc.value.trim(), name = fn.value.trim();
       if (!code) { fc.focus(); return; }
       if (!name) { fn.focus(); return; }
-      s.post('new_product', { code: code, name: name, unit_id: unit, scanned: r.scanned }, function (x) {
+      s.post('new_product', { code: code, name: name, unit_id: unit, category_id: cat, scanned: r.scanned }, function (x) {
         if (s.failed(x)) { return; }
         d.close();
         s.msgOk(x.message);
