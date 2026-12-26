@@ -34,7 +34,7 @@ Sessions::expireIdle();
 $all  = get_str('all') === '1';          // aj neaktívne (do 30 dní)
 $rows = Sessions::ready() ? DB::all(
     'SELECT s.id, s.user_id, s.kind, s.ip_address, s.user_agent, s.created_at, s.last_seen_at,
-            u.full_name, u.username, u.is_active
+            (s.seat_until > NOW()) AS live, u.full_name, u.username, u.is_active
        FROM user_sessions s JOIN users u ON u.id = s.user_id
       WHERE s.revoked_at IS NULL
         AND s.last_seen_at >= ' . ($all ? 'DATE_SUB(NOW(), INTERVAL 30 DAY)' : 'DATE_SUB(NOW(), INTERVAL 8 HOUR)') . '
@@ -52,9 +52,9 @@ foreach (DB::all('SELECT d.device_uid, d.name, w.code AS wh FROM scanner_devices
 $me = Sessions::currentId();
 
 $now = time();
-$state = static function (string $seen) use ($now): array {
+$state = static function (string $seen, bool $live) use ($now): array {
     $age = $now - strtotime($seen);
-    if ($age < Sessions::LIVE) {
+    if ($live) {
         return ['online', 'teraz pracuje', 'st-posted'];
     }
     if ($age < 30 * 60) {
@@ -82,11 +82,12 @@ $limPc    = (int)(License::current()['limits']['users'] ?? 0);
 $limScan  = (int)(License::current()['limits']['scanners'] ?? 0);
 $online = 0;
 foreach ($rows as $r) {
-    if ($now - strtotime((string)$r['last_seen_at']) < Sessions::LIVE) {
+    if ((int)$r['live'] === 1) {
         $online++;
     }
 }
 
+$WATCH_SESSIONS = true;      /* zoznam sa po zmene sám obnoví */
 $PAGE_TITLE    = 'Kto je prihlásený';
 $PAGE_ICON     = 'user-clock';
 $PAGE_SUBTITLE = 'prihlásenia na počítačoch a skeneroch – odkiaľ a kedy naposledy';
@@ -122,7 +123,7 @@ include __DIR__ . '/../views/header.php';
       <?php if (!$rows): ?>
         <tr><td colspan="7" class="hx-empty">Nikto nie je prihlásený<?= $all ? '' : ' za posledných 8 hodín' ?>.</td></tr>
       <?php endif; ?>
-      <?php foreach ($rows as $r): [$stk, $stTxt, $stCls] = $state((string)$r['last_seen_at']); [$ico, $dev, $detail] = $what($r); ?>
+      <?php foreach ($rows as $r): [$stk, $stTxt, $stCls] = $state((string)$r['last_seen_at'], (int)$r['live'] === 1); [$ico, $dev, $detail] = $what($r); ?>
         <tr <?= $stk === 'away' ? 'style="opacity:.7"' : '' ?>>
           <td><span class="hx-status <?= $stCls ?>"><?= $stk === 'online' ? '● ' : '' ?><?= h($stTxt) ?></span></td>
           <td><b><?= h((string)$r['full_name']) ?></b> <span class="text-muted">(<?= h((string)$r['username']) ?>)</span>
@@ -149,9 +150,10 @@ include __DIR__ . '/../views/header.php';
   </div>
   <div class="hx-panel-body text-muted small">
     Do licencie sa ráta <b>človek, nie zariadenie</b>: kto je prihlásený na troch počítačoch, zaberá jedno miesto.
-    Otvorená stránka aj aplikácia každú minútu pošle znamenie; po zatvorení prehliadača či aplikácie sa miesto
-    uvoľní do 3 minút (aplikácia tlačidlom Späť hneď) a skener sa po 30 minútach odhlási.
-    „Naposledy" sa zapisuje najviac raz za minútu. Zelené = práve pracuje. Prihlásenie bez práce vyprší
+    <b>Odhlásiť</b> uvoľní miesto hneď a skener sa do 5 sekúnd vráti na prihlásenie. Miesto sa uvoľní hneď aj vtedy,
+    keď sa človek odhlási sám alebo zavrie aplikáciu či prehliadač. Keď sa skener odmlčí bez rozlúčky (vybitá batéria,
+    výpadok Wi-Fi), miesto sa uvoľní do 20 sekúnd; so zhasnutým displejom ho drží 30 minút. Zoznam sa obnovuje sám.
+    Zelené = drží miesto v licencii. Prihlásenie bez práce vyprší
     na počítači po čase z nastavenia (session_timeout), na skeneri po 30 dňoch nečinnosti. Skener z aplikácie sa ukazuje
     s menom zariadenia zo stránky <a href="<?= url('scanners') ?>">Skenery</a>.
   </div>

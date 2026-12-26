@@ -314,7 +314,12 @@ switch ($act) {
        v kusoch, v balení, na palety… aj s prepočtom na základnú MJ. */
     /* ---------------- znamenie „stránka je otvorená" (drží miesto v licencii) ---------------- */
     case 'ping':
+        Sessions::beat(get_str('s'));
         $send(['ok' => true]);
+
+    /* ---------------- zmenili sa prihlásenia? (Skenery, Kto je prihlásený) ---------------- */
+    case 'seats':
+        $send(['ok' => true, 'sig' => Sessions::signature()]);
 
     /* ---------------- hľadanie lokácie (výbery pri veľkých skladoch) ---------------- */
     case 'locsearch':

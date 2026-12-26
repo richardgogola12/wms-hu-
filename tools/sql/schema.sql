@@ -517,13 +517,16 @@ CREATE TABLE `user_sessions` (
   `kind`         VARCHAR(10)  NOT NULL DEFAULT 'PC',      -- PC / TERMINAL
   `ip_address`   VARCHAR(45)  NOT NULL DEFAULT '',
   `user_agent`   VARCHAR(255) NOT NULL DEFAULT '',
+  `device_uid`   CHAR(32)     NOT NULL DEFAULT '',        -- skener (scanner_devices.device_uid)
   `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `seat_until`   DATETIME         NULL DEFAULT NULL,      -- dokedy drží miesto v licencii
   `revoked_at`   DATETIME         NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_usess_key` (`key_hash`),
   KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
   KEY `idx_usess_seen` (`last_seen_at`),
+  KEY `idx_usess_seat` (`kind`,`seat_until`),
   CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

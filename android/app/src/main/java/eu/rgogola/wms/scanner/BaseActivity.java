@@ -361,12 +361,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         }
         String code = r.optString("code", "");
         if (!r.optBoolean("ok", false) && "auth".equals(code)) {
-            prefs.token("");
-            Intent i = new Intent(this, LoginActivity.class);
-            i.putExtra("msg", r.optString("error", "Prihláste sa znova."));
-            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-            finish();
+            loggedOut(r.optString("error", "Prihláste sa znova."));
             return;
         }
         /* licencia, zariadenie, sklad, právo – presný nadpis a text zo servera */
@@ -389,6 +384,16 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             return;
         }
         ok.result(r);
+    }
+
+    /** Server prihlásenie ukončil (odhlásil správca, zmena hesla, obsadená licencia) – späť na prihlásenie. */
+    private void loggedOut(String msg) {
+        prefs.token("");
+        Intent i = new Intent(this, LoginActivity.class);
+        i.putExtra("msg", msg);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+        finish();
     }
 
     /** Spracuje chybu odpovede (hlásenie dole). Vráti true, ak bola chyba. */
@@ -417,15 +422,26 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
 
     /* ---------------- životný cyklus ---------------- */
 
-    /** Znamenie „aplikácia je otvorená" každú minútu – drží miesto v licencii.
-        Po zatvorení aplikácie sa miesto uvoľní do 3 minút, po 30 minútach sa odhlási. */
+    private static final int BEAT_MS = 5_000;
+    private static boolean beating;
+
+    /** Znamenie „aplikácia je otvorená" každých 5 sekúnd: drží miesto v licencii a zároveň
+        sa skener hneď dozvie, že ho správca odhlásil. Po zatvorení sa miesto uvoľní. */
     private final Runnable pinger = new Runnable() {
         @Override
         public void run() {
-            if (prefs != null && !prefs.token().isEmpty() && api != null) {
-                api.get("ping", new JSONObject(), r -> { });
+            if (prefs != null && !prefs.token().isEmpty() && api != null && !beating) {
+                final String tok = prefs.token();
+                beating = true;                    // pri výpadku siete sa požiadavky nehromadia
+                api.get("ping", null, r -> {
+                    beating = false;
+                    if (!r.optBoolean("ok") && "auth".equals(r.optString("code"))
+                            && tok.equals(prefs.token()) && !isFinishing()) {
+                        loggedOut(r.optString("error", "Prihláste sa znova."));
+                    }
+                });
             }
-            ui.postDelayed(this, 60_000);
+            ui.postDelayed(this, BEAT_MS);
         }
     };
 
@@ -451,7 +467,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         }
         ui.postDelayed(this::focusScan, 150);
         ui.removeCallbacks(pinger);
-        ui.postDelayed(pinger, 60_000);
+        ui.postDelayed(pinger, 300);
         AppUpdater.current = this;
         AppUpdater.showPending(this);
         if (bubble != null) {
@@ -489,6 +505,16 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         try {
             unregisterReceiver(hw);
         } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    /** Zhasnutý displej nie je koniec práce – skladník o miesto v licencii nepríde (30 minút). */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive() && !isFinishing() && !prefs.token().isEmpty()) {
+            api.get("sleep", null, r -> { });
         }
     }
 

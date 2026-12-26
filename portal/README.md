@@ -21,16 +21,38 @@ Na servery zákazníkov sa portál **nekopíruje** (aktualizácia WMS priečinok
 
 ## Inštalácia
 
-1. Nahrajte obsah priečinka `portal/` na vlastnú (sub)doménu, napr.
-   `https://licencie.vasafirma.sk/`. Stačí PHP 8.1+ s pdo_mysql a openssl.
-2. Vytvorte **samostatnú** databázu a spustite v nej `install.sql`.
-3. Skopírujte `config.sample.php` ako `config.php` a doplňte databázu
-   a `portal_url` (verejná adresa portálu – dostane ju každá licencia).
-4. Súkromný kľúč `wms-licencie-sukromny-kluc.pem` (dostali ste ho
-   samostatne) nahrajte ako `storage/private.pem`. Priečinky `storage/`
-   a `lib/` sú chránené `.htaccess`; na nginx zakážte prístup ručne.
-5. Otvorte portál – pri prvom spustení založíte správcu (heslo aspoň 10
-   znakov). V *Nastaveniach* vyplňte údaje predajcu – tlačia sa na PDF.
+1. Nahrajte obsah priečinka `portal/` na vlastnú (sub)doménu alebo do
+   priečinka. Stačí PHP 8.1+ s pdo_mysql, openssl, curl a zip.
+2. Vytvorte **samostatnú** prázdnu databázu (nie tú, v ktorej je WMS).
+3. Otvorte portál v prehliadači – sprievodca (`install.php`) zapíše
+   `config.php`, založí tabuľky, prevezme súkromný kľúč
+   `wms-licencie-sukromny-kluc.pem` (overí, že patrí k WMS) a správcu.
+4. V *Nastaveniach* doplňte údaje predajcu – tlačia sa na PDF.
+
+Priečinky `storage/` a `lib/` chráni `.htaccess`; na nginx zakážte prístup ručne.
+
+## Počet inštalácií
+
+Pri licencii sa zadá **Počet inštalácií** (0 = bez obmedzenia). Inštalácia je
+jedna databáza WMS – nový počítač alebo vymazaná databáza je nová inštalácia.
+Nad počet sa licencia neaktivuje a zákazník dostane kontakt na predajcu.
+V detaile licencie: *Uvoľniť* (stará inštalácia príde o miesto a po 7 dňoch sa
+zastaví), *Povoliť*, *Vymazať* (zo zoznamu). Úplný reset vo WMS miesto uvoľní sám.
+Počet sa overuje online – inštalácia bez internetu sa započíta, až keď sa ozve.
+
+## Aktualizácia z GitHubu
+
+*Nastavenia → Aktualizácia portálu*. Berie sa len priečinok `portal/` a ponúkne
+sa, len keď je vyššie číslo v `portal/VERSION` – pri každej zmene portálu ho
+zvýšte. `config.php` a `storage/` sa neprepisujú, pôvodné súbory sa zálohujú do
+`storage/backups`. Samočinná aktualizácia (raz za deň) je predvolene vypnutá:
+kto vie zapisovať do repozitára, menil by tým aj server so súkromným kľúčom.
+(Samočinná funguje len na PHP-FPM.)
+
+## Úplný reset
+
+*Nastavenia → Úplný reset portálu* zálohuje databázu, zmaže tabuľky a otvorí
+sprievodcu inštaláciou. Súkromný kľúč ostáva a číslovanie licencií pokračuje.
 
 ## Súkromný kľúč – dôležité
 
@@ -54,7 +76,7 @@ portálu, dátum vydania, verzia kódu. Moduly musia sedieť so zoznamom vo WMS
 
 `POST /api/checkin.php` (JSON) – volá ho WMS každú hodinu a pošle aj adresu, na ktorú mu portál môže zmenu licencie poslať hneď. Odpoveď je
 podpísaná súkromným kľúčom (falošný server licenciu nezruší ani nepridá)
-a obsahuje stav licencie (`active` / `revoked` / `unknown`), správu
+a obsahuje stav licencie (`active` / `revoked` / `install_limit` / `unknown`), správu
 a aktuálny licenčný kód.
 
 ## Bezpečnosť
@@ -68,7 +90,7 @@ a aktuálny licenčný kód.
   meno sa na 15 minút zablokuje (v databáze – zmazanie cookie nepomôže).
   Odhlásenie po 30 minútach nečinnosti, najneskôr po 12 hodinách; zmena
   hesla ukončí ostatné prihlásenia.
-- Prvého správcu založí len ten, kto pozná heslo k databáze portálu.
+- Inštaláciu dokončí len prehliadač, ktorý ju začal, alebo kto pozná heslo k databáze.
 - **Hlásenie inštalácie** dostane stav licencie a nový kód, len keď pošle
   platný (portálom podpísaný) kód tej istej licencie. Kto pozná len číslo
   licencie, nedostane nič a jeho „inštalácia" sa ukáže ako neznáma.

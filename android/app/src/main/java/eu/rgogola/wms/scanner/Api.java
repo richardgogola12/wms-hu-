@@ -77,6 +77,7 @@ final class Api {
                 c.setRequestMethod(method);
                 c.setRequestProperty("Accept", "application/json");
                 c.setRequestProperty("User-Agent", userAgent(prefs));
+                c.setRequestProperty("X-Beat", "5");      // znamenie každých 5 s – server nemusí čakať dlhšie
                 if (!token.isEmpty()) {
                     c.setRequestProperty("Authorization", "Bearer " + token);
                     c.setRequestProperty("X-Auth-Token", token);
@@ -123,7 +124,7 @@ final class Api {
                 }
             }
             final JSONObject out = res;
-            Log.add(action + " " + safe + " → " + (out.optBoolean("ok") ? "OK"
+            if (!("ping".equals(action) && out.optBoolean("ok"))) Log.add(action + " " + safe + " → " + (out.optBoolean("ok") ? "OK"
                     : out.optString("code", "chyba") + ": " + out.optString("error")) + " ("
                     + (System.currentTimeMillis() - t0) + " ms)");
             MAIN.post(() -> done.result(out));

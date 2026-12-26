@@ -102,6 +102,15 @@ if (is_file($CONFIG_FILE)) {
     }
 }
 if (!is_file($CONFIG_FILE) || $cfgBroken !== '') {
+    /* Po úplnom resete (aj s nastavením) pokračuje len prehliadač, ktorý ho spustil –
+       inak by si server mohol nainštalovať ktokoľvek, kto otvorí install.php. */
+    if (is_file($ROOT . '/storage/install.owner') && !inst_owner_ok($ROOT)) {
+        install_page('Inštalácia – overenie', function () {
+            echo '<div class="err">Inštaláciu dokončí len prehliadač, v ktorom sa začala.</div><p class="lead">Ak to už nejde, '
+               . 'zmažte na serveri súbor <b>storage/install.owner</b> a obnovte stránku.</p>';
+        });
+        exit;
+    }
     $isLocal = in_array(strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) ?? ''), ['localhost', '127.0.0.1', '::1'], true)
         || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', (string)($_SERVER['HTTP_HOST'] ?? ''));
     $pv = static fn(string $k, string $d = ''): string => is_string($_POST[$k] ?? null) ? trim((string)$_POST[$k]) : $d;
@@ -381,14 +390,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
             if ($f && (int)$f['error'] === UPLOAD_ERR_OK && (int)$f['size'] > 0) {
                 brand_logo_store((string)$f['tmp_name'], (int)$f['size']);
             }
+            $licRes = null;
             if (trim((string)($in['license'] ?? '')) !== '') {
-                License::install((string)$in['license']);
+                $licRes = License::install((string)$in['license']);
             }
             Audit::log('SYSTEM', 0, 'INSTALL', 'Inštalácia systému ' . app_version(), $companyId, $userId, $username);
             @file_put_contents($LOCK, date('c'));
             @unlink($ROOT . '/storage/install.owner');
-            install_page('Hotovo', function () {
-                echo '<div class="okb">Systém je nainštalovaný.</div><p class="lead">Inštalácia sa tým vypla. Prihláste sa účtom správcu.</p>'
+            install_page('Hotovo', function () use ($licRes) {
+                echo '<div class="okb">Systém je nainštalovaný.</div>'
+                   . ($licRes ? '<div class="' . ($licRes['ok'] ? 'okb' : 'err') . '">' . ih($licRes['message'])
+                        . ($licRes['ok'] ? '' : ' Systém zatiaľ beží v skúšobnom režime; kód potom zadáte v Správa systému → Licencia a značka.')
+                        . '</div>' : '') . '<p class="lead">Inštalácia sa tým vypla. Prihláste sa účtom správcu.</p>'
                    . '<p><a class="btn" href="login.php">Prihlásiť sa</a></p>'
                    . '<p class="lead" style="font-size:13px">Odporúčanie: na ostrom serveri nastavte v config.php adresu systému '
                    . '(base_url) a e-mail (SMTP).</p>';

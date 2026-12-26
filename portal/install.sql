@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   max_scanners   INT          NOT NULL DEFAULT 0,
   max_warehouses INT          NOT NULL DEFAULT 0,
   max_companies  INT          NOT NULL DEFAULT 1,
+  max_installs   INT          NOT NULL DEFAULT 1,   -- povolený počet inštalácií, 0 = bez obmedzenia
   valid_until    DATE             NULL,
   domain         VARCHAR(120) NOT NULL DEFAULT '',
   sold_at        DATE         NOT NULL,
@@ -62,10 +63,11 @@ CREATE TABLE IF NOT EXISTS licenses (
   CONSTRAINT fk_lic_cust FOREIGN KEY (customer_id) REFERENCES customers(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Inštalácie, ktoré sa nahlásili (jedna licencia môže bežať na viac miestach – to je varovanie)
+-- Inštalácie, ktoré sa nahlásili; koľko ich licencia dovolí, určuje licenses.max_installs
 CREATE TABLE IF NOT EXISTS installs (
   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
   license_id  INT UNSIGNED     NULL,
+  slot        VARCHAR(8)   NOT NULL DEFAULT '',    -- ok / over / off / gone (lib/app.php)
   lic_number  VARCHAR(20)  NOT NULL DEFAULT '',
   install_id  VARCHAR(40)  NOT NULL,
   host        VARCHAR(190) NOT NULL DEFAULT '',

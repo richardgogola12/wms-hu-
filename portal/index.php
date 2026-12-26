@@ -12,45 +12,13 @@ $p = (string)($_GET['p'] ?? 'dash');
 /* ------------------------------ prvé spustenie ------------------------------ */
 try {
     $admins = (int)qval('SELECT COUNT(*) FROM admins', [], 0);
-} catch (Throwable $e) {
-    page('Licenčný portál', function () use ($e) {
-        echo '<div class="err">Databáza portálu nie je pripravená: ' . h($e->getMessage())
-           . '<br>Spustite <code>install.sql</code> v databáze z config.php.</div>';
-    }, false);
-    exit;
+} catch (Throwable) {
+    $admins = 0;
 }
 if ($admins === 0) {
-    $err = '';
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        csrf_check();
-        $u = trim((string)($_POST['username'] ?? ''));
-        $pw = (string)($_POST['password'] ?? '');
-        $dbpw = (string)($_POST['dbpass'] ?? '');
-        usleep(500000);
-        /* prvého správcu založí len ten, kto pozná heslo k databáze portálu (je v config.php) */
-        if ($dbpw === '' || !hash_equals((string)pcfg('db.pass', ''), $dbpw)) {
-            $err = 'Heslo k databáze nesedí.';
-        } elseif (!preg_match('/^[A-Za-z0-9._-]{3,60}$/', $u) || strlen($pw) < 12) {
-            $err = 'Meno 3–60 znakov (písmená, čísla, . _ -), heslo aspoň 12 znakov.';
-        } else {
-            qins('admins', ['username' => $u, 'full_name' => trim((string)($_POST['full_name'] ?? '')),
-                            'password_hash' => password_hash($pw, PASSWORD_DEFAULT)]);
-            flash('ok', 'Správca je založený, prihláste sa.');
-            go('index.php');
-        }
-    }
-    page('Prvé spustenie', function () use ($err) {
-        if ($err) {
-            echo '<div class="err">' . h($err) . '</div>';
-        }
-        echo '<p class="lead">Založte prvého správcu portálu.</p><form method="post" class="narrow">' . csrf()
-           . '<label>Meno a priezvisko<input name="full_name"></label><label>Prihlasovacie meno<input name="username" required></label>'
-           . '<label>Heslo (aspoň 12 znakov)<input name="password" type="password" required autocomplete="new-password"></label>'
-           . '<label>Heslo k databáze portálu (z config.php – overenie, že portál zakladáte vy)<input name="dbpass" type="password" required autocomplete="off"></label>'
-           . '<button>Založiť</button></form>';
-    }, false);
-    exit;
+    go('install.php');       // bez databázy, tabuliek alebo správcu
 }
+portal_upgrade();
 
 /* ------------------------------ prihlásenie ------------------------------ */
 if ($p === 'logout' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -153,6 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'customer_id' => (int)$cust['id'], 'modules' => json_encode(array_values(array_unique(array_merge(['CORE'], $mods)))),
             'max_users' => max(0, (int)($_POST['max_users'] ?? 0)), 'max_scanners' => max(0, (int)($_POST['max_scanners'] ?? 0)),
             'max_warehouses' => max(0, (int)($_POST['max_warehouses'] ?? 0)), 'max_companies' => max(0, (int)($_POST['max_companies'] ?? 1)),
+            'max_installs' => max(0, (int)($_POST['max_installs'] ?? 1)),
             'valid_until' => $until ?: null, 'domain' => strtolower(trim((string)($_POST['domain'] ?? ''))),
             'sold_at' => (string)($_POST['sold_at'] ?? date('Y-m-d')) ?: date('Y-m-d'),
             'price' => (float)str_replace([' ', ','], ['', '.'], (string)($_POST['price'] ?? '0')),
@@ -189,6 +158,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
         flash('ok', push_summary(push_license($id)));
         go('index.php?p=lic&id=' . $id);
+    }
+
+    /* správa inštalácií licencie */
+    if (in_array($act, ['slot_free', 'slot_allow', 'slot_delete'], true)) {
+        $i = qone('SELECT i.*, l.number FROM installs i JOIN licenses l ON l.id = i.license_id WHERE i.id = :i', ['i' => (int)($_POST['inst'] ?? 0)]);
+        if (!$i) {
+            go('index.php');
+        }
+        $lid = (int)$i['license_id'];
+        $name = $i['host'] . ' (' . substr((string)$i['install_id'], 0, 8) . ')';
+        if ($act === 'slot_delete') {
+            q('DELETE FROM installs WHERE id = :i', ['i' => (int)$i['id']]);
+            flash('ok', 'Inštalácia ' . $name . ' je vymazaná zo zoznamu, miesto je voľné. Ak ešte beží, pri hlásení sa ukáže ako nová.');
+        } elseif ($act === 'slot_free') {
+            q("UPDATE installs SET slot = 'off' WHERE id = :i", ['i' => (int)$i['id']]);
+            flash('ok', 'Inštalácia ' . $name . ' je uvoľnená – jej miesto môže použiť nová. Ak ešte beží, po 7 dňoch sa zastaví. ' . push_summary(push_license($lid)));
+        } else {
+            q("UPDATE installs SET slot = '' WHERE id = :i", ['i' => (int)$i['id']]);
+            $ok = assign_slot($lid, (int)$i['id']) === 'ok';
+            flash($ok ? 'ok' : 'err', $ok ? 'Inštalácia ' . $name . ' je povolená. ' . push_summary(push_license($lid))
+                : 'Počet inštalácií je vyčerpaný – najprv uvoľnite inú, alebo licencii zvýšte počet (Zmeniť / obnoviť).');
+        }
+        plog(strtoupper($act), $i['number'] . ' – ' . $name);
+        go('index.php?p=lic&id=' . $lid);
+    }
+
+    if ($act === 'update') {
+        $r = PortalUpdater::remote();
+        $res = !$r['ok'] ? $r : (empty($r['newer']) ? ['ok' => true, 'message' => 'Portál je aktuálny (' . PortalUpdater::version() . ').']
+                                                    : PortalUpdater::install((string)$r['sha']));
+        plog('UPDATE', $res['message']);
+        flash($res['ok'] ? 'ok' : 'err', $res['message']);
+        go('index.php?p=settings');
+    }
+    if ($act === 'auto_update') {
+        setting_set('auto_update', !empty($_POST['on']) ? '1' : '');
+        plog('SETTINGS', 'Samočinná aktualizácia: ' . (!empty($_POST['on']) ? 'zapnutá' : 'vypnutá'));
+        flash('ok', 'Uložené.');
+        go('index.php?p=settings');
+    }
+
+    if ($act === 'factory') {
+        usleep(400000);
+        if (mb_strtoupper(trim((string)($_POST['word'] ?? ''))) !== PortalReset::WORD) {
+            flash('err', 'Na potvrdenie opíšte presne ' . PortalReset::WORD . '. Nič sa nezmazalo.');
+        } elseif (!password_verify((string)($_POST['password'] ?? ''), (string)$adm['password_hash'])) {
+            plog('RESET_DENIED', 'nesprávne heslo');
+            flash('err', 'Heslo nesedí. Nič sa nezmazalo.');
+        } else {
+            try {
+                PortalReset::run(!empty($_POST['drop_config']));
+                $_SESSION = [];
+                session_destroy();
+                go('install.php');
+            } catch (Throwable $e) {
+                flash('err', 'Reset sa nedokončil: ' . $e->getMessage());
+            }
+        }
+        go('index.php?p=settings');
     }
 
     if ($act === 'revoke' || $act === 'restore') {
@@ -250,7 +278,8 @@ switch ($p) {
     /* ------------------------------ prehľad ------------------------------ */
     case 'dash':
         $rows = qall('SELECT l.*, c.name AS cust_name,
-                             (SELECT COUNT(*) FROM installs i WHERE i.license_id = l.id) AS inst,
+                             (SELECT COUNT(*) FROM installs i WHERE i.license_id = l.id AND i.slot = \'ok\') AS inst,
+                             (SELECT COUNT(*) FROM installs i WHERE i.license_id = l.id AND i.slot = \'over\') AS inst_over,
                              (SELECT MAX(last_seen) FROM installs i WHERE i.license_id = l.id) AS seen,
                              (SELECT usage_json FROM installs i WHERE i.license_id = l.id ORDER BY last_seen DESC LIMIT 1) AS usage_json
                         FROM licenses l JOIN customers c ON c.id = l.customer_id ORDER BY l.number DESC');
@@ -268,8 +297,11 @@ switch ($p) {
             foreach ($rows as $r) {
                 $st = lic_status_label($r);
                 $flags = [];
-                if ((int)$r['inst'] > 1) {
-                    $flags[] = 'viac inštalácií';
+                if ((int)$r['inst_over'] > 0) {
+                    $flags[] = 'odmietnuté: ' . (int)$r['inst_over'];
+                }
+                if ((int)$r['max_installs'] > 0 && (int)$r['inst'] > (int)$r['max_installs']) {
+                    $flags[] = 'viac, než dovoľuje';
                 }
                 if ($r['seen'] && strtotime((string)$r['seen']) < time() - 30 * 86400) {
                     $flags[] = 'nehlási sa 30 dní';
@@ -283,7 +315,7 @@ switch ($p) {
                    . '<td>' . h($r['cust_name']) . '</td><td class="small">' . h(implode(', ', array_map(static fn($m) => MODULES[$m][0] ?? $m, $mods)) ?: 'len Základ') . '</td>'
                    . '<td>' . ($r['valid_until'] ? fmt_d($r['valid_until']) : 'trvalá') . '</td>'
                    . '<td><span class="st ' . ($st === 'Aktívna' ? 'ok' : 'bad') . '">' . h($st) . '</span></td>'
-                   . '<td>' . (int)$r['inst'] . ($flags ? ' <span class="bad small">' . h(implode(', ', $flags)) . '</span>' : '') . '</td>'
+                   . '<td>' . (int)$r['inst'] . ' / ' . ((int)$r['max_installs'] ?: '∞') . ($flags ? ' <span class="bad small">' . h(implode(', ', $flags)) . '</span>' : '') . '</td>'
                    . '<td class="small">' . $usageText($r['usage_json'], $r) . '</td>'
                    . '<td class="small">' . h($r['seen'] ? date('d.m.Y H:i', strtotime((string)$r['seen'])) : '—') . '</td></tr>';
             }
@@ -350,7 +382,7 @@ switch ($p) {
         $l = $id ? qone('SELECT * FROM licenses WHERE id = :i', ['i' => $id]) : null;
         $l = $l ?: ['id' => 0, 'number' => '', 'customer_id' => (int)($_GET['c'] ?? 0),
                     'modules' => json_encode(['CORE', 'SCANNER', 'INVENTORY']), 'max_users' => 5, 'max_scanners' => 3,
-                    'max_warehouses' => 1, 'max_companies' => 1, 'valid_until' => '', 'domain' => '', 'sold_at' => date('Y-m-d'),
+                    'max_warehouses' => 1, 'max_companies' => 1, 'max_installs' => 1, 'valid_until' => '', 'domain' => '', 'sold_at' => date('Y-m-d'),
                     'price' => '0', 'currency' => 'EUR', 'note' => ''];
         $custs = qall('SELECT id, name, ico FROM customers ORDER BY name');
         page($id ? 'Zmena licencie ' . $l['number'] : 'Nová licencia', function () use ($l, $custs) {
@@ -375,7 +407,9 @@ switch ($p) {
                . '<label>Súčasne prihlásení (počítač)<input type="number" min="0" name="max_users" value="' . (int)$l['max_users'] . '"></label>'
                . '<label>Súčasne v skeneri<input type="number" min="0" name="max_scanners" value="' . (int)$l['max_scanners'] . '"></label>'
                . '<label>Sklady<input type="number" min="0" name="max_warehouses" value="' . (int)$l['max_warehouses'] . '"></label>'
-               . '<label>Spoločnosti<input type="number" min="0" name="max_companies" value="' . (int)$l['max_companies'] . '"></label></div>'
+               . '<label>Spoločnosti<input type="number" min="0" name="max_companies" value="' . (int)$l['max_companies'] . '"></label>'
+               . '<label>Počet inštalácií<input type="number" min="0" name="max_installs" value="' . (int)$l['max_installs'] . '"></label></div>'
+               . '<p class="muted small">Inštalácia = jedna databáza systému. Nový počítač alebo vymazaná databáza je nová inštalácia; starú uvoľníte v detaile licencie.</p>'
                . '<h2>Platnosť a predaj</h2><div class="g4">'
                . '<label>Platí do (prázdne = trvalá)<input type="date" name="valid_until" value="' . h((string)$l['valid_until']) . '"></label>'
                . '<label>Doména (nepovinné)<input name="domain" value="' . h($l['domain']) . '" placeholder="wms.zakaznik.sk"></label>'
@@ -406,6 +440,8 @@ switch ($p) {
                . '<tr><td>Doména</td><td>' . h($l['domain'] ?: 'akákoľvek') . '</td></tr>'
                . '<tr><td>Limity</td><td>používatelia ' . ((int)$l['max_users'] ?: '∞') . ', skenery ' . ((int)$l['max_scanners'] ?: '∞')
                . ', sklady ' . ((int)$l['max_warehouses'] ?: '∞') . ', spoločnosti ' . ((int)$l['max_companies'] ?: '∞') . '</td></tr>'
+               . '<tr><td>Inštalácie</td><td><b>' . count(array_filter($inst, static fn($i) => $i['slot'] === 'ok')) . '</b> z '
+               . ((int)$l['max_installs'] ?: '∞') . ' povolených</td></tr>'
                . '<tr><td>Predaj</td><td>' . fmt_d($l['sold_at']) . ', ' . number_format((float)$l['price'], 2, ',', ' ') . ' ' . h($l['currency']) . '</td></tr>'
                . '<tr><td>Verzia kódu</td><td>' . (int)$l['revision'] . ' (' . h(date('d.m.Y H:i', strtotime((string)$l['updated_at']))) . ')</td></tr>'
                . '</table></div><div><b>Moduly</b><ul>';
@@ -427,18 +463,25 @@ switch ($p) {
             if (!$inst) {
                 echo '<p class="muted">Žiadna inštalácia sa zatiaľ nenahlásila (licencia nebola aktivovaná, alebo server nemá prístup na internet).</p>';
             } else {
-                if (count($inst) > 1) {
-                    echo '<div class="err">Licencia beží na ' . count($inst) . ' inštaláciách – overte, či je to v poriadku.</div>';
+                if (array_filter($inst, static fn($i) => $i['slot'] === 'over')) {
+                    echo '<div class="err">Niekto sa pokúsil licenciu použiť na ďalšej inštalácii a počet je vyčerpaný. '
+                       . 'Ak je to v poriadku (nový počítač), uvoľnite starú inštaláciu a novú povoľte, alebo zvýšte počet.</div>';
                 }
                 echo '<form method="post" style="margin:0 0 8px">' . csrf() . '<input type="hidden" name="act" value="push">'
                    . '<input type="hidden" name="id" value="' . (int)$l['id'] . '"><button class="sec">Poslať licenciu inštaláciám hneď</button>'
                    . ' <span class="muted small">Zmena licencie sa posiela automaticky pri uložení; inštalácie sa okrem toho hlásia každú hodinu.</span></form>';
-                echo '<table><thead><tr><th>Doména</th><th>Názov systému</th><th>Verzia</th><th>Využitie</th><th>Hlásení</th><th>Prvé</th><th>Posledné</th><th>Posledné odoslanie</th></tr></thead><tbody>';
+                echo '<table><thead><tr><th>Doména</th><th>Názov systému</th><th>Verzia</th><th>Využitie</th><th>Hlásení</th><th>Prvé</th><th>Posledné</th><th>Miesto v licencii</th></tr></thead><tbody>';
                 foreach ($inst as $i) {
                     echo '<tr><td>' . h($i['host']) . '<div class="muted small">' . h($i['install_id']) . '</div></td><td>' . h($i['brand'])
                        . '</td><td>' . h($i['version']) . '</td><td class="small">' . $usageText($i['usage_json'], $l) . '</td><td>'
                        . (int)$i['checkins'] . '</td><td class="small">' . h(date('d.m.Y', strtotime((string)$i['first_seen'])))
-                       . '</td><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$i['last_seen']))) . '</td></tr>';
+                       . '</td><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$i['last_seen'])))
+                       . '<div class="muted">' . h((string)$i['push_result']) . '</div></td><td><span class="st ' . ($i['slot'] === 'ok' ? 'ok' : 'bad') . '">'
+                       . h(SLOT_LABELS[$i['slot']] ?? 'čaká na hlásenie') . '</span><form method="post">' . csrf()
+                       . '<input type="hidden" name="inst" value="' . (int)$i['id'] . '">'
+                       . ($i['slot'] === 'ok' ? '<button class="sec" name="act" value="slot_free" onclick="return confirm(\'Uvoľniť miesto tejto inštalácie? Ak ešte beží, po 7 dňoch sa zastaví.\')">Uvoľniť</button> '
+                                              : '<button class="sec" name="act" value="slot_allow">Povoliť</button> ')
+                       . '<button class="sec" name="act" value="slot_delete" onclick="return confirm(\'Vymazať inštaláciu zo zoznamu?\')">Vymazať</button></form></td></tr>';
                 }
                 echo '</tbody></table>';
             }
@@ -483,6 +526,26 @@ switch ($p) {
                       : '<span class="st bad">NEZHODUJE sa so systémom WMS (' . h(WMS_KEY_FINGERPRINT) . ') – vydané kódy WMS odmietne. '
                         . 'Nahrajte do portálu správny súkromný kľúč.</span>') . '</p>' : '')
                . '<p class="muted small">Adresa portálu v licenciách: <b>' . h((string)pcfg('portal_url', '')) . '</b></p>';
+            $r = isset($_GET['check']) ? PortalUpdater::remote() : null;
+            echo '<h2>Aktualizácia portálu</h2><p>Nainštalovaná verzia: <b>' . h(PortalUpdater::version()) . '</b>'
+               . ($r ? ' · ' . ($r['ok'] ? 'na GitHube: <b>' . h($r['version']) . '</b> – ' . ($r['newer'] ? '<span class="st bad">je novšia</span>' : '<span class="st ok">máte najnovšiu</span>')
+                                         : '<span class="bad">' . h($r['message']) . '</span>') : '') . '</p>'
+               . ($r && $r['ok'] && $r['newer']
+                    ? '<form method="post">' . csrf() . '<input type="hidden" name="act" value="update"><button>Aktualizovať na ' . h($r['version']) . '</button></form>'
+                    : '<a class="btn sec" href="index.php?p=settings&check=1">Skontrolovať aktualizáciu</a>')
+               . '<form method="post">' . csrf() . '<input type="hidden" name="act" value="auto_update"><label style="display:flex;gap:8px;align-items:center;font-size:14px">'
+               . '<input type="checkbox" name="on" value="1" style="width:auto;margin:0"' . (setting('auto_update') === '1' ? ' checked' : '')
+               . '> Aktualizovať samo (raz za deň)</label><button class="sec">Uložiť</button></form>'
+               . '<p class="muted small">Berie sa len priečinok portal/ z repozitára. Nastavenie, databáza a súkromný kľúč ostávajú, pôvodné súbory sa zálohujú. '
+               . 'Pri samočinnej aktualizácii platí: kto vie zapisovať do repozitára, mení aj tento portál.</p>';
+            echo '<h2>Úplný reset portálu</h2><div class="note">Zmaže <b>všetkých zákazníkov, licencie, inštalácie aj správcov</b> a otvorí sprievodcu inštaláciou. '
+               . 'Predtým sa databáza zálohuje do storage/backups. Súkromný kľúč ostáva a číslovanie licencií pokračuje. '
+               . 'Už vydané licencie u zákazníkov fungujú ďalej, ale portál ich nebude poznať.</div>'
+               . '<form method="post" class="narrow">' . csrf() . '<input type="hidden" name="act" value="factory">'
+               . '<label>Opíšte ' . h(PortalReset::WORD) . '<input name="word" required autocomplete="off"></label>'
+               . '<label>Vaše heslo<input name="password" type="password" required autocomplete="current-password"></label>'
+               . '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="drop_config" value="1" style="width:auto;margin:0"> Začať aj s nastavením databázy (config.php)</label>'
+               . '<button class="danger" onclick="return confirm(\'Naozaj zmazať celý portál?\')">Zmazať všetko a začať odznova</button></form>';
             echo '<h2>Posledné akcie</h2><table><tbody>';
             foreach (qall('SELECT l.*, a.username FROM log l LEFT JOIN admins a ON a.id = l.admin_id ORDER BY l.id DESC LIMIT 30') as $r) {
                 echo '<tr><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$r['created_at']))) . '</td><td>' . h($r['username'])

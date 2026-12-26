@@ -37,15 +37,7 @@
 <script src="<?= asset('assets/js/grid.js') ?>"></script>
 <script src="<?= asset('assets/js/search.js') ?>"></script>
 <?= Legal::banner() ?>
-<script>
-/* Znamenie „stránka je otvorená" každú minútu – drží miesto v licencii.
-   Po zatvorení prehliadača sa miesto uvoľní do 3 minút. Nečinnosť nepredlžuje. */
-(function () {
-  if (window.hxPing) { return; }
-  window.hxPing = setInterval(function () {
-    fetch('index.php?p=api&act=ping', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {});
-  }, 60000);
-}());
-</script>
+<script src="<?= asset('assets/js/presence.js') ?>" data-ping="index.php?p=api&amp;act=ping" data-every="15"
+        <?= !empty($WATCH_SESSIONS) ? 'data-watch="index.php?p=api&amp;act=seats"' : '' ?>></script>
 </body>
 </html>

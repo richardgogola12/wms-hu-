@@ -142,6 +142,8 @@
     var url = API + '?a=' + encodeURIComponent(action);
     var opt = { method: method, credentials: 'same-origin', headers: { Accept: 'application/json' } };
     var tok = P.get('token', '');
+    opt.headers['X-Beat'] = '5';          // posielame znamenie každých 5 s – server nemusí čakať dlhšie
+    if (action === 'leave' || action === 'hide') { opt.keepalive = true; }
     if (tok) { opt.headers.Authorization = 'Bearer ' + tok; opt.headers['X-Auth-Token'] = tok; }
     if (P.get('cid', 0)) { opt.headers['X-Company'] = String(P.get('cid', 0)); }
     if (P.get('wid', 0)) { opt.headers['X-Warehouse'] = String(P.get('wid', 0)); }
@@ -161,7 +163,7 @@
         try { j = JSON.parse(t); } catch (e) {
           j = { ok: false, code: 'server', error: 'Server odpovedal neočakávane (' + r.status + ').' };
         }
-        LOG.add(action + ' ' + safe + ' → ' + (j.ok ? 'OK' : (j.code || 'chyba') + ': ' + (j.error || '')) + ' (' + (Date.now() - t0) + ' ms)');
+        if (!(j.ok && action === 'ping')) { LOG.add(action + ' ' + safe + ' → ' + (j.ok ? 'OK' : (j.code || 'chyba') + ': ' + (j.error || '')) + ' (' + (Date.now() - t0) + ' ms)'); }
         return j;
       });
     }).catch(function () {
@@ -208,6 +210,13 @@
     s.lastCode = '';
     s.lastAt = 0;
   }
+  /* server prihlásenie ukončil (odhlásil správca, zmena hesla, obsadená licencia) */
+  function loggedOut(msg) {
+    P.set('token', '');
+    stack = [];
+    while (dlgOpen) { var n = dlgOpen; closeTopDialog(); if (dlgOpen >= n) { break; } }
+    setScreen(new LoginScreen(msg || 'Prihláste sa znova.'), true);
+  }
   Screen.prototype = {
     setTitles: function (t, sub) { this.titleEl.textContent = t; this.subEl.textContent = sub || ''; },
     /* hlásenie dole */
@@ -239,12 +248,7 @@
         running = Math.max(0, running - 1);
         if (running === 0) { s.busyEl.className = 'sk-busy'; }
         if (s !== cur) { return; }
-        if (!r.ok && r.code === 'auth' && action !== 'login') {
-          P.set('token', '');
-          stack = [];
-          setScreen(new LoginScreen(r.error || 'Prihláste sa znova.'), true);
-          return;
-        }
+        if (!r.ok && r.code === 'auth' && action !== 'login') { loggedOut(r.error); return; }
         /* licencia, zariadenie, sklad, právo – vždy s presným nadpisom zo servera */
         if (!r.ok && (r.code === 'device' || r.code === 'license' || r.code === 'warehouse' || r.code === 'right')) {
           beep('err');
@@ -2447,11 +2451,31 @@
   } else {
     setScreen(new LoginScreen(), true);
   }
-  /* znamenie „skener je otvorený" každú minútu – drží miesto v licencii; po zatvorení
-     sa miesto uvoľní do 3 minút, po 30 minútach sa skener odhlási */
-  setInterval(function () {
-    if (P.get('token', '') && document.visibilityState !== 'hidden') { request('ping', 'GET', {}).catch(function () {}); }
-  }, 60000);
+  /* Znamenie „skener je otvorený" každých 5 sekúnd: drží miesto v licencii a zároveň
+     sa skener hneď dozvie, že ho správca odhlásil. Zatvorenie stránky miesto uvoľní. */
+  var beating = false, leaving = false;      // pri zatváraní príde aj „na pozadí“ – to už neposielať
+  function beat() {
+    var tok = P.get('token', '');
+    if (!tok || beating) { return; }
+    beating = true;
+    request('ping', 'GET', {}).then(function (r) {
+      beating = false;
+      if (!r.ok && r.code === 'auth' && P.get('token', '') === tok) { loggedOut(r.error); }
+    });
+  }
+  function isHidden() { return document.visibilityState === 'hidden'; }
+  setInterval(function () { if (!isHidden()) { beat(); } }, 5000);
+  document.addEventListener('visibilitychange', function () {
+    if (leaving || !P.get('token', '')) { return; }
+    if (isHidden()) { request('hide', 'GET', {}); } else { beat(); }
+  });
+  var tabs = null;
+  try { tabs = new window.BroadcastChannel('wms-skener'); tabs.onmessage = function () { setTimeout(beat, 1500); }; } catch (e) { /* starší prehliadač */ }
+  window.addEventListener('pagehide', function () {
+    leaving = true;
+    if (P.get('token', '')) { request('leave', 'GET', {}); if (tabs) { tabs.postMessage('bye'); } }
+  });
+  window.addEventListener('pageshow', function (e) { leaving = false; if (e.persisted) { beat(); } });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* bez offline vzhľadu */ });
   }

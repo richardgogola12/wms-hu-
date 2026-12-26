@@ -584,13 +584,16 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
   `kind`         VARCHAR(10)  NOT NULL DEFAULT 'PC',      -- PC / TERMINAL
   `ip_address`   VARCHAR(45)  NOT NULL DEFAULT '',
   `user_agent`   VARCHAR(255) NOT NULL DEFAULT '',
+  `device_uid`   CHAR(32)     NOT NULL DEFAULT '',        -- skener (scanner_devices.device_uid)
   `created_at`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `seat_until`   DATETIME         NULL DEFAULT NULL,      -- dokedy drží miesto v licencii
   `revoked_at`   DATETIME         NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_usess_key` (`key_hash`),
   KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`),
   KEY `idx_usess_seen` (`last_seen_at`),
+  KEY `idx_usess_seat` (`kind`,`seat_until`),
   CONSTRAINT `fk_usess_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1809,12 +1812,15 @@ CALL wms_add_column('user_sessions', 'ip_address', '`ip_address` VARCHAR(45)  NO
 CALL wms_set_column('user_sessions', 'ip_address', 'VARCHAR(45)', 'VARCHAR(45)  NOT NULL DEFAULT ''''');
 CALL wms_add_column('user_sessions', 'user_agent', '`user_agent` VARCHAR(255) NOT NULL DEFAULT '''' AFTER `ip_address`');
 CALL wms_set_column('user_sessions', 'user_agent', 'VARCHAR(255)', 'VARCHAR(255) NOT NULL DEFAULT ''''');
-CALL wms_add_column('user_sessions', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `user_agent`');
+CALL wms_add_column('user_sessions', 'device_uid', '`device_uid` CHAR(32)     NOT NULL DEFAULT '''' AFTER `user_agent`');
+CALL wms_add_column('user_sessions', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `device_uid`');
 CALL wms_add_column('user_sessions', 'last_seen_at', '`last_seen_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `created_at`');
-CALL wms_add_column('user_sessions', 'revoked_at', '`revoked_at` DATETIME         NULL DEFAULT NULL AFTER `last_seen_at`');
+CALL wms_add_column('user_sessions', 'seat_until', '`seat_until` DATETIME         NULL DEFAULT NULL AFTER `last_seen_at`');
+CALL wms_add_column('user_sessions', 'revoked_at', '`revoked_at` DATETIME         NULL DEFAULT NULL AFTER `seat_until`');
 CALL wms_add_index('user_sessions', 'uq_usess_key', 'UNIQUE KEY `uq_usess_key` (`key_hash`)');
 CALL wms_add_index('user_sessions', 'idx_usess_user', 'KEY `idx_usess_user` (`user_id`,`revoked_at`,`last_seen_at`)');
 CALL wms_add_index('user_sessions', 'idx_usess_seen', 'KEY `idx_usess_seen` (`last_seen_at`)');
+CALL wms_add_index('user_sessions', 'idx_usess_seat', 'KEY `idx_usess_seat` (`kind`,`seat_until`)');
 CALL wms_add_fk('user_sessions', 'fk_usess_user', 'FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE');
 
 -- scanner_devices

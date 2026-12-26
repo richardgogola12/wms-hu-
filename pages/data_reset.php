@@ -22,6 +22,31 @@ foreach ($whs as $w) {
     }
 }
 
+/* úplný reset – len správca systému, s heslom a opísaním textu */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'factory') {
+    csrf_verify();
+    if (!Auth::isSuperadmin()) {
+        flash('danger', 'Úplný reset môže spustiť len správca systému.');
+    } elseif (mb_strtoupper(trim(post_str('word'))) !== FactoryReset::WORD) {
+        flash('danger', 'Na potvrdenie opíšte presne <b>' . FactoryReset::WORD . '</b>. Nič sa nezmazalo.');
+    } elseif (!password_verify((string)($_POST['password'] ?? ''),
+                               (string)DB::val('SELECT password_hash FROM users WHERE id = :i', ['i' => Auth::id()], ''))) {
+        usleep(700000);
+        Audit::log('SYSTEM', 0, 'FACTORY_RESET', 'Úplný reset odmietnutý – nesprávne heslo');
+        flash('danger', 'Heslo nesedí. Nič sa nezmazalo.');
+    } else {
+        $res = FactoryReset::run(post_str('drop_config') === '1');
+        if ($res['ok']) {
+            $_SESSION = [];
+            session_destroy();
+            header('Location: install.php');
+            exit;
+        }
+        die('<meta charset="utf-8"><div style="font-family:sans-serif;padding:30px">' . h($res['message']) . '</div>');
+    }
+    redirect(url('data_reset') . '#factory');
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'run') {
     csrf_verify();
     $wid = post_int('w');
@@ -160,6 +185,33 @@ include __DIR__ . '/../views/header.php';
 </script>
 <?php else: ?>
   <div class="hx-panel"><div class="hx-panel-body text-muted">Spoločnosť nemá žiadny sklad.</div></div>
+<?php endif; ?>
+
+<?php if (Auth::isSuperadmin()): ?>
+<form method="post" class="hx-panel mt-3" id="factory" style="border:2px solid var(--bad)">
+  <?= csrf_field() ?>
+  <input type="hidden" name="act" value="factory">
+  <div class="hx-panel-head"><i class="fa-solid fa-bomb"></i> <b>Úplný reset systému</b>
+    <span class="badge text-bg-danger ms-2">zmaže všetko</span></div>
+  <div class="hx-panel-body">
+    <p>Zmaže <b>všetky tabuľky systému</b> z databázy – všetky spoločnosti, sklady, doklady, tovar aj používateľov – a otvorí
+      sprievodcu inštaláciou, ktorý systém nainštaluje odznova do tej istej databázy. Predtým sa uloží záloha databázy
+      do <code>storage/backups</code>. Miesto inštalácie v licencii sa uvoľní (ak je licenčný portál dostupný).</p>
+    <div class="row g-2" style="max-width:640px">
+      <div class="col-md-6"><label class="form-label">Opíšte <b><?= FactoryReset::WORD ?></b></label>
+        <input type="text" name="word" class="form-control" autocomplete="off" required></div>
+      <div class="col-md-6"><label class="form-label">Vaše heslo</label>
+        <input type="password" name="password" class="form-control" autocomplete="current-password" required></div>
+    </div>
+    <label class="d-flex gap-2 align-items-center mt-3" style="cursor:pointer">
+      <input type="checkbox" class="form-check-input" name="drop_config" value="1">
+      <span>Začať aj s nastavením databázy (<code>config.php</code> sa odloží k zálohám a sprievodca sa spýta na všetko)</span>
+    </label>
+    <button class="hx-btn hx-btn-danger mt-3" style="background:var(--bad);color:#fff!important;border-color:var(--bad)!important"
+            onclick="return confirm('Naozaj zmazať celý systém a nainštalovať ho odznova?')">
+      <i class="fa-solid fa-bomb"></i> Zmazať všetko a začať odznova</button>
+  </div>
+</form>
 <?php endif; ?>
 
 <?php include __DIR__ . '/../views/footer.php'; ?>

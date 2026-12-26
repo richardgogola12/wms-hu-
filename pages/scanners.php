@@ -29,9 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               ['m' => $val, 'w' => $wid, 'c' => $cid]);
         Audit::log('WAREHOUSE', $wid, 'SCAN_LIMIT', 'Limit skenerov: ' . ($val === null ? 'bez obmedzenia' : $val));
         flash('success', 'Limit skenerov bol uložený.');
-    } elseif (in_array($act, ['rename', 'block', 'unblock', 'remove'], true)) {
+    } elseif (in_array($act, ['rename', 'block', 'unblock', 'remove', 'logout'], true)) {
         $id  = post_int('id');
-        $dev = DB::one('SELECT id, name, warehouse_id FROM scanner_devices WHERE id = :i AND company_id = :c',
+        $dev = DB::one('SELECT id, name, warehouse_id, device_uid FROM scanner_devices WHERE id = :i AND company_id = :c',
                        ['i' => $id, 'c' => $cid]);
         if (!$dev) {
             flash('danger', 'Zariadenie sa nenašlo.');
@@ -41,14 +41,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 DB::q('UPDATE scanner_devices SET name = :n WHERE id = :i', ['n' => $name, 'i' => $id]);
                 flash('success', 'Zariadenie bolo premenované.');
             }
+        } elseif ($act === 'logout') {
+            $n = Sessions::revokeDevice((string)$dev['device_uid']);
+            Audit::log('SCANNER', $id, 'LOGOUT', 'Správca odhlásil skener ' . $dev['name']);
+            flash($n ? 'success' : 'info', $n
+                ? 'Skener „' . h((string)$dev['name']) . '“ je odhlásený a miesto v licencii je voľné. Na skeneri sa do 5 sekúnd ukáže prihlásenie.'
+                : 'Na skeneri „' . h((string)$dev['name']) . '“ nie je nikto prihlásený.');
         } elseif ($act === 'remove') {
+            Sessions::revokeDevice((string)$dev['device_uid']);      // inak by sa pri ďalšom skene hneď zaregistroval znova
             DB::q('DELETE FROM scanner_devices WHERE id = :i', ['i' => $id]);
             Audit::log('SCANNER', $id, 'REMOVE', 'Odstránený skener ' . $dev['name']);
-            flash('success', 'Zariadenie „' . h((string)$dev['name']) . '“ bolo odstránené – miesto na sklade je voľné.');
+            flash('success', 'Zariadenie „' . h((string)$dev['name']) . '“ bolo odhlásené a odstránené – miesto na sklade je voľné.');
         } else {
+            if ($act === 'block') {
+                Sessions::revokeDevice((string)$dev['device_uid']);
+            }
             DB::q('UPDATE scanner_devices SET is_blocked = :b WHERE id = :i', ['b' => $act === 'block' ? 1 : 0, 'i' => $id]);
             Audit::log('SCANNER', $id, strtoupper($act), ($act === 'block' ? 'Zablokovaný' : 'Odblokovaný') . ' skener ' . $dev['name']);
-            flash('success', $act === 'block' ? 'Zariadenie bolo zablokované.' : 'Zariadenie bolo odblokované.');
+            flash('success', $act === 'block' ? 'Zariadenie bolo odhlásené a zablokované.' : 'Zariadenie bolo odblokované.');
         }
     }
     redirect(url('scanners'));
@@ -90,7 +100,9 @@ foreach (Scanners::devices($cid) as $d) {
     $devs[(int)$d['warehouse_id']][] = $d;
 }
 $apk = AppRelease::latest();
+$on  = Sessions::onDevices();       /* kto je na ktorom skeneri prihlásený */
 
+$WATCH_SESSIONS = true;      /* stránka sa po prihlásení či odhlásení sama obnoví */
 $PAGE_TITLE    = 'Skenery';
 $PAGE_ICON     = 'mobile-screen-button';
 $PAGE_SUBTITLE = 'zariadenia terminálu na skladoch';
@@ -170,7 +182,7 @@ include __DIR__ . '/../views/header.php';
       <div class="hx-panel-body text-muted">Zatiaľ žiadne zariadenie. Zaregistruje sa samo pri prvom prihlásení skenera na tento sklad.</div>
     <?php else: ?>
       <div class="hx-grid-wrap"><table class="hx-grid">
-        <thead><tr><th>Názov</th><th>Druh</th><th>Model</th><th>Verzia</th><th>Naposledy</th><th>Kto</th><th></th></tr></thead>
+        <thead><tr><th>Názov</th><th>Druh</th><th>Model</th><th>Verzia</th><th>Naposledy</th><th>Prihlásený</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($list as $d): $blocked = (int)$d['is_blocked'] === 1; ?>
           <tr class="<?= $blocked ? 'text-muted' : '' ?>">
@@ -188,9 +200,17 @@ include __DIR__ . '/../views/header.php';
             <td><?= h($d['model']) ?></td>
             <td><?= h($d['app_version']) ?></td>
             <td><?= h(fmt_datetime((string)$d['last_seen_at'])) ?></td>
-            <td><?= h((string)($d['user_name'] ?? '')) ?></td>
+            <?php $who = $on[(string)$d['device_uid']] ?? null; ?>
+            <td><?php if ($who): ?><b><?= h($who[0]) ?></b>
+                <span class="hx-status <?= $who[1] ? 'st-posted">● pracuje' : 'st-confirmed">neaktívny' ?></span>
+              <?php else: ?><span class="text-muted">nikto<?= ($d['user_name'] ?? '') !== '' ? ' (naposledy ' . h((string)$d['user_name']) . ')' : '' ?></span><?php endif; ?></td>
             <td class="text-nowrap">
               <?php if ($edit): ?>
+                <?php if ($who): ?>
+                <form method="post" class="d-inline"><?= csrf_field() ?>
+                  <input type="hidden" name="act" value="logout"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
+                  <button class="hx-btn hx-btn-main hx-btn-sm">Odhlásiť</button></form>
+                <?php endif; ?>
                 <form method="post" class="d-inline"><?= csrf_field() ?>
                   <input type="hidden" name="act" value="<?= $blocked ? 'unblock' : 'block' ?>"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>">
                   <button class="hx-btn hx-btn-line hx-btn-sm"><?= $blocked ? 'Odblokovať' : 'Zablokovať' ?></button></form>

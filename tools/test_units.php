@@ -58,7 +58,7 @@ while (ob_get_level() > 0) {
    mimo testu, alebo by zmenilo systém (aktualizácia, záloha, mazanie). */
 $SKIP = '/^(redirect|json_out|send_json|Export::|Notes::send|Updater::(install|restoreFiles|cleanupObsolete|backupDatabase|http|remote|run)|'
       . 'SqlScript::|AppRelease::(mirror|latest)|License::(checkin|install|post)|Mailer::|PasswordReset::(send|request)|'
-      . 'DataReset::|Backup|AppErrors::notify|Auth::(logout|require|requireWarehouse|attempt|register)|Sessions::(start|end|revokeAll)|'
+      . 'DataReset::|FactoryReset::|Backup|AppErrors::notify|Auth::(logout|require|requireWarehouse|attempt|register)|Sessions::(start|end|revokeAll)|'
       . 'Privacy::(export|erase)|smoke|scan_lock|.*::download|.*::stream|csrf_verify|link_token)/i';
 
 /* hodnoty podľa typu – prvá je „normálna", ostatné nezmyselné */

@@ -276,14 +276,16 @@ final class License
         }
 
         /* zrušenie z licenčného portálu (online hlásenie) */
-        if (SysConf::get('license.remote_status') === 'revoked') {
+        $rs = SysConf::get('license.remote_status');
+        if ($rs === 'revoked' || $rs === 'install_limit') {
+            $what = $rs === 'revoked' ? 'Licenciu zrušil predajca. ' : 'Licencia je použitá na viac inštaláciách, než dovoľuje. ';
             $since = SysConf::get('license.revoked_at') ?: $today;
             $gr = 7 - (int)floor((strtotime($today) - strtotime($since)) / 86400);
             if ($gr < 0) {
                 $blocked = true;
-                $error = $error ?: 'Licenciu zrušil predajca. ' . SysConf::get('license.remote_msg');
+                $error = $error ?: $what . SysConf::get('license.remote_msg');
             } else {
-                $warn = 'Predajca licenciu zrušil – systém pobeží ešte ' . $gr . ' ' . self::days($gr) . '. '
+                $warn = $what . 'Systém pobeží ešte ' . $gr . ' ' . self::days($gr) . '. '
                       . SysConf::get('license.remote_msg');
             }
         }
@@ -318,14 +320,27 @@ final class License
         if ($dom !== '' && !self::domainMatches($dom)) {
             return ['ok' => false, 'message' => 'Licencia je vydaná pre doménu ' . $dom . ', tento systém beží na ' . self::host() . '.'];
         }
+        $keys = ['license.code', 'license.remote_status', 'license.revoked_at', 'license.remote_msg'];
+        $before = array_map(static fn($k) => SysConf::get($k), array_combine($keys, $keys));
         SysConf::set('license.code', preg_replace('/\s+/', '', $code));
         SysConf::set('license.remote_status', null);
         SysConf::set('license.revoked_at', null);
         SysConf::set('license.remote_msg', null);
         self::forget();
+        $chk = self::checkin(true);
+        /* licencia už beží na povolenom počte inštalácií – neaktivuje sa, platí to, čo predtým */
+        if (($chk['status'] ?? '') === 'install_limit') {
+            $msg = SysConf::get('license.remote_msg');
+            foreach ($before as $k => $v) {
+                SysConf::set($k, $v !== '' ? $v : null);
+            }
+            self::forget();
+            Audit::log('SYSTEM', 0, 'LICENSE', 'Licencia ' . $dec['data']['lic'] . ' sa neaktivovala – vyčerpaný počet inštalácií');
+            return ['ok' => false, 'message' => 'Licencia ' . $dec['data']['lic'] . ' sa neaktivovala. ' . $msg];
+        }
         Audit::log('SYSTEM', 0, 'LICENSE', 'Licencia ' . $dec['data']['lic'] . ' (' . ($dec['data']['cust'] ?? '') . ')');
-        self::checkin(true);
-        return ['ok' => true, 'message' => 'Licencia ' . $dec['data']['lic'] . ' je aktivovaná.'];
+        return ['ok' => true, 'message' => 'Licencia ' . $dec['data']['lic'] . ' je aktivovaná.'
+            . ($chk['ok'] ? '' : ' Portál predajcu zatiaľ neodpovedal, počet inštalácií overí pri najbližšom spojení.')];
     }
 
     /* ============================ LIMITY ============================ */
@@ -376,8 +391,8 @@ final class License
      * Limity „používatelia" a „skenery" sú SÚČASNÉ: ráta sa, koľko rôznych
      * ľudí práve pracuje na počítači (PC) a koľko v skeneri (TERMINAL –
      * aplikácia aj skener v prehliadači). Jeden človek na viacerých
-     * zariadeniach je jedno miesto. Zatvorený prehliadač či aplikácia miesto
-     * uvoľní do 3 minút. Správca systému sa prihlási vždy.
+     * zariadeniach je jedno miesto. Odhlásenie a zatvorenie aplikácie miesto
+     * uvoľnia hneď. Správca systému sa prihlási vždy.
      * Vracia prázdny reťazec, keď áno, inak presný dôvod.
      */
     public static function seatAllowed(int $userId, string $kind): string
@@ -402,14 +417,40 @@ final class License
         return ($kind === 'TERMINAL'
                 ? 'Licencia dovoľuje ' . $lim . ' súčasne pracujúcich v skeneri a všetky miesta sú obsadené'
                 : 'Licencia dovoľuje ' . $lim . ' súčasne prihlásených používateľov a všetky miesta sú obsadené')
-             . ' (práve pracujú: ' . $names . '). Miesto sa uvoľní, keď sa niekto odhlási alebo zatvorí '
-             . ($kind === 'TERMINAL' ? 'aplikáciu' : 'prehliadač') . ' (do 3 minút).';
+             . ' (prihlásení: ' . $names . '). Miesto sa uvoľní hneď, ako sa niekto z nich odhlási, '
+             . 'alebo ho odhlási správca (' . ($kind === 'TERMINAL' ? 'Sklad → Skenery' : 'Správa systému → Kto je prihlásený') . ').';
     }
 
-    /** Spätná kompatibilita: miesto pre aktuálny druh prihlásenia. */
-    public static function userAllowed(int $userId): string
+    /**
+     * Udrží miesto prihláseniu, ktoré už beží. Kto miesto má, nepríde oň, kým
+     * sa ozýva; kto sa odmlčal (vybitý telefón, výpadok siete) a miesto mu
+     * medzitým obsadil iný, dostane dôvod a má sa odhlásiť.
+     * Po znížení licencie zostanú tí, ktorí sú prihlásení najdlhšie.
+     */
+    public static function holdSeat(int $sessionId, int $userId, string $kind, int $hold): string
     {
-        return self::seatAllowed($userId, Sessions::kind());
+        $lim = (int)(self::current()['limits'][$kind === 'TERMINAL' ? 'scanners' : 'users'] ?? 0);
+        if ($lim > 0) {
+            $holders = Sessions::liveUsers($kind);
+            if (!isset($holders[$userId])) {
+                return (string)Sessions::locked(static function () use ($sessionId, $userId, $kind, $hold): string {
+                    $err = self::seatAllowed($userId, $kind);
+                    if ($err === '') {
+                        Sessions::touch($sessionId, $hold);
+                    }
+                    return $err;
+                });
+            }
+            if (count($holders) > $lim) {
+                /* správca systému sa prihlási aj nad limit – skladníka tým nevyhodí */
+                $pos = array_search($userId, array_keys(Sessions::liveUsers($kind, 0, false)), true);
+                if ($pos !== false && $pos >= $lim) {
+                    return self::seatAllowed($userId, $kind);
+                }
+            }
+        }
+        Sessions::touch($sessionId, $hold);
+        return '';
     }
 
     /** Prekročené limity (napr. po znížení licencie) – pre správcu. */
@@ -436,7 +477,7 @@ final class License
      * Portál vráti stav licencie a prípadne obnovený kód. Bez internetu sa
      * nič nedeje – licencia platí offline.
      */
-    public static function checkin(bool $force = false): array
+    public static function checkin(bool $force = false, bool $uninstall = false): array
     {
         $c = self::current();
         /* adresa zadaná správcom má prednosť pred adresou v licencii
@@ -463,6 +504,7 @@ final class License
             'version' => app_version(), 'brand' => app_name(), 'usage' => self::usage(),
             'modules' => $c['modules'], 'mode' => $c['mode'], 'php' => PHP_VERSION,
             'push' => self::pushUrl(),
+            'uninstall' => $uninstall,      /* úplný reset – portál uvoľní miesto inštalácie v licencii */
             /* dôkaz, že licenciu naozaj máme – bez neho portál nový kód nevydá */
             'code' => preg_match('#^(https://|http://(localhost|127\.0\.0\.1)[:/])#i', $srv) ? SysConf::get('license.code') : '',
         ], JSON_UNESCAPED_UNICODE);
@@ -483,25 +525,31 @@ final class License
         if (($d['install'] ?? '') !== SysConf::installId() || abs(time() - (int)($d['ts'] ?? 0)) > 3600) {
             return ['ok' => false, 'message' => 'Odpoveď licenčného portálu nepatrí tejto inštalácii.'];
         }
+        if ($uninstall) {
+            return ['ok' => true, 'message' => 'Inštalácia je z licencie odhlásená.'];
+        }
         $status = self::applyRemote($d);
         self::forget();
-        return ['ok' => true, 'message' => 'Hlásenie prebehlo, stav: ' . $status . '.'];
+        return ['ok' => true, 'status' => $status, 'message' => 'Hlásenie prebehlo, stav: '
+            . (['active' => 'aktívna', 'revoked' => 'zrušená', 'install_limit' => 'prekročený počet inštalácií',
+                'unknown' => 'portál túto licenciu nepozná'][$status] ?? $status) . '.'];
     }
 
     /**
      * Prevezme stav licencie z portálu (odpoveď na hlásenie alebo okamžité
      * oznámenie po zmene licencie). Údaje musia byť už overené podpisom.
-     * Vracia stav (active / revoked / unknown).
+     * Vracia stav (active / revoked / install_limit / unknown).
      */
     public static function applyRemote(array $d): string
     {
         $status = (string)($d['status'] ?? 'active');
-        if ($status === 'revoked') {
-            if (SysConf::get('license.remote_status') !== 'revoked') {
+        if ($status === 'revoked' || $status === 'install_limit') {
+            if (SysConf::get('license.revoked_at') === '') {
                 SysConf::set('license.revoked_at', date('Y-m-d'));
-                Audit::log('SYSTEM', 0, 'LICENSE', 'Predajca licenciu zrušil: ' . (string)($d['message'] ?? ''));
+                Audit::log('SYSTEM', 0, 'LICENSE', ($status === 'revoked' ? 'Predajca licenciu zrušil: ' : 'Prekročený počet inštalácií: ')
+                    . (string)($d['message'] ?? ''));
             }
-            SysConf::set('license.remote_status', 'revoked');
+            SysConf::set('license.remote_status', $status);
         } else {
             SysConf::set('license.remote_status', $status);
             SysConf::set('license.revoked_at', null);

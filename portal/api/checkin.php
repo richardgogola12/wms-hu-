@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Hlásenie inštalácie WMS (raz denne).
+ * Hlásenie inštalácie WMS (každú hodinu a pri zadaní licencie).
  *
  * WMS pošle číslo licencie, ID inštalácie, doménu, verziu a využitie
  * (používatelia, skenery, sklady, spoločnosti). Portál si to zapíše a
@@ -45,6 +45,8 @@ if ($lic && !code_proves((string)($in['code'] ?? ''), (string)$lic['number'])) {
 $usage = is_array($in['usage'] ?? null) ? $in['usage'] : [];
 $usage = array_map('intval', array_intersect_key($usage, ['users' => 1, 'scanners' => 1, 'warehouses' => 1, 'companies' => 1]));
 portal_upgrade();
+$prev = $lic ? qval('SELECT license_id FROM installs WHERE install_id = :i AND lic_number = :n',
+                    ['i' => (string)$in['install'], 'n' => $num]) : null;
 $push = (string)($in['push'] ?? '');
 $push = $lic && preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
 q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, brand, version, mode, modules, usage_json, php, ip, checkins)
@@ -58,6 +60,27 @@ q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, bra
    'mo' => json_encode(array_values(array_filter((array)($in['modules'] ?? []), static fn($m) => is_string($m) && isset(MODULES[$m])))), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
    'ip' => client_ip()]);
 
-$out = ['install' => (string)$in['install'], 'ts' => time()] + remote_state($lic);
+/* miesto v licencii (počet povolených inštalácií); inštalácia, ktorá sa predtým
+   hlásila bez platného kódu, začína odznova */
+$slot = 'ok';
+if ($lic) {
+    $rid = (int)qval('SELECT id FROM installs WHERE install_id = :i AND lic_number = :n', ['i' => (string)$in['install'], 'n' => $num], 0);
+    /* prechod na inú licenciu uvoľní miesto v tej predošlej */
+    q("UPDATE installs SET slot = 'gone' WHERE install_id = :i AND id <> :r AND slot = 'ok'", ['i' => (string)$in['install'], 'r' => $rid]);
+    if (!$prev) {
+        q("UPDATE installs SET slot = '' WHERE id = :i AND slot <> 'off'", ['i' => $rid]);
+    }
+    $slot = assign_slot((int)$lic['id'], $rid, !empty($in['uninstall']));
+}
+$out = ['install' => (string)$in['install'], 'ts' => time()] + remote_state($lic, $slot, (string)($in['version'] ?? ''));
 $data = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 echo json_encode(['data' => $data, 'sig' => b64u(sign($data))]);
+
+/* aktualizácia portálu (ak je zapnutá v Nastaveniach) – až po odoslaní odpovede */
+if (function_exists('fastcgi_finish_request')) {
+    fastcgi_finish_request();
+    try {
+        PortalUpdater::auto();
+    } catch (Throwable) {
+    }
+}

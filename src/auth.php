@@ -173,7 +173,15 @@ final class Auth
             return false;
         }
         /* voľné miesto v licencii (súčasne prihlásení na počítači / v skeneri) */
-        if (($licErr = License::seatAllowed((int)$u['id'], Sessions::kind())) !== '') {
+        /* kontrola a obsadenie miesta naraz, pod zámkom – inak by sa dvaja mohli prihlásiť na posledné miesto */
+        $licErr = (string)Sessions::locked(static function () use ($u): string {
+            $err = License::seatAllowed((int)$u['id'], Sessions::kind());
+            if ($err === '') {
+                Sessions::start((int)$u['id']);
+            }
+            return $err;
+        });
+        if ($licErr !== '') {
             self::$failReason = $licErr;
             Audit::log('USER', (int)$u['id'], 'LOGIN_LICENSE', 'Prihlásenie odmietnuté – limit licencie', null,
                        (int)$u['id'], (string)$u['username']);
@@ -197,7 +205,6 @@ final class Auth
         $_SESSION['full_name']  = $u['full_name'];
         $_SESSION['last_seen']  = time();
         $_SESSION['pw_sig']     = self::pwSig((int)$u['id']);
-        Sessions::start((int)$u['id']);
 
         DB::q('UPDATE users SET last_login_at = NOW(), failed_logins = 0, locked_until = NULL WHERE id = :id',
               ['id' => $u['id']]);
@@ -458,12 +465,15 @@ final class Auth
         /* Zablokovaný účet alebo zmenené heslo (napr. ho správca resetoval)
            ukončí aj už otvorené prihlásenia – nie až po vypršaní relácie. */
         $acc = DB::one('SELECT is_active, is_superadmin, password_hash FROM users WHERE id = :u', ['u' => self::id()]);
-        $why = '';
+        $why = $licErr = '';
         if (!$acc || (int)$acc['is_active'] !== 1) {
             $why = 'Boli ste odhlásený – správca váš účet deaktivoval.';
         } elseif (isset($_SESSION['pw_sig']) && $_SESSION['pw_sig'] !== self::sigOf((string)$acc['password_hash'])) {
             $why = 'Boli ste odhlásený – heslo k účtu sa zmenilo.';
-        } elseif (($licErr = License::userAllowed(self::id())) !== '') {
+        } elseif (!Sessions::check(self::id(), $licErr)) {
+            /* odhlásené z iného zariadenia (Profil), správcom (Skenery, Kto je prihlásený) */
+            $why = 'Boli ste odhlásený – toto prihlásenie bolo ukončené z iného zariadenia alebo správcom.';
+        } elseif ($licErr !== '') {
             $why = 'Boli ste odhlásený. ' . $licErr;
         }
         if ($why !== '') {
@@ -476,15 +486,6 @@ final class Auth
         }
         /* odobratý príznak správcu systému platí hneď */
         $_SESSION['is_superadmin'] = (int)$acc['is_superadmin'] === 1 ? 1 : 0;
-        /* Toto zariadenie mohol používateľ odhlásiť z iného (Profil →
-           Prihlásené zariadenia). */
-        if (!Sessions::check(self::id())) {
-            $_SESSION = [];
-            session_destroy();
-            session_start();
-            flash('warning', 'Boli ste odhlásený – toto prihlásenie bolo ukončené z iného zariadenia.');
-            redirect('login.php');
-        }
         if (!self::companyId()) {
             return;
         }

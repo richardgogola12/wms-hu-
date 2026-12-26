@@ -28,4 +28,8 @@ return [
        Necháva sa vypnuté – inak by sa cez podvrhnutú adresu dalo siahnuť
        do vnútornej siete servera portálu. */
     'allow_private_push' => false,
+
+    /* Aktualizácia portálu z GitHubu (Nastavenia → Aktualizácia portálu).
+       Token treba len pre súkromný repozitár. */
+    'update' => ['repo' => 'richardgogola12/wms-hu-', 'branch' => 'main', 'token' => ''],
 ];

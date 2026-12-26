@@ -126,8 +126,8 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
         <?php if ($licOver = License::overLimits()): ?>
           <div class="alert alert-warning py-2 small">
             <b>Prekročený limit:</b> <?= h(implode(' ', $licOver)) ?><br>
-            Ďalší sa prihlási, až keď sa niekto odhlási alebo zatvorí prehliadač či aplikáciu (miesto sa uvoľní do
-            3 minút). Správca systému sa prihlási vždy.
+            Ďalší sa prihlási, až keď sa niekto odhlási alebo ho odhlási správca (miesto sa uvoľní hneď).
+            Správca systému sa prihlási vždy.
           </div>
         <?php endif; ?>
         <p class="text-muted small mb-2">Zmenu licencie v licenčnom portáli systém prevezme hneď (portál ju sem pošle);

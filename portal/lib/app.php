@@ -14,11 +14,18 @@ date_default_timezone_set('Europe/Bratislava');
 const PORTAL_ROOT = __DIR__ . '/..';
 
 $cfgFile = PORTAL_ROOT . '/config.php';
-if (!is_file($cfgFile)) {
-    http_response_code(503);
-    exit('Licenčný portál nie je nastavený – skopírujte config.sample.php ako config.php a doplňte údaje.');
+if (!is_file($cfgFile) && !defined('PORTAL_INSTALLER')) {
+    if (str_contains(str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '')), '/api/')) {
+        http_response_code(503);
+        exit('{"error":"not installed"}');
+    }
+    header('Location: install.php');
+    exit;
 }
-$PCFG = require $cfgFile;
+$PCFG = is_file($cfgFile) ? require $cfgFile : [];
+require __DIR__ . '/installer.php';
+require __DIR__ . '/updater.php';
+require __DIR__ . '/reset.php';
 
 function pcfg(string $path, $default = null)
 {
@@ -245,10 +252,10 @@ function private_key()
 /** Odtlačok kľúča, ktorý pozná WMS (src/license_key.php) – portál s iným kľúčom vydá kódy, ktoré WMS odmietne. */
 const WMS_KEY_FINGERPRINT = '9259:f656:8bc4:a0f2';
 
-/** Odtlačok verejnej časti súkromného kľúča portálu. */
-function key_fingerprint(): string
+/** Odtlačok verejnej časti súkromného kľúča portálu (alebo zadaného kľúča). */
+function key_fingerprint($key = null): string
 {
-    $pem = (string)(openssl_pkey_get_details(private_key())['key'] ?? '');
+    $pem = (string)(openssl_pkey_get_details($key ?? private_key())['key'] ?? '');
     $der = (string)base64_decode(preg_replace('/-----[^-]+-----|\s+/', '', $pem) ?? '');
     return implode(':', str_split(substr(hash('sha256', $der), 0, 16), 4));
 }
@@ -288,8 +295,76 @@ function next_license_number(): string
 {
     $y = date('Y');
     $last = (string)qval("SELECT number FROM licenses WHERE number LIKE :p ORDER BY number DESC LIMIT 1", ['p' => 'WMS-' . $y . '-%'], '');
+    /* po resete portálu sa pokračuje v číslovaní – vydané čísla sa nesmú opakovať */
+    $kept = trim((string)@file_get_contents(LAST_NUMBER_FILE));
+    if (str_starts_with($kept, 'WMS-' . $y . '-') && $kept > $last) {
+        $last = $kept;
+    }
     $n = $last !== '' ? (int)substr($last, -4) + 1 : 1;
     return sprintf('WMS-%s-%04d', $y, $n);
+}
+
+const LAST_NUMBER_FILE = PORTAL_ROOT . '/storage/last_license.txt';
+
+function remember_license_number(): void
+{
+    $last = (string)qval('SELECT MAX(number) FROM licenses', [], '');
+    if ($last > trim((string)@file_get_contents(LAST_NUMBER_FILE)) && @file_put_contents(LAST_NUMBER_FILE, $last) === false) {
+        throw new RuntimeException('Do priečinka storage/ sa nedá zapisovať.');
+    }
+}
+
+/* ============================== POČET INŠTALÁCIÍ ============================== */
+
+/*
+ * installs.slot – má inštalácia miesto v licencii?
+ *   ok     áno
+ *   over   nie, počet je vyčerpaný; dostane ho sama pri ďalšom hlásení, keď sa uvoľní
+ *   off    uvoľnil ju predajca v portáli; sama sa už nevráti
+ *   gone   odinštalovaná (úplný reset systému); miesto nezaberá
+ */
+const SLOT_LABELS = ['ok' => 'Povolená', 'over' => 'Odmietnutá – počet je vyčerpaný', 'off' => 'Uvoľnená predajcom', 'gone' => 'Odinštalovaná'];
+
+/**
+ * Pridelí nahlásenej inštalácii miesto v licencii (alebo nie). Vráti stav.
+ * Ide pod zámkom licencie – dve inštalácie naraz nedostanú obe posledné miesto.
+ */
+function assign_slot(int $licenseId, int $installRow, bool $uninstall = false): string
+{
+    $pdo = pdb();
+    $pdo->beginTransaction();
+    try {
+        $max = (int)qval('SELECT max_installs FROM licenses WHERE id = :i FOR UPDATE', ['i' => $licenseId], 0);
+        $slot = (string)qval('SELECT slot FROM installs WHERE id = :i', ['i' => $installRow], '');
+        if ($uninstall) {
+            $new = $slot === 'off' ? 'off' : 'gone';
+        } elseif ($slot === 'ok' || $slot === 'off') {
+            $new = $slot;
+        } else {
+            $used = (int)qval("SELECT COUNT(*) FROM installs WHERE license_id = :l AND slot = 'ok'", ['l' => $licenseId], 0);
+            $new = $max <= 0 || $used < $max ? 'ok' : 'over';
+        }
+        if ($new !== $slot) {
+            q('UPDATE installs SET slot = :s WHERE id = :i', ['s' => $new, 'i' => $installRow]);
+        }
+        $pdo->commit();
+        return $new;
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+}
+
+/** Text pre zákazníka, ktorého inštalácia nemá miesto. */
+function limit_message(array $lic, string $slot): string
+{
+    $c = array_filter([setting('seller_name'), setting('seller_phone'), setting('seller_email')]);
+    $max = (int)$lic['max_installs'];
+    return ($slot === 'off' ? 'Predajca túto inštaláciu z licencie uvoľnil. '
+                            : 'Licencia dovoľuje ' . $max . ' ' . ($max === 1 ? 'inštaláciu' : ($max < 5 ? 'inštalácie' : 'inštalácií'))
+                              . ' a počet je vyčerpaný. ')
+         . 'Ak ste systém preinštalovali alebo presunuli na iný počítač, požiadajte predajcu o uvoľnenie starej inštalácie'
+         . ($c ? ': ' . implode(', ', $c) : '') . '.';
 }
 
 /** Vyrobí podpísaný licenčný kód z riadku licencie a zákazníka. */
@@ -381,6 +456,14 @@ function portal_upgrade(): void
         if (!qall("SHOW COLUMNS FROM installs LIKE 'push_result'")) {
             q("ALTER TABLE installs ADD COLUMN push_result VARCHAR(255) NOT NULL DEFAULT '' AFTER push_url");
         }
+        if (!qall("SHOW COLUMNS FROM licenses LIKE 'max_installs'")) {
+            /* už predané licencie ostávajú bez obmedzenia, kým im ho predajca nenastaví */
+            q('ALTER TABLE licenses ADD COLUMN max_installs INT NOT NULL DEFAULT 0 AFTER max_companies');
+        }
+        if (!qall("SHOW COLUMNS FROM installs LIKE 'slot'")) {
+            q("ALTER TABLE installs ADD COLUMN slot VARCHAR(8) NOT NULL DEFAULT '' AFTER license_id");
+            q("UPDATE installs SET slot = 'ok' WHERE license_id IS NOT NULL");
+        }
         q("CREATE TABLE IF NOT EXISTS login_attempts (
              id INT UNSIGNED NOT NULL AUTO_INCREMENT, ip VARCHAR(45) NOT NULL DEFAULT '', username VARCHAR(60) NOT NULL DEFAULT '',
              ok TINYINT NOT NULL DEFAULT 0, at DATETIME NOT NULL,
@@ -391,14 +474,18 @@ function portal_upgrade(): void
     }
 }
 
-/** Čo dostane inštalácia: stav licencie a pri aktívnej jej aktuálny kód. */
-function remote_state(?array $lic): array
+/** Čo dostane inštalácia: stav licencie a pri aktívnej jej aktuálny kód. $slot = miesto inštalácie, $version = verzia WMS. */
+function remote_state(?array $lic, string $slot = 'ok', string $version = ''): array
 {
     if (!$lic) {
         return ['status' => 'unknown', 'message' => ''];
     }
     if ($lic['status'] === 'revoked') {
         return ['status' => 'revoked', 'message' => (string)$lic['revoke_reason']];
+    }
+    if ($slot === 'over' || $slot === 'off') {
+        /* WMS pred 1.20 stav „install_limit" nepozná – dostane zrušenie s rovnakým vysvetlením */
+        return ['status' => version_compare($version, '1.20.0', '>=') ? 'install_limit' : 'revoked', 'message' => limit_message($lic, $slot)];
     }
     return ['status' => 'active', 'message' => '', 'code' => (string)$lic['code']];
 }
@@ -418,7 +505,7 @@ function push_license(int $licenseId): array
     $out = [];
     foreach (qall("SELECT * FROM installs WHERE license_id = :l AND push_url <> ''
                     AND last_seen > DATE_SUB(NOW(), INTERVAL 90 DAY)", ['l' => $licenseId]) as $i) {
-        $data = json_encode(['kind' => 'push', 'install' => $i['install_id'], 'ts' => time()] + remote_state($lic),
+        $data = json_encode(['kind' => 'push', 'install' => $i['install_id'], 'ts' => time()] + remote_state($lic, (string)$i['slot'], (string)$i['version']),
                             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $tg = push_target((string)$i['push_url']);
         if (!$tg) {

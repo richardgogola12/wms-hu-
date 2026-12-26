@@ -298,6 +298,44 @@ final class Scanners
         return '';
     }
 
+    /**
+     * Pustí toto zariadenie aspoň na jeden sklad používateľa? Kontroluje sa už
+     * pri prihlásení – kto by sa aj tak nikam nedostal, sa ani neprihlási.
+     * Nič neregistruje. '' = áno, inak dôvod.
+     */
+    public static function anyWarehouse(int $userId): string
+    {
+        if (!self::ready() || Auth::companyId() <= 0) {
+            return '';
+        }
+        $uid = self::deviceUid();
+        $err = '';
+        foreach (wh_list() as $w) {
+            if (!Auth::canWarehouse((int)$w['id'])) {
+                continue;
+            }
+            $r = DB::one('SELECT w.code, w.max_scanners,
+                                 (SELECT COUNT(*) FROM scanner_devices d WHERE d.warehouse_id = w.id) AS used,
+                                 (SELECT d2.is_blocked FROM scanner_devices d2 WHERE d2.warehouse_id = w.id AND d2.device_uid = :d) AS blocked
+                            FROM warehouses w WHERE w.id = :w', ['d' => $uid, 'w' => (int)$w['id']]);
+            if (!$r) {
+                continue;
+            }
+            if ($r['blocked'] !== null) {
+                if ((int)$r['blocked'] === 0) {
+                    return '';
+                }
+                $err = $err ?: 'Toto zariadenie má správca zablokované (Sklad → Skenery).';
+            } elseif ($r['max_scanners'] === null || (int)$r['used'] < (int)$r['max_scanners']) {
+                return '';
+            } else {
+                $err = $err ?: 'Sklad ' . $r['code'] . ' má povolených ' . (int)$r['max_scanners'] . ' skenerov a všetky sú obsadené. '
+                     . 'Správca môže v systéme (Sklad → Skenery) uvoľniť miesto alebo limit zvýšiť.';
+            }
+        }
+        return $err;     // bez skladu ostáva '' – presný dôvod povie až skener
+    }
+
     /** Zariadenia firmy (pre správu), voliteľne len jeden sklad. */
     public static function devices(int $companyId, ?int $warehouseId = null): array
     {

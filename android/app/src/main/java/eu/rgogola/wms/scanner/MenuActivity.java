@@ -110,10 +110,14 @@ public class MenuActivity extends BaseActivity {
     /** Zatvorenie aplikácie tlačidlom Späť z hlavnej obrazovky: miesto v licencii sa uvoľní hneď. */
     @Override
     public void onBackPressed() {
+        close();
+    }
+
+    private void close() {
         if (!prefs.token().isEmpty()) {
             api.post("release", new JSONObject(), r -> { });
         }
-        super.onBackPressed();
+        finish();
     }
 
     /** Naposledy ukázaný problém – aby sa okno neotváralo pri každom návrate do menu. */
@@ -196,7 +200,7 @@ public class MenuActivity extends BaseActivity {
             new Sheet(this)
                     .title("Zavrieť skener?")
                     .secondary("Zostať", null)
-                    .danger("Zavrieť", this::finish)
+                    .danger("Zavrieť", this::close)
                     .show();
             return true;
         }
