@@ -45,6 +45,7 @@ final class DB
     public static function q(string $sql, array $params = []): PDOStatement
     {
         [$sql, $params] = self::uniqueParams($sql, $params);
+        $params = self::usedParams($sql, $params);
         $st = self::pdo()->prepare($sql);
         $st->execute($params);
         return $st;
@@ -70,6 +71,32 @@ final class DB
      * @param  array<string,mixed> $params
      * @return array{0:string,1:array<string,mixed>}
      */
+    /**
+     * Zahodí pomenované parametre, ktoré v dotaze nie sú.
+     *
+     * Bez napodobňovania príkazov PDO na nadbytočný parameter odpovie
+     * „Invalid parameter number: parameter was not defined" a stránka
+     * spadne – stalo sa to pri súčte nad zoznamom s filtrom. Dymový test
+     * takú nezhodu hlási ako chybu; tu je to poistka, aby ostrá
+     * prevádzka nepadala.
+     */
+    private static function usedParams(string $sql, array $params): array
+    {
+        if (!$params || array_is_list($params)) {
+            return $params;
+        }
+        $clean = preg_replace(["/'(?:[^'\\\\]|\\\\.)*'/s", '/"(?:[^"\\\\]|\\\\.)*"/s', '/`[^`]*`/',
+                               '#/\*.*?\*/#s'], ' ', $sql) ?? $sql;
+        preg_match_all('/(?<![:\w]):([A-Za-z_]\w*)/', $clean, $m);
+        $in = array_flip($m[1]);
+        foreach (array_keys($params) as $k) {
+            if (is_string($k) && !isset($in[ltrim($k, ':')])) {
+                unset($params[$k]);
+            }
+        }
+        return $params;
+    }
+
     private static function uniqueParams(string $sql, array $params): array
     {
         if (!str_contains($sql, ':')) {

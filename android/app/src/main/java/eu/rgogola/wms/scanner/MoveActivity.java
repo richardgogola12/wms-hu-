@@ -110,12 +110,16 @@ public class MoveActivity extends BaseActivity {
                 row.addView(q);
                 card.addView(row);
                 double free = x.optDouble("free");
+                double bl = x.optDouble("blocked", 0), rs = x.optDouble("reserved", 0);
                 if (free < x.optDouble("qty") - 0.0005) {
-                    card.addView(Ui.text(this, "voľné " + Ui.qty(free), 14, Ui.BACK, true));
+                    card.addView(Ui.text(this, "voľné " + Ui.qty(free)
+                            + (bl > 0 ? " · blokované " + Ui.qty(bl) : "")
+                            + (rs > 0 ? " · odložené " + Ui.qty(rs) : ""), 14, bl > 0 ? Ui.BAD : Ui.BACK, true));
                 }
                 card.setOnClickListener(v -> QtyDialog.show(this, x.optString("code") + " – koľko presúvate?",
                         x.optString("name") + "\nZ regálu: " + x.optString("loc") + "\nNa regáli: " + Ui.qty(x.optDouble("qty"))
-                                + " " + x.optString("unit") + "\nVoľné: " + Ui.qty(free) + " " + x.optString("unit"),
+                                + " " + x.optString("unit") + "\nVoľné: " + Ui.qty(free) + " " + x.optString("unit")
+                                + (bl > 0 ? "\nBlokované: " + Ui.qty(bl) + " – presunúť sa nedá" : ""),
                         free, free, "Všetko voľné", q2 -> {
                             if (q2 <= 0) {
                                 msgWarn("Zadajte množstvo väčšie ako 0.");

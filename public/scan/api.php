@@ -351,10 +351,10 @@ $taskOut = static function (array $doc) use ($cid, $whId, $canAdd): array {
         $code = (string)DB::val(
             'SELECT l.code FROM stock_items si JOIN locations l ON l.id = si.location_id AND l.is_active = 1
               WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p
-                AND si.quantity - si.reserved_quantity - si.blocked_quantity > 0
-              ORDER BY (si.quantity - si.reserved_quantity - si.blocked_quantity) DESC LIMIT 1',
+                AND si.quantity - si.blocked_quantity > 0
+              ORDER BY (si.quantity - si.blocked_quantity) DESC LIMIT 1',
             ['c' => $cid, 'w' => $whId, 'p' => $pid], '');
-        return $sugg[$k] = [$code, $code !== '' ? 'najviac voľného tovaru' : ''];
+        return $sugg[$k] = [$code, $code !== '' ? 'najviac tovaru (bez blokovaného)' : ''];
     };
     $plan = 0.0;
     $done = 0.0;
@@ -557,8 +557,10 @@ switch ($a) {
                         . (in_array(doc_type_dir($type), ['in', 'out'], true)
                            ? ' Na pridávanie tovaru na doklad nemáte právo.' : ''), 'notondoc');
             }
-            if (doc_type_dir($type) === 'out' && scan_on_hand((int)$prod['id']) <= 0.0000001) {
-                api_err((string)$prod['code'] . ' – na sklade nie je žiadna zásoba, vydať sa nedá.', 'stock');
+            if (doc_type_dir($type) === 'out' && scan_avail_for_doc((int)$prod['id'], $docId) <= 0.0000001) {
+                $bl = scan_blocked_qty((int)$prod['id']);
+                api_err((string)$prod['code'] . ' – na sklade nie je voľná zásoba, vydať sa nedá'
+                        . ($bl > 0 ? ' (blokované ' . fmt_qty($bl) . ')' : '') . '.', 'stock');
             }
             $locId = post_int('location_id');
             if ($locId > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w AND is_active = 1',
@@ -602,12 +604,14 @@ switch ($a) {
         $new  = round(max(0, $mode === 'set' ? $qty : (float)$item['picked_quantity'] + $qty), 3);
         $dir  = doc_type_dir($type);
         if ($dir !== 'in') {
-            $onHand = scan_on_hand((int)$item['product_id']);
+            $onHand = scan_avail_for_doc((int)$item['product_id'], $docId);
             $otherPicked = (float)DB::val('SELECT COALESCE(SUM(picked_quantity),0) FROM document_items
                                             WHERE document_id = :d AND product_id = :p AND id <> :i',
                                           ['d' => $docId, 'p' => (int)$item['product_id'], 'i' => $itemId], 0.0);
             if ($new + $otherPicked > $onHand + 0.0000001) {
-                api_err('Na sklade je len ' . fmt_qty($onHand) . ' ' . $item['unit_code'] . ' – toľko sa vydať nedá.', 'stock');
+                $bl = scan_blocked_qty((int)$item['product_id']);
+                api_err('Na vydanie je voľných len ' . fmt_qty(max(0, $onHand - $otherPicked)) . ' ' . $item['unit_code']
+                        . ($bl > 0 ? ' (ďalších ' . fmt_qty($bl) . ' je blokovaných)' : '') . ' – toľko sa vydať nedá.', 'stock');
             }
         }
         $newLoc = array_key_exists('location_id', $_POST) ? post_int('location_id') : (int)$item['location_id'];
@@ -659,7 +663,7 @@ switch ($a) {
         $addQty    = $mode === 'set' ? max(0, $new - (float)$item['picked_quantity']) : $qty;
         /* výdaj: na regáli, odkiaľ sa berie, musí tovar naozaj byť */
         if ($dir !== 'in' && $newLoc > 0 && $addQty > 0) {
-            $atLoc = (float)DB::val('SELECT COALESCE(SUM(quantity),0) FROM stock_items WHERE company_id = :c
+            $atLoc = (float)DB::val('SELECT COALESCE(SUM(quantity - blocked_quantity),0) FROM stock_items WHERE company_id = :c
                                        AND warehouse_id = :w AND product_id = :p AND location_id = :l',
                                     ['c' => $cid, 'w' => $whId, 'p' => (int)$item['product_id'], 'l' => $newLoc], 0.0);
             $pickedHere = (float)DB::val('SELECT COALESCE(SUM(picked_quantity),0) FROM document_items
@@ -668,8 +672,12 @@ switch ($a) {
             $mine = $newLoc === (int)$item['location_id'] ? $new : $addQty;
             if ($pickedHere + $mine > $atLoc + 0.0000001) {
                 $lc = (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $newLoc], '');
-                api_err('Na regáli ' . $lc . ' je ' . $item['product_code'] . ' len ' . fmt_qty(max(0, $atLoc - $pickedHere))
-                        . ' ' . $item['unit_code'] . '. Naskenujte iný regál.', 'stockloc');
+                $blHere = (float)DB::val('SELECT COALESCE(SUM(blocked_quantity),0) FROM stock_items WHERE company_id = :c
+                                            AND warehouse_id = :w AND product_id = :p AND location_id = :l',
+                                         ['c' => $cid, 'w' => $whId, 'p' => (int)$item['product_id'], 'l' => $newLoc], 0.0);
+                api_err('Na regáli ' . $lc . ' je ' . $item['product_code'] . ' na vydanie len ' . fmt_qty(max(0, $atLoc - $pickedHere))
+                        . ' ' . $item['unit_code'] . ($blHere > 0 ? ' (' . fmt_qty($blHere) . ' blokované)' : '')
+                        . '. Naskenujte iný regál.', 'stockloc');
             }
         }
         /* časť na inú lokáciu = nový riadok, zvyšok zostane */
@@ -935,6 +943,21 @@ switch ($a) {
     /* ======================= KONTROLA ======================= */
     case 'check':
         $need('KO');
+        /* dôvod blokovania (karanténa, poškodené…) k riadku zásoby */
+        $blockWhy = static function (int $siId) use ($cid): string {
+            $si = DB::one('SELECT warehouse_id, product_id, location_id, batch_no FROM stock_items WHERE id = :i', ['i' => $siId]);
+            if (!$si) {
+                return '';
+            }
+            $kinds = ['QUARANTINE' => 'karanténa', 'DAMAGED' => 'poškodené', 'HOLD' => 'pozastavené',
+                      'EXPIRED' => 'po exspirácii', 'RECALL' => 'stiahnuté'];
+            $k = DB::all("SELECT DISTINCT kind FROM stock_blocks WHERE company_id = :c AND warehouse_id = :w AND product_id = :p
+                            AND location_id = :l AND batch_no = :b AND status = 'ACTIVE'",
+                         ['c' => $cid, 'w' => (int)$si['warehouse_id'], 'p' => (int)$si['product_id'],
+                          'l' => (int)$si['location_id'], 'b' => (string)$si['batch_no']]);
+            $t = array_map(static fn($x) => $kinds[$x['kind']] ?? strtolower((string)$x['kind']), $k);
+            return $t ? ' (' . implode(', ', $t) . ')' : '';
+        };
         $code = trim((string)($_GET['code'] ?? ''));
         $loc = scan_find_location($code);
         if ($loc) {
@@ -949,23 +972,25 @@ switch ($a) {
                          'si' => (int)$r['id'], 'title' => $r['code'] . ' – ' . $r['name'],
                          'sub' => ($r['batch_no'] !== '' ? 'šarža ' . $r['batch_no'] . ' · ' : '')
                                 . ((float)$r['reserved_quantity'] > 0 ? 'odložené ' . fmt_qty($r['reserved_quantity']) . ' · ' : '')
-                                . ((float)$r['blocked_quantity'] > 0 ? 'blokované ' . fmt_qty($r['blocked_quantity']) : ''),
+                                . ((float)$r['blocked_quantity'] > 0 ? 'blokované ' . fmt_qty($r['blocked_quantity']) . $blockWhy((int)$r['id']) : ''),
                          'qty' => fmt_qty($r['quantity']) . ' ' . $r['unit']], $rows)]);
         }
         $prod = scan_find_product($code);
         if ($prod) {
             $rows = DB::all(
-                'SELECT si.id, si.quantity, si.reserved_quantity, si.batch_no, l.code AS loc
+                'SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, l.code AS loc
                    FROM stock_items si LEFT JOIN locations l ON l.id = si.location_id
                   WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p AND si.quantity <> 0
                   ORDER BY l.code', ['c' => $cid, 'w' => $whId, 'p' => (int)$prod['id']]);
             api_out(['ok' => true, 'kind' => 'product', 'title' => $prod['code'] . ' – ' . $prod['name'],
                      'total' => fmt_qty(scan_total_qty((int)$prod['id'])) . ' ' . $prod['unit_code']
-                              . ' · voľné ' . fmt_qty(scan_on_hand((int)$prod['id'])),
+                              . ' · voľné ' . fmt_qty(scan_on_hand((int)$prod['id']))
+                              . (($bl = scan_blocked_qty((int)$prod['id'])) > 0 ? ' · blokované ' . fmt_qty($bl) : ''),
                      'rows' => array_map(static fn($r) => [
                          'si' => (int)$r['id'], 'title' => (string)($r['loc'] ?: 'bez lokácie'),
                          'sub' => ($r['batch_no'] !== '' ? 'šarža ' . $r['batch_no'] : '')
-                                . ((float)$r['reserved_quantity'] > 0 ? ' odložené ' . fmt_qty($r['reserved_quantity']) : ''),
+                                . ((float)$r['reserved_quantity'] > 0 ? ' odložené ' . fmt_qty($r['reserved_quantity']) : '')
+                                . ((float)$r['blocked_quantity'] > 0 ? ' blokované ' . fmt_qty($r['blocked_quantity']) . $blockWhy((int)$r['id']) : ''),
                          'qty' => fmt_qty($r['quantity']) . ' ' . $prod['unit_code']], $rows)]);
         }
         $notFound($code, 'Kód ' . $code . ' nie je tovar ani lokácia na tomto sklade.');
@@ -995,6 +1020,7 @@ switch ($a) {
                      'si' => (int)$r['id'], 'loc' => (string)($r['loc'] ?: '—'), 'code' => (string)$r['code'],
                      'name' => (string)$r['name'], 'batch' => (string)$r['batch_no'], 'unit' => (string)$r['unit'],
                      'free' => api_num(max(0, (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity'])),
+                     'blocked' => api_num($r['blocked_quantity']), 'reserved' => api_num($r['reserved_quantity']),
                      'qty' => api_num($r['quantity'])], $rows)]);
 
     case 'move':

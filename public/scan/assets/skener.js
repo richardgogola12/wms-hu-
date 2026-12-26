@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1710,7 +1710,8 @@
         var free = Number(x.free) || 0;
         var card = s.card('', function () {
           qtyDialog(x.code + ' – koľko presúvate?', x.name + '\nZ regálu: ' + x.loc + '\nNa regáli: ' + qty(x.qty) + ' ' + x.unit
-            + '\nVoľné: ' + qty(free) + ' ' + x.unit, free, free, 'Všetko voľné', function (q) {
+            + '\nVoľné: ' + qty(free) + ' ' + x.unit
+            + ((Number(x.blocked) || 0) > 0 ? '\nBlokované: ' + qty(x.blocked) + ' – presunúť sa nedá' : ''), free, free, 'Všetko voľné', function (q) {
             if (q <= 0) { s.msgWarn('Zadajte množstvo väčšie ako 0.'); return; }
             s.si = x.si; s.qty = q; s.what = x.code;
             s.paint();
@@ -1721,7 +1722,11 @@
         card.appendChild(s.row([el('div', 't19', 'Regál ' + x.loc),
           el('div', 't15 mut', x.code + ' – ' + x.name + (x.batch ? ' · šarža ' + x.batch : ''))],
           qty(x.qty) + ' ' + x.unit, 't20'));
-        if (free < x.qty - 0.0005) { card.appendChild(el('div', 't14 b backc', 'voľné ' + qty(free))); }
+        var bl = Number(x.blocked) || 0, rs = Number(x.reserved) || 0;
+        if (free < x.qty - 0.0005) {
+          card.appendChild(el('div', 't14 b ' + (bl > 0 ? 'badc' : 'backc'), 'voľné ' + qty(free)
+            + (bl > 0 ? ' · blokované ' + qty(bl) : '') + (rs > 0 ? ' · odložené ' + qty(rs) : '')));
+        }
         s.out.appendChild(card);
       });
     });

@@ -182,11 +182,13 @@ final class DB
     public static function q(string $sql, array $p = []): mixed
     {
         self::sqlSanity($sql);
+        self::paramCheck($sql, $p);
         return null;
     }
     public static function begin(): void {}
     public static function commit(): void {}
     public static function rollback(): void {}
+    public static function abortAll(): void {}
     public static function insert(string $t, array $d): int { return 1; }
     public static function update(string $t, array $d, string $w, array $wp = []): int { return 1; }
 
@@ -551,6 +553,30 @@ final class DB
         return $out;
     }
 
+    /**
+     * Pomenované parametre v dotaze a v poli musia sedieť. Ostrá databáza
+     * (bez napodobňovania príkazov) inak hlási „Invalid parameter number:
+     * parameter was not defined" – takto spadol zoznam blokovanej zásoby
+     * s filtrom, keď súčet dostal parametre filtra, ale nie jeho podmienku.
+     */
+    private static function paramCheck(string $sql, array $p): void
+    {
+        $clean = preg_replace(["/'(?:[^'\\\\]|\\\\.)*'/s", '/"(?:[^"\\\\]|\\\\.)*"/s', '/`[^`]*`/',
+                               '#/\*.*?\*/#s', '/--[^\n]*/'], ' ', $sql) ?? $sql;
+        preg_match_all('/(?<![:\w]):([A-Za-z_]\w*)/', $clean, $m);
+        $inSql = array_unique($m[1]);
+        $keys  = array_map(static fn($k) => ltrim((string)$k, ':'),
+                           array_filter(array_keys($p), static fn($k) => is_string($k)));
+        $extra = array_diff($keys, $inSql);
+        $miss  = array_diff($inSql, $keys);
+        if ($extra || $miss) {
+            throw new RuntimeException('SMOKE-SQL: parametre nesedia'
+                . ($extra ? ' – navyše :' . implode(', :', $extra) : '')
+                . ($miss ? ' – chýba :' . implode(', :', $miss) : '')
+                . ' – ' . mb_strimwidth(preg_replace('/\s+/', ' ', $sql) ?? $sql, 0, 200, '…'));
+        }
+    }
+
     private static function sqlSanity(string $sql): void
     {
         $n = preg_replace('/\s+/', ' ', trim($sql)) ?? $sql;
@@ -592,6 +618,7 @@ final class DB
     public static function all(string $sql, array $p = []): array
     {
         self::sqlSanity($sql);
+        self::paramCheck($sql, $p);
         /* kontrola schémy sa pýta, ktoré tabuľky a stĺpce existujú –
            povieme jej, že sú všetky, inak by sa stránky nevykreslili */
         if (stripos($sql, 'information_schema.TABLES') !== false) {
@@ -615,11 +642,13 @@ final class DB
     public static function one(string $sql, array $p = []): ?array
     {
         self::sqlSanity($sql);
+        self::paramCheck($sql, $p);
         return self::project($sql, self::row());
     }
     public static function val(string $sql, array $p = [], mixed $d = null): mixed
     {
         self::sqlSanity($sql);
+        self::paramCheck($sql, $p);
         return (is_numeric($d) || $d === null) ? 2 : $d;
     }
 }

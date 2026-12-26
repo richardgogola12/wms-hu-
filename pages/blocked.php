@@ -231,28 +231,32 @@ if (!$grid->hasFilter('status')) {
     $blWhere .= " AND sb.status = 'ACTIVE'";
 }
 
-$rows = DB::all(
-    'SELECT sb.*, p.code AS product_code, p.name AS product_name,
-            l.code AS loc_code, w.code AS wh_code, u.full_name AS author,
-            uc.full_name AS closer, d.number AS doc_number,
-            un.code AS unit_code
-       FROM stock_blocks sb
+/* filter stĺpcov si pridáva vlastné parametre – súčet nižšie musí
+   dostať tie isté podmienky aj väzby, inak PDO hlási chýbajúci parameter */
+$blGrid  = $grid->whereSql($blArg);
+$blJoins = '
        JOIN products p ON p.id = sb.product_id
        LEFT JOIN units      un ON un.id = p.unit_id
        LEFT JOIN locations  l  ON l.id = sb.location_id
        LEFT JOIN warehouses w  ON w.id = sb.warehouse_id
        LEFT JOIN users      u  ON u.id = sb.created_by
        LEFT JOIN users      uc ON uc.id = sb.closed_by
-       LEFT JOIN documents  d  ON d.id = sb.document_id
-      WHERE ' . $blWhere . $grid->whereSql($blArg) . '
+       LEFT JOIN documents  d  ON d.id = sb.document_id';
+$rows = DB::all(
+    'SELECT sb.*, p.code AS product_code, p.name AS product_name,
+            l.code AS loc_code, w.code AS wh_code, u.full_name AS author,
+            uc.full_name AS closer, d.number AS doc_number,
+            un.code AS unit_code
+       FROM stock_blocks sb' . $blJoins . '
+      WHERE ' . $blWhere . $blGrid . '
       ORDER BY ' . $grid->orderSql('sb.created_at DESC, sb.id DESC') . $grid->limitSql(),
     $blArg
 );
 
 $blSum = DB::one(
     'SELECT COUNT(*) AS cnt, COALESCE(SUM(sb.quantity),0) AS qty
-       FROM stock_blocks sb
-      WHERE ' . $blWhere,
+       FROM stock_blocks sb' . $blJoins . '
+      WHERE ' . $blWhere . $blGrid,
     $blArg
 ) ?: ['cnt' => 0, 'qty' => 0];
 

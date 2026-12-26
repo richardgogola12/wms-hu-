@@ -49,7 +49,7 @@ $locations = $whId
     : [];
 
 $rows = ($whId && $fromId)
-    ? DB::all('SELECT si.id, si.quantity, si.reserved_quantity, si.batch_no, si.expiry_date,
+    ? DB::all('SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, si.expiry_date,
                       p.code, p.name, u.code AS unit_code
                FROM stock_items si
                JOIN products p ON p.id = si.product_id
@@ -119,7 +119,7 @@ include __DIR__ . '/../views/header.php';
           <th style="width:130px">Kód</th><th>Názov</th>
           <th style="width:110px">Šarža</th>
           <th style="width:90px" class="hx-num">Na lokácii</th>
-          <th style="width:90px" class="hx-num">Rezervované</th>
+          <th style="width:90px" class="hx-num">Rezerv. / blok.</th>
           <th style="width:90px" class="hx-num">Voľné</th>
           <th style="width:110px"></th>
         </tr></thead>
@@ -127,14 +127,15 @@ include __DIR__ . '/../views/header.php';
         <?php if (!$rows): ?>
           <tr><td colspan="7" class="hx-empty">Lokácia je prázdna.</td></tr>
         <?php endif; ?>
-        <?php foreach ($rows as $r): $free = (float)$r['quantity'] - (float)$r['reserved_quantity']; ?>
+        <?php foreach ($rows as $r): $free = max(0, (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity']); ?>
           <tr>
             <td><strong><?= h((string)$r['code']) ?></strong></td>
             <td><?= h((string)$r['name']) ?></td>
             <td><?= h((string)$r['batch_no']) ?: '—' ?></td>
             <td class="hx-num"><?= fmt_qty($r['quantity']) ?></td>
             <td class="hx-num <?= (float)$r['reserved_quantity'] > 0 ? 'text-warning' : 'text-muted' ?>">
-              <?= fmt_qty($r['reserved_quantity']) ?></td>
+              <?= fmt_qty($r['reserved_quantity']) ?><?php if ((float)$r['blocked_quantity'] > 0): ?>
+              <span class="text-danger" title="blokované"> / <?= fmt_qty($r['blocked_quantity']) ?></span><?php endif; ?></td>
             <td class="hx-num"><strong><?= fmt_qty($free) ?></strong></td>
             <td>
               <button class="btn btn-sm btn-outline-primary py-0 px-2" data-bs-toggle="modal"
@@ -180,7 +181,7 @@ include __DIR__ . '/../views/header.php';
       </div>
     </form>
 
-    <?php foreach ($rows as $r): $free = (float)$r['quantity'] - (float)$r['reserved_quantity']; ?>
+    <?php foreach ($rows as $r): $free = max(0, (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity']); ?>
       <div class="modal fade" id="mv<?= (int)$r['id'] ?>" tabindex="-1"><div class="modal-dialog">
         <form method="post" class="modal-content hx-form"><?= csrf_field() ?>
           <input type="hidden" name="act" value="move">

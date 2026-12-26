@@ -117,7 +117,7 @@ if (get_int('from')) {
         exit;
     }
     $rows = DB::all(
-        'SELECT si.id AS si_id, si.product_id, si.quantity, si.reserved_quantity, si.batch_no,
+        'SELECT si.id AS si_id, si.product_id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no,
                 p.code, p.name, u.code AS unit_code
          FROM stock_items si
          JOIN products p ON p.id = si.product_id
@@ -164,7 +164,7 @@ if (get_int('from')) {
     /* ťuknutím na riadok sa presúva konkrétna položka z tejto lokácie */
     $grid = [];
     foreach ($rows as $r) {
-        $free = (float)$r['quantity'] - (float)$r['reserved_quantity'];
+        $free = (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity'];
         $grid[] = [
             'url'   => surl('move', ['item' => (int)$r['product_id'], 'si' => (int)$r['si_id']]),
             'cells' => [
@@ -234,7 +234,7 @@ if (get_int('item')) {
 
     /* zásoby tohto tovaru – zdrojové lokácie */
     $stocks = DB::all(
-        'SELECT si.id, si.quantity, si.reserved_quantity, si.batch_no, si.expiry_date,
+        'SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, si.expiry_date,
                 si.location_id, l.code AS loc_code
          FROM stock_items si
          LEFT JOIN locations l ON l.id = si.location_id
@@ -261,7 +261,7 @@ if (get_int('item')) {
         include __DIR__ . '/../../views/scan_header.php';
         $grid = [];
         foreach ($stocks as $x) {
-            $free = (float)$x['quantity'] - (float)$x['reserved_quantity'];
+            $free = (float)$x['quantity'] - (float)$x['reserved_quantity'] - (float)$x['blocked_quantity'];
             $grid[] = [
                 'url'   => surl('move', ['item' => $pid, 'si' => (int)$x['id'], 'to' => $to]),
                 'sel'   => (int)$x['id'] === $siId,
@@ -306,7 +306,7 @@ if (get_int('item')) {
         return;
     }
 
-    $free  = $src ? max(0, (float)$src['quantity'] - (float)$src['reserved_quantity']) : 0.0;
+    $free  = $src ? max(0, (float)$src['quantity'] - (float)$src['reserved_quantity'] - (float)$src['blocked_quantity']) : 0.0;
     $total = 0.0;
     foreach ($stocks as $x) {
         $total += (float)$x['quantity'];

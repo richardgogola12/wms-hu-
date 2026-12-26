@@ -124,6 +124,9 @@ $pages = [
     ['stock',      ['export' => 'xlsx']],
     ['movements',  ['export' => 'xlsx']],
     ['orders',     ['export' => 'xlsx']],
+    ['shipments',  ['a' => 'export']],
+    ['movements',  ['export' => 'xlsx']],
+    ['orders',     ['export' => 'xlsx']],
     ['reports',    ['export' => 'xlsx', 'r' => 'valuation']],
     /* útržky do modálnych okien – tá istá stránka bez hlavičky */
     ['products', ['a' => 'edit', 'id' => 1, 'frag' => 1]],
@@ -156,6 +159,44 @@ $fail = 0;
 foreach ($pages as [$p, $q]) {
     $fail += smoke_run_app($tmp, $p, $q, $dump) ? 0 : 1;
 }
+
+/* ---------------------------------------------------------------------
+   Zoznamy s filtrom na každom stĺpci
+
+   Filter stĺpca pridáva do dotazu vlastné podmienky aj parametre. Keď
+   ich stránka pošle aj do ďalšieho dotazu (súčet, počet, export), ostrá
+   databáza spadne – a bez filtra sa to neukáže. Preto sa každá stránka
+   vykreslí ešte raz so zapnutým filtrom na všetkých stĺpcoch naraz.
+   --------------------------------------------------------------------- */
+echo "\nZOZNAMY S FILTROM NA KAŽDOM STĹPCI\n";
+$g = (string)file_get_contents($tmp . '/src/gridquery.php');
+$g = str_replace('$this->read($input ?? $_GET);',
+    '$this->read($input ?? (getenv(\'WMS_SMOKE_ALLF\') === \'1\' ? self::smokeAll($this->cols) : $_GET));', $g);
+$g = preg_replace('/\}\s*$/', <<<'GQ'
+
+    /** Dymový test: filter na každý stĺpec podľa typu. */
+    private static function smokeAll(array $cols): array
+    {
+        $f = $o = [];
+        foreach ($cols as $k => $c) {
+            switch ($c['type']) {
+                case 'number': $f[$k] = '1'; $o[$k] = 'eq'; break;
+                case 'date':   $f[$k] = '2026-01-01'; $o[$k] = 'eq'; break;
+                case 'enum':   $f[$k] = (string)array_key_first((array)$c['enum']); $o[$k] = 'eq'; break;
+                default:       $f[$k] = 'x'; $o[$k] = 'eq';
+            }
+        }
+        return ['f' => $f, 'o' => $o] + $_GET;
+    }
+}
+GQ, $g, 1);
+file_put_contents($tmp . '/src/gridquery.php', $g);
+putenv('WMS_SMOKE_ALLF=1');
+$seenPage = [];
+foreach ($pages as [$p, $q]) {
+    $fail += smoke_run_app($tmp, $p, $q, false) ? 0 : 1;
+}
+putenv('WMS_SMOKE_ALLF=0');
 
 /* ---------------------------------------------------------------------
    Opakovaný :parameter v dotaze

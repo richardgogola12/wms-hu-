@@ -166,6 +166,9 @@ if (!$grid->hasFilter('status')) {
     $shWhere .= " AND s.status <> 'CANCELLED'";
 }
 
+/* prehľad nad zoznamom ide bez filtra stĺpcov – parametre filtra by
+   bez jeho podmienky ostrá databáza odmietla */
+$shBase = $shArg;
 $rows = DB::all(
     'SELECT s.*, p.name AS partner_name, p.city AS partner_city,
             c.name AS carrier_name, c.tracking_url,
@@ -186,7 +189,7 @@ $shStat = DB::one(
             COALESCE(SUM(CASE WHEN status = 'PACKED' THEN 1 ELSE 0 END),0) AS packed_cnt,
             COALESCE(SUM(package_count),0) AS packages
        FROM shipments s WHERE " . $shWhere,
-    $shArg
+    $shBase
 ) ?: ['total' => 0, 'new_cnt' => 0, 'packed_cnt' => 0, 'packages' => 0];
 
 $PAGE_TITLE    = 'Expedícia';

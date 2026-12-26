@@ -290,9 +290,32 @@ function scan_on_hand(int $productId, ?int $whId = null): float
 {
     $whId = $whId ?? scan_wh();
     return (float)DB::val(
-        'SELECT COALESCE(SUM(GREATEST(0, quantity - reserved_quantity)),0) FROM stock_items
+        'SELECT COALESCE(SUM(GREATEST(0, quantity - reserved_quantity - blocked_quantity)),0) FROM stock_items
          WHERE company_id = :c AND product_id = :p AND warehouse_id = :w',
         ['c' => Auth::companyId(), 'p' => $productId, 'w' => $whId],
+        0.0
+    );
+}
+
+/**
+ * Koľko z tovaru smie vydať konkrétny doklad: voľné (bez rezervácií
+ * a blokovaného) + to, čo si doklad sám rezervoval – inak by si
+ * potvrdená výdajka zablokovala vlastný tovar.
+ */
+function scan_avail_for_doc(int $productId, int $docId, ?int $whId = null): float
+{
+    $own = (float)DB::val('SELECT COALESCE(SUM(reserved_quantity),0) FROM document_items
+                            WHERE document_id = :d AND product_id = :p', ['d' => $docId, 'p' => $productId], 0.0);
+    return scan_on_hand($productId, $whId) + $own;
+}
+
+/** Blokované množstvo tovaru na sklade (karanténa, poškodené…). */
+function scan_blocked_qty(int $productId, ?int $whId = null): float
+{
+    return (float)DB::val(
+        'SELECT COALESCE(SUM(blocked_quantity),0) FROM stock_items
+         WHERE company_id = :c AND product_id = :p AND warehouse_id = :w',
+        ['c' => Auth::companyId(), 'p' => $productId, 'w' => $whId ?? scan_wh()],
         0.0
     );
 }
@@ -733,7 +756,7 @@ function scan_pick_plan(int $docId): array
         }
         $params = ['c' => $cid, 'w' => $wh, 'p' => (int)$it['product_id']];
         $sql = 'SELECT si.id, si.location_id, si.batch_no, si.expiry_date,
-                       si.quantity, si.reserved_quantity, l.code AS loc_code
+                       si.quantity, si.reserved_quantity, si.blocked_quantity, l.code AS loc_code
                 FROM stock_items si
                 LEFT JOIN locations l ON l.id = si.location_id
                 WHERE si.company_id = :c AND si.warehouse_id = :w
@@ -761,7 +784,7 @@ function scan_pick_plan(int $docId): array
             }
             $k = (int)$it['product_id'] . '|' . (int)$r['location_id'] . '|' . (string)$r['batch_no'];
             $avail = (float)$r['quantity'] - (float)$r['reserved_quantity'] + (float)($own[$k] ?? 0);
-            $avail = min($avail, (float)$r['quantity']);
+            $avail = min($avail, (float)$r['quantity'] - (float)$r['blocked_quantity']);   // blokované sa nevydáva
             if ($avail <= 0.0001) {
                 continue;
             }

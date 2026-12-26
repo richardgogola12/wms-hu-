@@ -712,7 +712,10 @@ final class Stock
         $skipped = 0;
         $partial = 0;
         foreach ($rows as $r) {
-            $free = (float)$r['quantity'] - (float)$r['reserved_quantity'];
+            /* blokované (karanténa) aj rezervované zostávajú – inak by presun
+               celého riadku spadol na kontrole blokovanej zásoby a nepresunulo
+               by sa ani to, čo voľné je */
+            $free = (float)$r['quantity'] - (float)$r['reserved_quantity'] - (float)$r['blocked_quantity'];
             if ($free <= 0.0000001) {
                 $skipped++;
                 continue;
@@ -732,7 +735,7 @@ final class Stock
 
         $msg = 'Presunutých položiek: <b>' . $moved . '</b>.';
         if ($partial) {
-            $msg .= ' Pri ' . $partial . ' položkách zostali rezervované kusy na pôvodnej lokácii.';
+            $msg .= ' Pri ' . $partial . ' položkách zostali rezervované alebo blokované kusy na pôvodnej lokácii.';
         }
         if ($skipped) {
             $msg .= ' Nepresunutých: ' . $skipped . '.';

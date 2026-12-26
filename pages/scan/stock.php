@@ -33,7 +33,7 @@ if (get_str('pick') !== '') {
     $params = ['c' => $cid, 'w' => scan_wh()];
     $sql = 'SELECT p.id, p.code, p.name, u.code AS unit_code,
                    SUM(si.quantity) AS qty,
-                   SUM(si.quantity - si.reserved_quantity) AS free
+                   SUM(si.quantity - si.reserved_quantity - si.blocked_quantity) AS free
             FROM stock_items si
             JOIN products p ON p.id = si.product_id
             JOIN units u ON u.id = p.unit_id
@@ -110,7 +110,7 @@ if (get_int('pid')) {
  * =================================================================== */
 if ($prod && get_int('umiest')) {
     $rows = DB::all(
-        'SELECT si.quantity, si.reserved_quantity, si.batch_no, l.code AS loc_code
+        'SELECT si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, l.code AS loc_code
          FROM stock_items si
          LEFT JOIN locations l ON l.id = si.location_id
          WHERE si.company_id = :c AND si.warehouse_id = :w
@@ -136,7 +136,8 @@ if ($prod && get_int('umiest')) {
                 (string)($i + 1),
                 h((string)($r['loc_code'] ?? 'bez lokácie')),
                 h((string)($r['batch_no'] ?: '—')),
-                fmt_qty($r['quantity'], 0),
+                fmt_qty($r['quantity'], 0) . ((float)$r['blocked_quantity'] > 0
+                    ? ' <span class="r-txt" title="blokované">(blok. ' . fmt_qty($r['blocked_quantity'], 0) . ')</span>' : ''),
                 h((string)$prod['unit_code']),
             ],
         ];
@@ -205,7 +206,12 @@ include __DIR__ . '/../../views/scan_header.php';
            AND o.status IN ('SENT','PARTIAL')",
         ['c' => $cid, 'p' => (int)$prod['id']], 0.0
     );
-    $free = max(0, $here - $res);
+    $blk = (float)DB::val(
+        'SELECT COALESCE(SUM(blocked_quantity),0) FROM stock_items
+         WHERE company_id = :c AND warehouse_id = :w AND product_id = :p',
+        ['c' => $cid, 'w' => scan_wh(), 'p' => (int)$prod['id']], 0.0
+    );
+    $free = max(0, $here - $res - $blk);
     $low  = (float)$prod['min_stock'] > 0 && $total < (float)$prod['min_stock'];
 ?>
 
@@ -218,6 +224,12 @@ include __DIR__ . '/../../views/scan_header.php';
     <?php if ($res > 0): ?>
       <div class="sc-kv"><span class="lbl">Z toho rezervované</span>
         <b class="a-txt"><?= fmt_qty($res, 0) ?></b></div>
+    <?php endif; ?>
+    <?php if ($blk > 0): ?>
+      <div class="sc-kv"><span class="lbl">Z toho blokované</span>
+        <b class="r-txt"><?= fmt_qty($blk, 0) ?></b></div>
+    <?php endif; ?>
+    <?php if ($res > 0 || $blk > 0): ?>
       <div class="sc-kv"><span class="lbl">Voľné</span>
         <b><?= fmt_qty($free, 0) ?></b></div>
     <?php endif; ?>

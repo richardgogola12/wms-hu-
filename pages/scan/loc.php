@@ -51,7 +51,7 @@ if (get_int('id')) {
 /* ---------------- detail lokácie ---------------- */
 if ($loc) {
     $rows = DB::all(
-        'SELECT si.id AS si_id, si.quantity, si.reserved_quantity, si.batch_no,
+        'SELECT si.id AS si_id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no,
                 p.id AS product_id, p.code, p.name, u.code AS unit_code
          FROM stock_items si
          JOIN products p ON p.id = si.product_id
@@ -82,7 +82,8 @@ if ($loc) {
                 h((string)$r['code']),
                 h(mb_strimwidth((string)$r['name'], 0, 20, '…')),
                 h((string)($r['batch_no'] ?: '—')),
-                fmt_qty($r['quantity'], 0),
+                fmt_qty($r['quantity'], 0) . ((float)$r['blocked_quantity'] > 0
+                    ? ' <span class="r-txt" title="blokované">(blok. ' . fmt_qty($r['blocked_quantity'], 0) . ')</span>' : ''),
                 h((string)$r['unit_code']),
             ],
         ];

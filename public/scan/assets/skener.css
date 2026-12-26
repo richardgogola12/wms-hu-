@@ -125,6 +125,7 @@ html, body {
 .t13 { font-size: 13px; }
 .mut { color: var(--muted); }
 .okc { color: var(--ok); }
+.badc { color: var(--bad); }
 .backc { color: var(--back); }
 .b { font-weight: 700; }
 

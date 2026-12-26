@@ -147,6 +147,9 @@ if (!$grid->hasFilter('status')) {
     $clWhere .= " AND c.status NOT IN ('CLOSED','CANCELLED')";
 }
 
+/* prehľad nad zoznamom ide bez filtra stĺpcov – parametre filtra by
+   bez jeho podmienky ostrá databáza odmietla */
+$clBase = $clArg;
 $rows = DB::all(
     'SELECT c.*, p.name AS partner_name, p.code AS partner_code,
             w.code AS wh_code, u.full_name AS author
@@ -162,7 +165,7 @@ $rows = DB::all(
 $clSum = DB::one(
     'SELECT COUNT(*) AS cnt, COALESCE(SUM(c.total_value),0) AS val
        FROM claims c WHERE ' . $clWhere,
-    $clArg
+    $clBase
 ) ?: ['cnt' => 0, 'val' => 0];
 
 $PAGE_TITLE    = 'Reklamácie a vratky';

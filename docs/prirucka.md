@@ -1315,6 +1315,11 @@ kamery alebo ručného zadania:
 - **pri výdaji musí byť na naskenovanom regáli dosť tovaru** – inak
   *Na regáli A-01 je X len 3 ks. Naskenujte iný regál.* Započíta sa aj to,
   čo je z regála už naskenované na iných riadkoch toho istého dokladu,
+- **blokovaná zásoba sa nevydáva** (karanténa, poškodené, pozastavené…).
+  Skener ju do voľného množstva nepočíta a v hláške povie, koľko je
+  blokované. Uvoľniť ju treba v kancelárii (*Sklad → Blokovaná zásoba*),
+- tovar, ktorý si doklad sám rezervoval (potvrdená výdajka), sa počíta
+  ako dostupný pre tento doklad – iným dokladom ho skener nedá,
 - skladník musí mať právo na danú činnosť a zariadenie musí byť na
   sklade povolené.
 
@@ -1326,8 +1331,8 @@ Presun tovaru z regála na regál v troch krokoch:
 
 1. **Naskenujte tovar alebo regál**, odkiaľ beriete. Ukáže sa zoznam
    zásob – pri tovare všetky regály, kde leží, pri regáli všetok tovar
-   na ňom. Pri zásobe, z ktorej je časť odložená pre doklad alebo
-   blokovaná, je oranžovo *voľné 4*.
+   na ňom. Pri zásobe, z ktorej je časť odložená pre doklad, je oranžovo
+   *voľné 4 · odložené 2*; pri blokovanej červeno *voľné 4 · blokované 6*.
 2. **Ťuknite na zásobu** a zadajte množstvo (*Všetko voľné* doplní celé
    voľné množstvo).
 3. **Naskenujte cieľový regál.** Pruh zoranžovie: *2 · Naskenujte
@@ -1342,8 +1347,13 @@ rozrobený krok. Presúvať sa dá len voľné množstvo.
 Kontrola nič nemení, len ukazuje:
 
 - **naskenovaný regál** → čo na ňom leží, s množstvami, šaržami
-  a odloženým či blokovaným množstvom,
-- **naskenovaný tovar** → kde všade na sklade je, spolu a koľko je voľné.
+  a odloženým či blokovaným množstvom aj s dôvodom (*blokované 6
+  (karanténa)*),
+- **naskenovaný tovar** → kde všade na sklade je, spolu, koľko je voľné
+  a koľko blokované; pri každom regáli aj odložené a blokované množstvo.
+
+Voľné = na sklade − odložené pre doklady − blokované. To isté ukazuje aj
+klasický terminál (*Stav tovaru*, *Tovar na umiestnení*, *Presun*).
 
 Je to najrýchlejší spôsob, ako zistiť, či čítačka správne číta štítok
 a či kód patrí tomu tovaru, ktorý držíte v ruke.

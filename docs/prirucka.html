@@ -1614,13 +1614,15 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <li>naskenovaný tovar musí byť na doklade – inak <em>Tovar X na doklade nie je</em> (s právom <code>scan.doc_items</code> sa pridá, kapitola 14.7),</li>
 <li>regál musí patriť vybranému skladu,</li>
 <li><strong>pri výdaji musí byť na naskenovanom regáli dosť tovaru</strong> – inak <em>Na regáli A-01 je X len 3 ks. Naskenujte iný regál.</em> Započíta sa aj to, čo je z regála už naskenované na iných riadkoch toho istého dokladu,</li>
+<li><strong>blokovaná zásoba sa nevydáva</strong> (karanténa, poškodené, pozastavené…). Skener ju do voľného množstva nepočíta a v hláške povie, koľko je blokované. Uvoľniť ju treba v kancelárii (<em>Sklad → Blokovaná zásoba</em>),</li>
+<li>tovar, ktorý si doklad sám rezervoval (potvrdená výdajka), sa počíta ako dostupný pre tento doklad – iným dokladom ho skener nedá,</li>
 <li>skladník musí mať právo na danú činnosť a zariadenie musí byť na sklade povolené.</li>
 </ul>
 <div class="pagebreak"></div>
 <h1 id="zmena-umiestnenia" class="chapter">15. Zmena umiestnenia</h1>
 <p>Presun tovaru z regála na regál v troch krokoch:</p>
 <ol type="1">
-<li><strong>Naskenujte tovar alebo regál</strong>, odkiaľ beriete. Ukáže sa zoznam zásob – pri tovare všetky regály, kde leží, pri regáli všetok tovar na ňom. Pri zásobe, z ktorej je časť odložená pre doklad alebo blokovaná, je oranžovo <em>voľné 4</em>.</li>
+<li><strong>Naskenujte tovar alebo regál</strong>, odkiaľ beriete. Ukáže sa zoznam zásob – pri tovare všetky regály, kde leží, pri regáli všetok tovar na ňom. Pri zásobe, z ktorej je časť odložená pre doklad, je oranžovo <em>voľné 4 · odložené 2</em>; pri blokovanej červeno <em>voľné 4 · blokované 6</em>.</li>
 <li><strong>Ťuknite na zásobu</strong> a zadajte množstvo (<em>Všetko voľné</em> doplní celé voľné množstvo).</li>
 <li><strong>Naskenujte cieľový regál.</strong> Pruh zoranžovie: <em>2 · Naskenujte CIEĽOVÝ regál pre 5 × SKR-10</em>.</li>
 </ol>
@@ -1629,9 +1631,10 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <h1 id="kontrola" class="chapter">16. Kontrola</h1>
 <p>Kontrola nič nemení, len ukazuje:</p>
 <ul>
-<li><strong>naskenovaný regál</strong> → čo na ňom leží, s množstvami, šaržami a odloženým či blokovaným množstvom,</li>
-<li><strong>naskenovaný tovar</strong> → kde všade na sklade je, spolu a koľko je voľné.</li>
+<li><strong>naskenovaný regál</strong> → čo na ňom leží, s množstvami, šaržami a odloženým či blokovaným množstvom aj s dôvodom (<em>blokované 6 (karanténa)</em>),</li>
+<li><strong>naskenovaný tovar</strong> → kde všade na sklade je, spolu, koľko je voľné a koľko blokované; pri každom regáli aj odložené a blokované množstvo.</li>
 </ul>
+<p>Voľné = na sklade − odložené pre doklady − blokované. To isté ukazuje aj klasický terminál (<em>Stav tovaru</em>, <em>Tovar na umiestnení</em>, <em>Presun</em>).</p>
 <p>Je to najrýchlejší spôsob, ako zistiť, či čítačka správne číta štítok a či kód patrí tomu tovaru, ktorý držíte v ruke.</p>
 <div class="pagebreak"></div>
 <h1 id="inventúra-v-skeneri" class="chapter">17. Inventúra v skeneri</h1>
