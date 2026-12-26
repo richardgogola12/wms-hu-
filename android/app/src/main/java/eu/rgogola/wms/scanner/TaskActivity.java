@@ -95,7 +95,8 @@ public class TaskActivity extends BaseActivity {
 
     private void paintLoc() {
         if (ctxLoc.isEmpty()) {
-            locBar.setText(pendingItem > 0 ? "Naskenujte regál, kam tovar ukladáte" : "Regál: nenaskenovaný");
+            locBar.setText(pendingItem > 0 ? (inbound() ? "Naskenujte regál, kam tovar ukladáte"
+                    : "Naskenujte regál, odkiaľ tovar beriete") : "Regál: nenaskenovaný");
             locBar.setBackground(Ui.round(this, pendingItem > 0 ? Ui.BACK : Color.parseColor("#E6EBF0"), 12, 0));
             locBar.setTextColor(pendingItem > 0 ? Color.WHITE : Ui.MUTED);
         } else {
@@ -130,9 +131,14 @@ public class TaskActivity extends BaseActivity {
             }
         }
         if (nx != null) {
-            String nl = nx.optString("loc").isEmpty() ? nx.optString("suggest") : nx.optString("loc");
-            next.setText("Ďalej: " + (nl.isEmpty() ? "" : "regál " + nl + (nx.optString("loc").isEmpty() ? " (návrh)" : "") + " · ")
-                    + nx.optString("code") + " · zostáva " + Ui.qty(nx.optDouble("qty") - nx.optDouble("picked"))
+            JSONArray npl = nx.optJSONArray("plan");
+            boolean hasPlan = npl != null && npl.length() > 0;
+            String nl = hasPlan ? npl.optJSONObject(0).optString("loc")
+                    : (nx.optString("loc").isEmpty() ? nx.optString("suggest") : nx.optString("loc"));
+            next.setText("Ďalej: " + (nl.isEmpty() ? "" : "regál " + nl
+                    + (nx.optString("loc").isEmpty() && !hasPlan ? " (návrh)" : "") + " · ")
+                    + nx.optString("code") + (hasPlan ? " · vezmite " + Ui.qty(npl.optJSONObject(0).optDouble("qty"))
+                    : " · zostáva " + Ui.qty(nx.optDouble("qty") - nx.optDouble("picked")))
                     + " " + nx.optString("unit"));
             next.setVisibility(View.VISIBLE);
         } else {
@@ -157,9 +163,23 @@ public class TaskActivity extends BaseActivity {
             }
             if (!where.trim().isEmpty()) {
                 left.addView(Ui.text(this, "Regál " + where.trim(), 16, Ui.MUTED, true));
-            } else if (!l.optString("suggest").isEmpty()) {
+            }
+            JSONArray pl = l.optJSONArray("plan");
+            if (!done && pl != null && pl.length() > 0) {
+                StringBuilder sb = new StringBuilder("Vezmite: ");
+                for (int k = 0; k < pl.length(); k++) {
+                    JSONObject x = pl.optJSONObject(k);
+                    sb.append(k > 0 ? " · " : "").append(x.optString("loc")).append(" → ")
+                            .append(Ui.qty(x.optDouble("qty"))).append(" ").append(l.optString("unit"));
+                }
+                left.addView(Ui.text(this, sb.toString(), 16, Ui.BACK, true));
+            } else if (where.trim().isEmpty() && !l.optString("suggest").isEmpty()) {
                 left.addView(Ui.text(this, "Návrh: regál " + l.optString("suggest")
                         + (l.optString("suggest_why").isEmpty() ? "" : " · " + l.optString("suggest_why")), 16, Ui.BACK, true));
+            }
+            if (!done && l.optDouble("short", 0) > 0) {
+                left.addView(Ui.text(this, "Na sklade chýba " + Ui.qty(l.optDouble("short")) + " " + l.optString("unit"),
+                        15, Ui.BAD, true));
             }
             final boolean added = l.optBoolean("added");
             if (added) {
@@ -269,6 +289,16 @@ public class TaskActivity extends BaseActivity {
                 return;
             }
         }
+        JSONArray plan = l.optJSONArray("plan");
+        if (!inbound() && ctxLocId == 0 && l.optInt("location_id") <= 0 && plan != null && plan.length() > 0
+                && plan.optJSONObject(0).optInt("location_id") > 0) {
+            JSONObject f = plan.optJSONObject(0);
+            pendingItem = itemId;
+            paintLoc();
+            msgWarn("Naskenujte regál, odkiaľ " + l.optString("code") + " beriete. Návrh: " + f.optString("loc")
+                    + " → " + Ui.qty(f.optDouble("qty")) + " " + l.optString("unit") + ".");
+            return;
+        }
         String where = ctxLocId > 0 ? ctxLoc : l.optString("loc");
         if (l.optBoolean("added")) {
             String info = l.optString("name") + "\n" + (inbound() ? "Ukladá sa na: " : "Berie sa z: ")
@@ -283,7 +313,28 @@ public class TaskActivity extends BaseActivity {
                 + (where.isEmpty() ? "—" : "regál " + where) + "\nNa doklade: " + Ui.qty(l.optDouble("qty")) + " "
                 + l.optString("unit") + "\nNaskenované: " + Ui.qty(l.optDouble("picked")) + " " + l.optString("unit")
                 + "\nZostáva: " + Ui.qty(rem) + " " + l.optString("unit");
-        QtyDialog.show(this, l.optString("code") + " – koľko " + (inbound() ? "ukladáte?" : "beriete?"), info, rem, rem,
+        double def = rem;
+        JSONObject at = l.optJSONObject("at");
+        if (!inbound() && at != null) {
+            int lid = ctxLocId > 0 ? ctxLocId : l.optInt("location_id");
+            double av = at.optDouble(String.valueOf(lid), 0);
+            info += "\nNa regáli " + (where.isEmpty() ? "bez regálu" : where) + " je voľných: " + Ui.qty(av) + " "
+                    + l.optString("unit");
+            def = Math.min(rem, av);
+            if (av < rem - 0.0005 && plan != null) {
+                StringBuilder o = new StringBuilder();
+                for (int k = 0; k < plan.length(); k++) {
+                    JSONObject x = plan.optJSONObject(k);
+                    if (x.optInt("location_id") != lid) {
+                        o.append(o.length() > 0 ? ", " : "").append(x.optString("loc")).append(" ").append(Ui.qty(x.optDouble("qty")));
+                    }
+                }
+                if (o.length() > 0) {
+                    info += "\nZvyšok vezmite z: " + o;
+                }
+            }
+        }
+        QtyDialog.show(this, l.optString("code") + " – koľko " + (inbound() ? "ukladáte?" : "beriete?"), info, def, rem,
                 "Zvyšok", q -> send(itemId, q));
     }
 

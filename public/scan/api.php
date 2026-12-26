@@ -356,6 +356,43 @@ $taskOut = static function (array $doc) use ($cid, $whId, $canAdd): array {
             ['c' => $cid, 'w' => $whId, 'p' => $pid], '');
         return $sugg[$k] = [$code, $code !== '' ? 'najviac tovaru (bez blokovaného)' : ''];
     };
+    /* Výdaj: odkiaľ a koľko vziať. Pre každý tovar sa načíta zásoba po
+       regáloch (bez blokovaného, najskôr expirujúce, potom najstaršie),
+       odpočíta sa, čo je z regála na tomto doklade už naskenované, a
+       nevybavené riadky si ju postupne rozdelia – dva riadky toho istého
+       tovaru tak nedostanú ten istý kus. */
+    $avail = [];      // pid|batch => [loc_id => ['loc'=>code,'q'=>voľné]] – postupne sa rozdeľuje
+    $rawAvail = [];   // to isté pred rozdelením medzi riadky
+    $stockOf = static function (int $pid, string $batch) use (&$avail, &$rawAvail, $cid, $whId, $doc): array {
+        $k = $pid . '|' . $batch;
+        if (!isset($avail[$k])) {
+            $par = ['c' => $cid, 'w' => $whId, 'p' => $pid];
+            $sql = 'SELECT si.location_id, COALESCE(l.code, \'\') AS code, SUM(si.quantity - si.blocked_quantity) AS q,
+                           MIN(si.expiry_date) AS exp, MIN(si.id) AS sid
+                      FROM stock_items si LEFT JOIN locations l ON l.id = si.location_id
+                     WHERE si.company_id = :c AND si.warehouse_id = :w AND si.product_id = :p
+                       AND si.quantity - si.blocked_quantity > 0 AND (si.location_id = 0 OR l.is_active = 1)';
+            if ($batch !== '') {
+                $sql .= ' AND si.batch_no = :b';
+                $par['b'] = $batch;
+            }
+            $sql .= ' GROUP BY si.location_id, l.code ORDER BY (exp IS NULL), exp, sid';
+            $avail[$k] = [];
+            foreach (DB::all($sql, $par) as $r) {
+                $avail[$k][(int)$r['location_id']] = ['loc' => (string)$r['code'], 'q' => (float)$r['q']];
+            }
+            /* už naskenované z regála na tomto doklade */
+            foreach (DB::all('SELECT location_id, SUM(picked_quantity) AS q FROM document_items
+                               WHERE document_id = :d AND product_id = :p AND picked_quantity > 0 GROUP BY location_id',
+                             ['d' => (int)$doc['id'], 'p' => $pid]) as $r) {
+                if (isset($avail[$k][(int)$r['location_id']])) {
+                    $avail[$k][(int)$r['location_id']]['q'] = max(0, $avail[$k][(int)$r['location_id']]['q'] - (float)$r['q']);
+                }
+            }
+            $rawAvail[$k] = $avail[$k];
+        }
+        return $avail[$k];
+    };
     $plan = 0.0;
     $done = 0.0;
     $out = [];
@@ -371,8 +408,55 @@ $taskOut = static function (array $doc) use ($cid, $whId, $canAdd): array {
             'target' => (string)($l['target_code'] ?? ''), 'batch' => (string)$l['batch_no'],
             'suggest' => '', 'suggest_why' => '', 'added' => (string)$l['note'] === SCAN_ADDED,
         ];
-        if ((int)$l['location_id'] === 0 && (float)$l['picked_quantity'] < (float)$l['quantity']) {
-            [$sc, $sw] = $suggest((int)$l['product_id'], (float)$l['quantity'] - (float)$l['picked_quantity']);
+        $rem = (float)$l['quantity'] - (float)$l['picked_quantity'];
+        if ($dir !== 'in' && (string)$l['note'] !== SCAN_ADDED) {
+            $pid = (int)$l['product_id'];
+            $st  = $stockOf($pid, (string)$l['batch_no']);
+            $k   = $pid . '|' . (string)$l['batch_no'];
+            /* zostatok na regáloch pre ručné zadanie množstva v skeneri */
+            $at = [];
+            foreach ($rawAvail[$k] as $lid => $x) {
+                $at[(string)$lid] = api_num($x['q']);
+            }
+            $out[count($out) - 1]['at'] = (object)$at;
+            if ($rem > 0.0000001) {
+                /* regál z dokladu ide prvý, potom poradie zásoby */
+                $order = array_keys($st);
+                if ((int)$l['location_id'] > 0) {
+                    usort($order, static fn($a, $b) => ((int)$a === (int)$l['location_id'] ? 0 : 1)
+                                                      <=> ((int)$b === (int)$l['location_id'] ? 0 : 1));
+                }
+                $pl = [];
+                $need = $rem;
+                foreach ($order as $lid) {
+                    if ($need <= 0.0000001) {
+                        break;
+                    }
+                    $take = min($need, $avail[$k][$lid]['q']);
+                    if ($take <= 0.0000001) {
+                        continue;
+                    }
+                    $avail[$k][$lid]['q'] -= $take;
+                    $need -= $take;
+                    $pl[] = ['location_id' => (int)$lid, 'loc' => $st[$lid]['loc'] !== '' ? $st[$lid]['loc'] : 'bez regálu',
+                             'qty' => api_num($take)];
+                }
+                $out[count($out) - 1]['plan'] = $pl;
+                $out[count($out) - 1]['short'] = api_num(max(0, $need));
+                if ($pl) {
+                    $first = $pl[0];
+                    $out[count($out) - 1]['suggest'] = $first['loc'];
+                    $out[count($out) - 1]['suggest_id'] = $first['location_id'];
+                    $out[count($out) - 1]['suggest_why'] = 'vezmite ' . fmt_qty($first['qty']) . ' ' . $l['unit_code']
+                        . (count($pl) > 1 ? ' · potom ' . implode(', ', array_map(
+                            static fn($x) => $x['loc'] . ' ' . fmt_qty($x['qty']), array_slice($pl, 1))) : '')
+                        . ($need > 0.0000001 ? ' · chýba ' . fmt_qty($need) : '');
+                } elseif ($need > 0.0000001) {
+                    $out[count($out) - 1]['suggest_why'] = 'na sklade nie je voľný tovar';
+                }
+            }
+        } elseif ((int)$l['location_id'] === 0 && $rem > 0.0000001) {
+            [$sc, $sw] = $suggest((int)$l['product_id'], $rem);
             $out[count($out) - 1]['suggest'] = $sc;
             $out[count($out) - 1]['suggest_why'] = $sw;
         }
@@ -634,6 +718,20 @@ switch ($a) {
                 api_err('Pri príjme naskenujte lokáciu, kam tovar ukladáte.', 'needloc');
             }
         }
+        /* výdaj bez regálu: keď tovar „bez regálu" nie je (leží na regáloch),
+           skladník musí naskenovať, odkiaľ berie – inak by sa nevedelo, z
+           ktorého regála kusy ubudli */
+        if ($dir !== 'in' && $newLoc <= 0 && $qty > 0) {
+            $atZero = (float)DB::val('SELECT COALESCE(SUM(quantity - blocked_quantity),0) FROM stock_items
+                                       WHERE company_id = :c AND warehouse_id = :w AND product_id = :p AND location_id = 0',
+                                     ['c' => $cid, 'w' => $whId, 'p' => (int)$item['product_id']], 0.0);
+            $onShelf = (int)DB::val('SELECT COUNT(*) FROM stock_items WHERE company_id = :c AND warehouse_id = :w
+                                       AND product_id = :p AND location_id > 0 AND quantity - blocked_quantity > 0',
+                                    ['c' => $cid, 'w' => $whId, 'p' => (int)$item['product_id']], 0);
+            if ($onShelf > 0 && $atZero + 0.0000001 < $qty) {
+                api_err('Naskenujte regál, odkiaľ ' . $item['product_code'] . ' beriete.', 'needloc');
+            }
+        }
         if ($newLoc > 0 && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE id = :i AND warehouse_id = :w AND is_active = 1',
                                           ['i' => $newLoc, 'w' => $whId])) {
             api_err('Regál nepatrí tomuto skladu alebo je vyradený.', 'location');
@@ -717,7 +815,8 @@ switch ($a) {
                 api_err('Rozdelenie sa nepodarilo: ' . $e->getMessage());
             }
             Stock::recalcDocument($docId);
-            api_out(['ok' => true, 'message' => fmt_qty($addQty, 0) . ' uložené, zvyšok čaká na ďalšiu lokáciu.',
+            api_out(['ok' => true, 'message' => fmt_qty($addQty, 0) . ' ' . $item['unit_code'] . ($dir === 'in' ? ' uložené' : ' vzaté z regála')
+                     . ', zvyšok ' . fmt_qty($remaining - $addQty, 0) . ' ' . $item['unit_code'] . ' čaká na ďalší regál.',
                      'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
         }
         if ($newLoc !== (int)$item['location_id']) {

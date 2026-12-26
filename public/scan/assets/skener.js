@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.5';
+  var VERSION = '1.6';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1449,7 +1449,8 @@
   TaskScreen.prototype.paintLoc = function () {
     var s = this;
     if (!s.ctxLoc) {
-      s.locBar.textContent = s.pendingItem > 0 ? 'Naskenujte regál, kam tovar ukladáte' : 'Regál: nenaskenovaný';
+      s.locBar.textContent = s.pendingItem > 0 ? (s.inbound() ? 'Naskenujte regál, kam tovar ukladáte' : 'Naskenujte regál, odkiaľ tovar beriete')
+        : 'Regál: nenaskenovaný';
       s.locBar.className = 'sk-bar click ' + (s.pendingItem > 0 ? 'back' : 'idle');
     } else {
       s.locBar.textContent = 'Regál: ' + s.ctxLoc + '   ✕';
@@ -1473,9 +1474,9 @@
     var nx = null;
     ls.forEach(function (l) { if (!nx && l.picked < l.qty - 0.0005) { nx = l; } });
     if (nx) {
-      var nl = nx.loc || nx.suggest;
-      s.next.textContent = 'Ďalej: ' + (nl ? 'regál ' + nl + (nx.loc ? '' : ' (návrh)') + ' · ' : '') + nx.code
-        + ' · zostáva ' + qty(nx.qty - nx.picked) + ' ' + nx.unit;
+      var nl = nx.plan && nx.plan.length ? nx.plan[0].loc : (nx.loc || nx.suggest);
+      s.next.textContent = 'Ďalej: ' + (nl ? 'regál ' + nl + (nx.loc || (nx.plan && nx.plan.length) ? '' : ' (návrh)') + ' · ' : '') + nx.code
+        + (nx.plan && nx.plan.length ? ' · vezmite ' + qty(nx.plan[0].qty) : ' · zostáva ' + qty(nx.qty - nx.picked)) + ' ' + nx.unit;
       s.next.style.display = 'block';
     } else {
       s.next.style.display = 'none';
@@ -1487,7 +1488,9 @@
       var where = (l.loc || '') + (l.target ? ' → ' + l.target : '');
       card.appendChild(s.row([el('div', 't20', l.code), el('div', 't16', l.name),
         where.trim() ? el('div', 't16 b mut', 'Regál ' + where.trim()) : null,
-        !where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest + (l.suggest_why ? ' · ' + l.suggest_why : '')) : null,
+        !done && l.plan && l.plan.length ? planEl(l) :
+        (!where.trim() && l.suggest ? el('div', 't16 b backc', 'Návrh: regál ' + l.suggest + (l.suggest_why ? ' · ' + l.suggest_why : '')) : null),
+        !done && Number(l.short) > 0 ? el('div', 't15 b badc', 'Na sklade chýba ' + qty(l.short) + ' ' + l.unit) : null,
         l.added ? el('div', 't14 b mut', '＋ pridané skenerom') : null],
         l.added ? qty(p) : qty(p) + ' / ' + qty(q), 't22' + (done ? ' okc' : '')));
       var u = el('div', 't14 mut', l.unit);
@@ -1560,10 +1563,29 @@
       s.pickLine(itemId);
     });
   };
+  /* odkiaľ a koľko vziať (výdaj) – „Vezmite: A-01 → 3 ks · B-02 → 5 ks" */
+  function planEl(l) {
+    var d = el('div', 't16 b backc');
+    d.textContent = 'Vezmite: ' + l.plan.map(function (x) { return x.loc + ' → ' + qty(x.qty) + ' ' + l.unit; }).join(' · ');
+    return d;
+  }
+  /* koľko je voľné na regáli pre tento riadok (null = nevie sa) */
+  function availAt(l, locId) {
+    if (!l.at) { return null; }
+    var v = l.at[String(locId)];
+    return v === undefined ? 0 : Number(v);
+  }
   TaskScreen.prototype.pickLine = function (itemId) {
     var s = this;
     var l = s.line(itemId);
     if (!l) { return; }
+    /* výdaj: bez regálu sa nevie, odkiaľ kusy ubudnú – najprv sken regálu */
+    if (!s.inbound() && s.ctxLocId === 0 && !(l.location_id > 0) && l.plan && l.plan.length && l.plan[0].location_id > 0) {
+      s.pendingItem = itemId;
+      s.paintLoc();
+      s.msgWarn('Naskenujte regál, odkiaľ ' + l.code + ' beriete. Návrh: ' + l.plan[0].loc + ' → ' + qty(l.plan[0].qty) + ' ' + l.unit + '.');
+      return;
+    }
     if (s.inbound() && s.ctxLocId === 0) {
       if (!l.loc || l.loc === '-') {
         s.pendingItem = itemId;
@@ -1584,7 +1606,20 @@
     var info = l.name + '\n' + (s.inbound() ? 'Ukladá sa na: ' : 'Berie sa z: ') + (where ? 'regál ' + where : '—')
       + '\nNa doklade: ' + qty(l.qty) + ' ' + l.unit + '\nNaskenované: ' + qty(l.picked) + ' ' + l.unit
       + '\nZostáva: ' + qty(rem) + ' ' + l.unit;
-    qtyDialog(l.code + ' – koľko ' + (s.inbound() ? 'ukladáte?' : 'beriete?'), info, rem, rem, 'Zvyšok',
+    var def = rem;
+    if (!s.inbound()) {
+      var lid = s.ctxLocId > 0 ? s.ctxLocId : (l.location_id || 0);
+      var av = availAt(l, lid);
+      if (av !== null) {
+        info += '\nNa regáli ' + (where || 'bez regálu') + ' je voľných: ' + qty(av) + ' ' + l.unit;
+        def = Math.min(rem, av);
+        if (av < rem - 0.0005 && l.plan && l.plan.length) {
+          var other = l.plan.filter(function (x) { return x.location_id !== lid; });
+          if (other.length) { info += '\nZvyšok vezmite z: ' + other.map(function (x) { return x.loc + ' ' + qty(x.qty); }).join(', '); }
+        }
+      }
+    }
+    qtyDialog(l.code + ' – koľko ' + (s.inbound() ? 'ukladáte?' : 'beriete?'), info, def, rem, 'Zvyšok',
       function (q) { s.send(itemId, q, 'add'); });
   };
   TaskScreen.prototype.lineMenu = function (itemId) {

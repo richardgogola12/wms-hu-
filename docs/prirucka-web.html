@@ -1435,12 +1435,22 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <p>Návrh je len rada. Tovar sa uloží tam, kde skladník <strong>naskenuje regál</strong> – naskenovaním návrhu ho potvrdí, naskenovaním iného regála ho zmení. Pri výdaji z riadka bez regála skener rovnako ukáže regál, kde je tovaru najviac voľného.</p>
 <h2 id="trasa-pri-výdaji">14.4 Trasa pri výdaji</h2>
 <p>Riadky dokladu sú zoradené <strong>podľa poradia regálov</strong> (A-2 pred A-10), vybavené riadky idú na koniec. Skladník tak ide skladom po poradí a nevracia sa.</p>
-<p>Nad riadkami je tmavý pruh <strong>Ďalej: regál A-03 · SKR-10 · zostáva 6 ks</strong> – vždy prvý nevybavený riadok. Pri riadku bez regála je v pruhu regál z návrhu s poznámkou <em>(návrh)</em>. Trasa platí aj pre príjem.</p>
+<p>Nad riadkami je tmavý pruh <strong>Ďalej: regál A-03 · SKR-10 · vezmite 3 ks</strong> – vždy prvý nevybavený riadok. Trasa platí aj pre príjem (tam s regálom z návrhu a poznámkou <em>(návrh)</em>).</p>
+<p><strong>Odkiaľ a koľko vziať.</strong> Pri výdaji (aj prevodke) má každý nevybavený riadok rozpis <strong>Vezmite: A-01 → 3 ks · B-02 → 3 ks</strong>. Systém ho počíta zo skutočnej zásoby po regáloch:</p>
+<ul>
+<li>regál predpísaný na doklade ide prvý, potom najskôr expirujúce a najdlhšie uložené (FEFO / FIFO),</li>
+<li>blokované kusy sa nepočítajú,</li>
+<li>čo je z regála na tomto doklade už naskenované, sa odpočíta, a viac riadkov toho istého tovaru si zásobu rozdelí – nedostanú ten istý kus,</li>
+<li>keď tovar na sklade nestačí, riadok červeno píše <em>Na sklade chýba 2 ks</em>.</li>
+</ul>
+<p>Po každom skene sa rozpis prepočíta, takže po vybraní A-01 ukazuje už len B-02.</p>
 <h2 id="zadanie-množstva">14.5 Zadanie množstva</h2>
 <p>Okno množstva má veľké číslo, tlačidlá <strong>−</strong> a <strong>+</strong> a tlačidlo <em>Zvyšok (6)</em>, ktoré doplní to, čo na riadku ešte chýba. Nad číslom je názov tovaru, odkiaľ sa berie / kam sa ukladá a koľko je naskenované.</p>
 <ul>
 <li><strong>Viac než na doklade</strong> sa zapíše, ale so žltým upozornením <em>o 2 viac, než je na doklade</em>.</li>
-<li><strong>Časť na inom regáli:</strong> keď skladník pri príjme naskenuje iný regál a zadá len časť množstva, riadok sa <strong>rozdelí</strong> – naskenované ide na nový riadok s týmto regálom, zvyšok čaká na ďalší regál.</li>
+<li><strong>Výdaj – regál je povinný:</strong> keď tovar leží na regáloch, skener pred zadaním množstva vyžiada sken regálu, <em>odkiaľ beriete</em> (s návrhom z rozpisu). Bez neho by sa nevedelo, z ktorého regála kusy ubudli.</li>
+<li><strong>Výdaj – predvolené množstvo</strong> je to, čo na naskenovanom regáli naozaj je (najviac zvyšok riadku). V okne je <em>Na regáli A-01 je voľných: 3 ks</em> a <em>Zvyšok vezmite z: B-02 3</em>.</li>
+<li><strong>Časť na inom regáli:</strong> keď skladník naskenuje iný regál a zadá len časť množstva, riadok sa <strong>rozdelí</strong> – naskenované ide na nový riadok s týmto regálom, zvyšok čaká na ďalší regál (<em>3 ks vzaté z regála, zvyšok 3 ks čaká na ďalší regál</em>).</li>
 <li>Každý zápis nesie jednorazový kľúč, takže sa pri slabom signáli a opakovanom odoslaní nezapíše dvakrát.</li>
 </ul>
 <h2 id="oprava-naskenovaného">14.6 Oprava naskenovaného</h2>

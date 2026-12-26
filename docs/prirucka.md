@@ -1279,9 +1279,23 @@ Riadky dokladu sú zoradené **podľa poradia regálov** (A-2 pred A-10),
 vybavené riadky idú na koniec. Skladník tak ide skladom po poradí a
 nevracia sa.
 
-Nad riadkami je tmavý pruh **Ďalej: regál A-03 · SKR-10 · zostáva 6 ks** –
-vždy prvý nevybavený riadok. Pri riadku bez regála je v pruhu regál
-z návrhu s poznámkou *(návrh)*. Trasa platí aj pre príjem.
+Nad riadkami je tmavý pruh **Ďalej: regál A-03 · SKR-10 · vezmite 3 ks** –
+vždy prvý nevybavený riadok. Trasa platí aj pre príjem (tam s regálom
+z návrhu a poznámkou *(návrh)*).
+
+**Odkiaľ a koľko vziať.** Pri výdaji (aj prevodke) má každý nevybavený
+riadok rozpis **Vezmite: A-01 → 3 ks · B-02 → 3 ks**. Systém ho
+počíta zo skutočnej zásoby po regáloch:
+
+- regál predpísaný na doklade ide prvý, potom najskôr expirujúce
+  a najdlhšie uložené (FEFO / FIFO),
+- blokované kusy sa nepočítajú,
+- čo je z regála na tomto doklade už naskenované, sa odpočíta, a viac
+  riadkov toho istého tovaru si zásobu rozdelí – nedostanú ten istý kus,
+- keď tovar na sklade nestačí, riadok červeno píše *Na sklade chýba 2 ks*.
+
+Po každom skene sa rozpis prepočíta, takže po vybraní A-01 ukazuje už len
+B-02.
 
 ## 14.5 Zadanie množstva
 
@@ -1291,9 +1305,16 @@ názov tovaru, odkiaľ sa berie / kam sa ukladá a koľko je naskenované.
 
 - **Viac než na doklade** sa zapíše, ale so žltým upozornením *o 2 viac,
   než je na doklade*.
-- **Časť na inom regáli:** keď skladník pri príjme naskenuje iný regál a
-  zadá len časť množstva, riadok sa **rozdelí** – naskenované ide na nový
-  riadok s týmto regálom, zvyšok čaká na ďalší regál.
+- **Výdaj – regál je povinný:** keď tovar leží na regáloch, skener
+  pred zadaním množstva vyžiada sken regálu, *odkiaľ beriete* (s návrhom
+  z rozpisu). Bez neho by sa nevedelo, z ktorého regála kusy ubudli.
+- **Výdaj – predvolené množstvo** je to, čo na naskenovanom regáli
+  naozaj je (najviac zvyšok riadku). V okne je *Na regáli A-01 je voľných:
+  3 ks* a *Zvyšok vezmite z: B-02 3*.
+- **Časť na inom regáli:** keď skladník naskenuje iný regál a zadá len
+  časť množstva, riadok sa **rozdelí** – naskenované ide na nový riadok
+  s týmto regálom, zvyšok čaká na ďalší regál (*3 ks vzaté z regála,
+  zvyšok 3 ks čaká na ďalší regál*).
 - Každý zápis nesie jednorazový kľúč, takže sa pri slabom signáli
   a opakovanom odoslaní nezapíše dvakrát.
 
