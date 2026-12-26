@@ -138,6 +138,10 @@ include __DIR__ . '/../views/header.php';
                            : 'Aplikácia zatiaľ nie je uložená na tomto serveri (pre sklad bez internetu).' ?></span>
         <button class="hx-btn hx-btn-line hx-btn-sm">Stiahnuť najnovšiu na server</button>
       </form>
+      <?php if (($certFp = AppRelease::serverCertFingerprint()) !== ''): ?>
+        <div class="w-100 small text-muted">Odtlačok certifikátu tohto servera (porovnajte ho v aplikácii pri prvom
+          pripojení k serveru s vlastným certifikátom):<br><code style="word-break:break-all"><?= h($certFp) ?></code></div>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
 </div>

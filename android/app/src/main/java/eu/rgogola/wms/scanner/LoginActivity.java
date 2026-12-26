@@ -107,6 +107,10 @@ public class LoginActivity extends BaseActivity {
         }
         hideKeyboard();
         post("login", Api.o("login", l, "password", p), r -> {
+            if ("cert".equals(r.optString("code"))) {
+                offerTrust();          // server s vlastným certifikátom – ukázať odtlačok, nič neposielať
+                return;
+            }
             if (failed(r)) {
                 return;
             }
@@ -119,5 +123,58 @@ public class LoginActivity extends BaseActivity {
                     | Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         });
+    }
+
+    /**
+     * Server má vlastný certifikát (napr. XAMPP v sklade). Prečíta sa len
+     * certifikát (bez mena a hesla), ukáže sa jeho odtlačok a obsluha ho
+     * porovná s odtlačkom na stránke Skenery na serveri. Po potvrdení
+     * aplikácia verí presne tomuto certifikátu, nikomu inému.
+     */
+    private void offerTrust() {
+        final String base = prefs.url();
+        msgWarn("Overujem certifikát servera…");
+        new Thread(() -> {
+            java.security.cert.X509Certificate c = null;
+            String err = "";
+            try {
+                c = Tls.peek(base);
+            } catch (Exception e) {
+                err = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            final java.security.cert.X509Certificate cert = c;
+            final String fe = err;
+            runOnUiThread(() -> {
+                if (cert == null) {
+                    msgErr("Certifikát servera sa nepodarilo prečítať" + (fe.isEmpty() ? "." : ": " + fe));
+                    return;
+                }
+                final String fp = Tls.sha256(cert);
+                final String key;
+                try {
+                    key = Tls.key(new java.net.URL(base));
+                } catch (Exception e) {
+                    msgErr("Neplatná adresa servera.");
+                    return;
+                }
+                java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("d.M.yyyy", java.util.Locale.ROOT);
+                String subj = cert.getSubjectX500Principal().getName();
+                new Sheet(this)
+                        .title("Server má vlastný certifikát")
+                        .text("Server " + key + " sa preukazuje certifikátom, ktorý nevydala verejná autorita "
+                                + "(bežné pri serveri v sklade, napr. XAMPP).\n\n"
+                                + "Porovnajte odtlačok s odtlačkom na serveri (Sklad → Skenery). Ak sedí, "
+                                + "aplikácia bude odteraz veriť len tomuto certifikátu.\n\n"
+                                + "Odtlačok SHA-256:\n" + fp + "\n\n"
+                                + "Vydaný pre: " + subj + "\nPlatný do: " + df.format(cert.getNotAfter()))
+                        .secondary("Zrušiť", () -> msgErr("Spojenie zrušené – certifikát servera nie je potvrdený."))
+                        .primary("Odtlačok sedí – dôverovať", () -> {
+                            prefs.certPin(key, fp);
+                            msgOk("Certifikát servera je potvrdený. Prihlasujem…");
+                            doLogin();
+                        })
+                        .show();
+            });
+        }).start();
     }
 }

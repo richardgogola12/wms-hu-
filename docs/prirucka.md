@@ -1882,11 +1882,23 @@ Skenery → Stiahnuť najnovšiu na server*; keď je internet, robí to sám
 dvakrát denne) – telefóny ju potom inštalujú a aktualizujú zo servera
 aj bez internetu.
 
-**Server v sklade bez verejného certifikátu:** aplikácia pre Android
-nepovolí nešifrované `http://`. Server musí mať HTTPS certifikát, ktorému
-zariadenie verí – verejný (napr. Let's Encrypt) alebo vlastný firemný;
-ten nainštaluje správca do zariadení (Nastavenia → Zabezpečenie →
-Šifrovanie a poverenia → Inštalovať certifikát).
+**Server v sklade s vlastným certifikátom (XAMPP, lokálna sieť):**
+aplikácia pre Android nepovolí nešifrované `http://`, ale server
+s vlastným (self-signed) certifikátom pridať vie:
+
+1. V aplikácii zadajte adresu, napr. `https://192.168.0.14/scan/`, a
+   prihláste sa.
+2. Aplikácia zistí, že certifikátu telefón neverí, a ukáže jeho
+   **odtlačok SHA-256** (meno ani heslo sa pritom neposielajú).
+3. Na počítači otvorte *Sklad → Skenery* – dole je *Odtlačok certifikátu
+   tohto servera*. Ak sa zhoduje, v aplikácii potvrďte *Odtlačok sedí –
+   dôverovať*.
+
+Odvtedy aplikácia verí **len tomuto certifikátu** tohto servera. Keby sa
+niekto v sieti vydával za server, mal by iný certifikát a spojenie sa
+odmietne. Keď sa certifikát na serveri vymení, aplikácia sa spýta znova.
+Druhá možnosť: firemný certifikát nainštalovaný do zariadení (Nastavenia
+→ Zabezpečenie → Šifrovanie a poverenia → Inštalovať certifikát).
 
 \newpage
 

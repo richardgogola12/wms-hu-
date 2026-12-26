@@ -54,7 +54,7 @@ final class AppUpdater {
             String url = "", ver = "", notes = "";
             String err = "";
             try {
-                JSONObject j = fetch(baseUrl + "app.php");
+                JSONObject j = fetch(baseUrl + "app.php", new Prefs(a));
                 code = j.optInt("code", 0);
                 url = j.optString("url", "");
                 ver = j.optString("version", "");
@@ -124,8 +124,9 @@ final class AppUpdater {
         }
     }
 
-    private static JSONObject fetch(String u) throws Exception {
+    private static JSONObject fetch(String u, Prefs prefs) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        Tls.apply(c, prefs);     // vlastný server s potvrdeným certifikátom
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
         c.setRequestProperty("Accept", "application/json");

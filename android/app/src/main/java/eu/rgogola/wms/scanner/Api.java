@@ -71,6 +71,7 @@ final class Api {
                     }
                 }
                 c = (HttpURLConnection) new URL(u.toString()).openConnection();
+                Tls.apply(c, prefs);           // server s potvrdeným vlastným certifikátom
                 c.setConnectTimeout(12000);
                 c.setReadTimeout(25000);
                 c.setRequestMethod(method);
@@ -111,7 +112,11 @@ final class Api {
             } catch (java.net.UnknownHostException | java.net.ConnectException | java.net.SocketTimeoutException e) {
                 res = fail("Server je nedostupný. Skontrolujte Wi-Fi alebo mobilné dáta.", "offline");
             } catch (Exception e) {
-                res = fail("Spojenie zlyhalo: " + e.getMessage(), "offline");
+                if (Tls.isCertError(e)) {
+                    res = fail("Server používa certifikát, ktorému telefón neverí (vlastný certifikát servera v sklade).", "cert");
+                } else {
+                    res = fail("Spojenie zlyhalo: " + e.getMessage(), "offline");
+                }
             } finally {
                 if (c != null) {
                     c.disconnect();

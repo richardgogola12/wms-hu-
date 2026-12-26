@@ -53,6 +53,34 @@ final class AppRelease
         return self::preferLocal($res);
     }
 
+    /**
+     * Odtlačok SHA-256 certifikátu tohto servera (HTTPS) – na porovnanie
+     * v aplikácii, keď má server vlastný certifikát (sklad, XAMPP).
+     * Prázdne, keď server HTTPS nemá alebo sa nedá prečítať.
+     */
+    public static function serverCertFingerprint(): string
+    {
+        $host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) ?? '';
+        if ($host === '' || !preg_match('/^[A-Za-z0-9.\-\[\]:]+$/', $host) || !function_exists('openssl_x509_export')) {
+            return '';
+        }
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $port = $https ? (int)($_SERVER['SERVER_PORT'] ?? 443) : 443;
+        $ctx = stream_context_create(['ssl' => ['capture_peer_cert' => true, 'verify_peer' => false,
+                                                'verify_peer_name' => false, 'SNI_enabled' => true, 'peer_name' => $host]]);
+        $s = @stream_socket_client('ssl://127.0.0.1:' . $port, $en, $es, 3, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$s) {
+            return '';
+        }
+        $cert = stream_context_get_params($s)['options']['ssl']['peer_certificate'] ?? null;
+        fclose($s);
+        if (!$cert || !openssl_x509_export($cert, $pem)) {
+            return '';
+        }
+        $der = (string)base64_decode(preg_replace('/-----[^-]+-----|\s+/', '', (string)$pem) ?? '');
+        return strtoupper(implode(':', str_split(hash('sha256', $der), 2)));
+    }
+
     /* ---------------- kópia aplikácie na vlastnom serveri (práca bez internetu) ---------------- */
 
     private static function dir(): string

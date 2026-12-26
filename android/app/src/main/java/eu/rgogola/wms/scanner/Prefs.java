@@ -90,6 +90,15 @@ final class Prefs {
 
     /* ---------- prihlásenie a pracovný kontext ---------- */
 
+    /** Pripnutý certifikát servera (SHA-256) – server s vlastným certifikátom, ktorý obsluha potvrdila. */
+    String certPin(String hostPort) {
+        return p.getString("pin_" + hostPort, "");
+    }
+
+    void certPin(String hostPort, String sha256) {
+        p.edit().putString("pin_" + hostPort, sha256 == null ? "" : sha256).apply();
+    }
+
     /* token je zašifrovaný kľúčom v Android Keystore (TokenVault) */
     private String tokenCache = null;
 

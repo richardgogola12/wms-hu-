@@ -59,6 +59,7 @@ final class Brand {
                     return;
                 }
                 c = (HttpURLConnection) u.openConnection();
+                Tls.apply(c, prefs);
                 c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(5000);
                 c.setReadTimeout(8000);
