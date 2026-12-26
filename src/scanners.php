@@ -287,7 +287,9 @@ final class Scanners
             }
         }
         /* licencia: celkový počet skenerov inštalácie */
-        if (($licErr = License::canAdd('scanners')) !== '') {
+        /* to isté zariadenie na ďalšom sklade nie je nový skener – licencia ho už počíta */
+        $known = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE device_uid = :d', ['d' => $uid], 0) > 0;
+        if (!$known && ($licErr = License::canAdd('scanners')) !== '') {
             self::$admitCode = 'license_limit';
             return $licErr . ' (Toto zariadenie je nové a už sa nezmestí – správca môže v Sklad → Skenery '
                  . 'odstrániť nepoužívané zariadenia.)';

@@ -342,7 +342,8 @@ final class License
         };
         return [
             'users'      => $n('SELECT COUNT(*) FROM users WHERE is_active = 1'),
-            'scanners'   => $n('SELECT COUNT(*) FROM scanner_devices WHERE is_blocked = 0'),
+            /* zariadenie (telefón, prehliadač) sa počíta raz, aj keď je zaregistrované na viacerých skladoch */
+            'scanners'   => $n('SELECT COUNT(DISTINCT device_uid) FROM scanner_devices WHERE is_blocked = 0'),
             'warehouses' => $n('SELECT COUNT(*) FROM warehouses WHERE is_active = 1'),
             'companies'  => $n('SELECT COUNT(*) FROM companies'),
         ];
@@ -411,7 +412,11 @@ final class License
             return '';
         }
         try {
-            $before = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE is_blocked = 0 AND id < :i', ['i' => $deviceId], 0);
+            /* poradie zariadenia = jeho prvá registrácia (na ktoromkoľvek sklade) */
+            $first = (int)DB::val('SELECT MIN(d2.id) FROM scanner_devices d1 JOIN scanner_devices d2 ON d2.device_uid = d1.device_uid
+                                    WHERE d1.id = :i', ['i' => $deviceId], 0);
+            $before = (int)DB::val('SELECT COUNT(*) FROM (SELECT device_uid, MIN(id) AS f FROM scanner_devices WHERE is_blocked = 0
+                                     GROUP BY device_uid) t WHERE t.f < :f', ['f' => $first], 0);
         } catch (Throwable) {
             return '';
         }

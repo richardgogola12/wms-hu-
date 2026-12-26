@@ -149,6 +149,9 @@ include __DIR__ . '/../views/header.php';
     </table>
   </div>
   <div class="hx-panel-body text-muted small">
+    Tu sú <b>prihlásenia</b>. <b>Zaregistrované skenery</b> (každý telefón či prehliadač, ktorý kedy otvoril skener),
+    ktoré sa rátajú do licencie, sú v <a href="<?= url('scanners') ?>">Sklad → Skenery</a> – nepoužívané tam odstráňte
+    alebo zablokujte.
     „Naposledy" sa zapisuje najviac raz za minútu. Zelené = aktívny za posledných 5 minút. Prihlásenie bez práce vyprší
     na počítači po čase z nastavenia (session_timeout), na skeneri po 30 dňoch nečinnosti. Skener z aplikácie sa ukazuje
     s menom zariadenia zo stránky <a href="<?= url('scanners') ?>">Skenery</a>.

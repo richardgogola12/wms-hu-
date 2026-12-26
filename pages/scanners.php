@@ -93,6 +93,18 @@ $PAGE_SUBTITLE = 'zariadenia terminálu na skladoch';
 include __DIR__ . '/../views/header.php';
 ?>
 
+<?php if ($ready):
+    $licLim = (int)(License::current()['limits']['scanners'] ?? 0);
+    $licUse = (int)(License::usage()['scanners'] ?? 0);
+    $ownUse = (int)DB::val('SELECT COUNT(DISTINCT device_uid) FROM scanner_devices WHERE is_blocked = 0 AND company_id = :c',
+                           ['c' => Auth::companyId()], 0); ?>
+  <div class="alert <?= $licLim > 0 && $licUse > $licLim ? 'alert-warning' : 'alert-light border' ?> py-2 small">
+    Do licencie sa rátajú zariadenia všetkých spoločností spolu (zablokované nie, jeden telefón na viacerých skladoch raz):
+    <b><?= $licUse ?></b><?= $licLim > 0 ? ' z <b>' . $licLim . '</b>' : ' (bez obmedzenia)' ?>.
+    Z toho v tejto spoločnosti: <b><?= $ownUse ?></b><?= $licUse > $ownUse ? ' – ostatné sú v inej spoločnosti (prepnite ju hore)' : '' ?>.
+    Nepoužívané zariadenia odstráňte alebo zablokujte.
+  </div>
+<?php endif; ?>
 <?php if (!$ready): ?>
   <div class="alert alert-warning">Najprv treba dorovnať databázu – Správa systému → Aktualizácia systému
     (alebo spustiť install/wms.sql).</div>
