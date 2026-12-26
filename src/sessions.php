@@ -50,6 +50,14 @@ final class Sessions
             return;
         }
         try {
+            $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+            $ua = mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+            /* Nové prihlásenie z toho istého prehliadača (rovnaký prehliadač aj adresa)
+               znamená, že staré prihlásenie tam už nežije (cookie sa stratila, okno
+               sa zavrelo) – ukončí sa, aby v zozname nevisel „duch". */
+            DB::q('UPDATE user_sessions SET revoked_at = NOW()
+                    WHERE user_id = :u AND kind = :k AND user_agent = :ua AND ip_address = :ip AND revoked_at IS NULL',
+                  ['u' => $userId, 'k' => self::kind(), 'ua' => $ua, 'ip' => $ip]);
             $key = bin2hex(random_bytes(32));
             DB::insert('user_sessions', [
                 'user_id'    => $userId,
@@ -62,6 +70,24 @@ final class Sessions
             $_SESSION['skey_seen'] = time();
         } catch (Throwable $e) {
             /* nefunkčné sledovanie zariadení nesmie zabrániť prihláseniu */
+        }
+    }
+
+    /**
+     * Prihlásenia na počítači, ktoré prekročili čas nečinnosti (session_timeout),
+     * už neplatia – pri najbližšom kliknutí by sa používateľ musel prihlásiť
+     * znova. Označia sa ako ukončené, aby sa neukazovali ako „prihlásený".
+     */
+    public static function expireIdle(): void
+    {
+        if (!self::ready()) {
+            return;
+        }
+        try {
+            $t = max(300, (int)cfg('app.session_timeout', 28800)) + self::SEEN_EVERY;
+            DB::q("UPDATE user_sessions SET revoked_at = NOW()
+                    WHERE kind = 'PC' AND revoked_at IS NULL AND last_seen_at < DATE_SUB(NOW(), INTERVAL " . $t . " SECOND)");
+        } catch (Throwable) {
         }
     }
 
@@ -125,6 +151,7 @@ final class Sessions
         if (!self::ready()) {
             return [];
         }
+        self::expireIdle();
         return DB::all(
             'SELECT id, kind, ip_address, user_agent, created_at, last_seen_at FROM user_sessions
               WHERE user_id = :u AND revoked_at IS NULL

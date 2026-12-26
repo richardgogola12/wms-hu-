@@ -301,6 +301,7 @@
     /* Stĺpec s tlačidlami sa nefiltruje – nie je v ňom čo porovnávať.
        Spoznáme ho podľa toho, že v riadkoch nie je nič iné ako odkazy. */
     function isActionCol(i) {
+      if (ths[i].classList.contains('hx-gx-noflt')) { return true; }   // stránka to povedala sama
       var name = fold(plain(ths[i]));
       if (name === 'akcie' || name === 'akcia') { return true; }
       if (name !== '') { return false; }

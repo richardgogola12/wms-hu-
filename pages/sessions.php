@@ -30,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'revoke') {
     redirect(url('sessions', ['all' => get_str('all')]));
 }
 
+Sessions::expireIdle();
 $all  = get_str('all') === '1';          // aj neaktívne (do 30 dní)
 $rows = Sessions::ready() ? DB::all(
     'SELECT s.id, s.user_id, s.kind, s.ip_address, s.user_agent, s.created_at, s.last_seen_at,
@@ -100,7 +101,7 @@ include __DIR__ . '/../views/header.php';
     <span class="k-value"><?= $online ?></span></div></div>
   <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Z toho skenery</span>
     <span class="k-value"><?= $scan ?></span></div></div>
-  <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Prihlásení <?= $all ? '(30 dní)' : '(8 hodín)' ?></span>
+  <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Prihlásené zariadenia <?= $all ? '(30 dní)' : '(8 hodín)' ?></span>
     <span class="k-value"><?= count($rows) ?></span></div></div>
 </div>
 
@@ -117,7 +118,7 @@ include __DIR__ . '/../views/header.php';
   <div class="hx-grid-wrap">
     <table class="hx-grid">
       <thead><tr><th style="width:120px">Stav</th><th>Používateľ</th><th>Zariadenie</th><th style="width:130px">IP adresa</th>
-        <th style="width:140px">Prihlásený od</th><th style="width:140px">Naposledy</th><th style="width:100px"></th></tr></thead>
+        <th style="width:140px">Prihlásený od</th><th style="width:140px">Naposledy</th><th style="width:100px" class="hx-gx-noflt"></th></tr></thead>
       <tbody>
       <?php if (!$rows): ?>
         <tr><td colspan="7" class="hx-empty">Nikto nie je prihlásený<?= $all ? '' : ' za posledných 8 hodín' ?>.</td></tr>
