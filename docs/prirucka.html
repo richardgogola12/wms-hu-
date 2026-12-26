@@ -1970,6 +1970,39 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 <li>Správca v <em>Používateľoch</em> môže odhlásiť človeka zo všetkých zariadení naraz – napríklad pri strate čítačky.</li>
 <li>Skener zostane prihlásený, kým sa neodhlási, ale po 30 dňoch bez použitia prihlásenie vyprší.</li>
 </ul>
+<h3 id="kto-je-prihlásený-správca">Kto je prihlásený (správca)</h3>
+<p><em>Správa systému → Kto je prihlásený</em> (právo <em>Používatelia</em> – <code>admin.users</code>) ukáže prihlásenia <strong>všetkých používateľov spoločnosti</strong> (správca systému vidí všetky spoločnosti):</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Stĺpec</th>
+<th>Čo ukazuje</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Stav</td>
+<td>zelené <em>teraz aktívny</em> (do 5 minút), <em>pred 12 min</em>, <em>pred 3 h</em></td>
+</tr>
+<tr class="even">
+<td>Používateľ</td>
+<td>meno a prihlasovacie meno</td>
+</tr>
+<tr class="odd">
+<td>Zariadenie</td>
+<td><em>Počítač</em> (prehliadač a systém), <em>Skener v prehliadači</em>, <em>Aplikácia Skener 1.0.120</em> s menom zariadenia a skladu zo stránky Skenery</td>
+</tr>
+<tr class="even">
+<td>IP adresa, prihlásený od, naposledy</td>
+<td>odkiaľ a kedy</td>
+</tr>
+</tbody>
+</table>
+<p>Hore sú počty: koľko ľudí a zariadení je práve aktívnych a koľko z toho sú skenery. Predvolene sa ukazuje posledných 8 hodín, tlačidlom <em>Všetky (30 dní)</em> aj staršie. Tlačidlo <strong>Odhlásiť</strong> odhlási jedno zariadenie (zapíše sa do auditu) – používateľ sa bude musieť prihlásiť znova.</p>
 <h2 id="osobné-údaje-gdpr">20.5 Osobné údaje (GDPR)</h2>
 <table>
 <colgroup>

@@ -193,6 +193,7 @@ if (is_fragment()) {
       ]],
       ['sprava', 'Správa systému', 'gear', [
           ['users',     'Používatelia',      'id-badge',           'admin.users'],
+          ['sessions',  'Kto je prihlásený', 'user-clock',         'admin.users'],
           ['roles',     'Role a práva',      'user-shield',        'admin.roles'],
           ['company',   'Spoločnosti',       'building',           'admin.company'],
           ['integrity', 'Kontrola integrity','shield-halved',      'admin.company'],

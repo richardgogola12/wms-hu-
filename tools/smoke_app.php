@@ -147,6 +147,8 @@ $pages = [
     ['integrity', []],
     ['data_reset', []],
     ['license', []],
+    ['sessions', []],
+    ['sessions', ['all' => '1']],
     ['profile', []],
     ['update', []],
     ['scanners', []],

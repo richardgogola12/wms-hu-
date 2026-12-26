@@ -1772,6 +1772,25 @@ inde*, ktoré nechá prihlásené len to zariadenie, pri ktorom sedíte.
 - Skener zostane prihlásený, kým sa neodhlási, ale po 30 dňoch bez
   použitia prihlásenie vyprší.
 
+### Kto je prihlásený (správca)
+
+*Správa systému → Kto je prihlásený* (právo *Používatelia* –
+`admin.users`) ukáže prihlásenia **všetkých používateľov spoločnosti**
+(správca systému vidí všetky spoločnosti):
+
+| Stĺpec | Čo ukazuje |
+|---|---|
+| Stav | zelené *teraz aktívny* (do 5 minút), *pred 12 min*, *pred 3 h* |
+| Používateľ | meno a prihlasovacie meno |
+| Zariadenie | *Počítač* (prehliadač a systém), *Skener v prehliadači*, *Aplikácia Skener 1.0.120* s menom zariadenia a skladu zo stránky Skenery |
+| IP adresa, prihlásený od, naposledy | odkiaľ a kedy |
+
+Hore sú počty: koľko ľudí a zariadení je práve aktívnych a koľko
+z toho sú skenery. Predvolene sa ukazuje posledných 8 hodín, tlačidlom
+*Všetky (30 dní)* aj staršie. Tlačidlo **Odhlásiť** odhlási jedno
+zariadenie (zapíše sa do auditu) – používateľ sa bude musieť prihlásiť
+znova.
+
 ## 20.5 Osobné údaje (GDPR)
 
 | Kto | Kde | Čo |

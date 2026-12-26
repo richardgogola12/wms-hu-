@@ -98,6 +98,7 @@ $ROUTES = [
     'integrity'      => ['integrity.php',      'admin.company'],
     'data_reset'     => ['data_reset.php',     'data.reset'],
     'license'        => ['license.php',        'admin.license'],
+    'sessions'       => ['sessions.php',       'admin.users'],
     'profile'        => ['profile.php',        null],
     'update'         => ['update.php',         null],   /* stránka sama overí správcu systému */
 ];
