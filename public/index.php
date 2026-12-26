@@ -97,6 +97,7 @@ $ROUTES = [
     'audit'          => ['audit.php',          'admin.audit'],
     'integrity'      => ['integrity.php',      'admin.company'],
     'data_reset'     => ['data_reset.php',     'data.reset'],
+    'license'        => ['license.php',        'admin.license'],
     'profile'        => ['profile.php',        null],
     'update'         => ['update.php',         null],   /* stránka sama overí správcu systému */
 ];
@@ -115,6 +116,30 @@ if ($perm !== null && !Auth::can($perm)) {
     include __DIR__ . '/../views/footer.php';
     exit;
 }
+
+/* Neplatná alebo vypršaná licencia: systém sa zastaví na stránke licencie.
+   Ostáva len to, čo treba na nápravu – licencia, profil, aktualizácia. */
+if (License::blocked() && !in_array($page, ['license', 'profile', 'update', 'prirucka'], true)) {
+    if (Auth::can('admin.license')) {
+        redirect(url('license'));
+    }
+    http_response_code(402);
+    $FATAL_TITLE = 'Licencia systému neplatí';
+    $FATAL_LEAD  = License::current()['warn'] . ' Obráťte sa na správcu systému.';
+    require __DIR__ . '/../views/fatal.php';
+    exit;
+}
+/* raz za deň sa inštalácia nahlási licenčnému portálu (ak je nastavený) –
+   až po odoslaní stránky, aby používateľ nečakal */
+register_shutdown_function(static function (): void {
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+    }
+    try {
+        License::checkin();
+    } catch (Throwable) {
+    }
+});
 
 $CURRENT_PAGE = $page;
 $pagePath = __DIR__ . '/../pages/' . $file;

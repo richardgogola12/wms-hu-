@@ -28,7 +28,7 @@ def read(p):
 
 def php_files():
     for dp, dn, fn in os.walk(ROOT):
-        dn[:] = [d for d in dn if d not in ('.git', 'node_modules')]
+        dn[:] = [d for d in dn if d not in ('.git', 'node_modules', 'portal')]   # portal = samostatná aplikácia predajcu
         for f in fn:
             if f.endswith('.php'):
                 yield os.path.relpath(os.path.join(dp, f), ROOT)

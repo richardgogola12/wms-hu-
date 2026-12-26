@@ -10,7 +10,9 @@ declare(strict_types=1);
 final class Legal
 {
     /** Meno cookie, ktorým si prehliadač pamätá, že lištu už videl. */
-    public const COOKIE = 'rga_cookies';
+    public const COOKIE = 'wms_cookies';
+    /** názov zo starších verzií – súhlas, ktorý už človek dal, platí ďalej */
+    public const COOKIE_OLD = 'rga_cookies';
 
     /** @return array{name:string,address:string,ico:string,email:string,phone:string,web:string,missing:bool} */
     public static function operator(): array
@@ -47,7 +49,7 @@ final class Legal
     /** Videl už prehliadač lištu o cookies? */
     public static function bannerSeen(): bool
     {
-        return ($_COOKIE[self::COOKIE] ?? '') === '1';
+        return ($_COOKIE[self::COOKIE] ?? ($_COOKIE[self::COOKIE_OLD] ?? '')) === '1';
     }
 
     /**

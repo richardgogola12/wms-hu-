@@ -1,0 +1,92 @@
+-- Licenčný portál WMS – databáza (samostatná, nie databáza WMS).
+-- Spustenie:  mysql -u … -p NAZOV_DATABAZY < install.sql   (opakovateľné)
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS admins (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username      VARCHAR(60)  NOT NULL,
+  full_name     VARCHAR(120) NOT NULL DEFAULT '',
+  password_hash VARCHAR(255) NOT NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_login_at DATETIME         NULL,
+  PRIMARY KEY (id), UNIQUE KEY uq_admin (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS settings (
+  skey   VARCHAR(80) NOT NULL,
+  svalue TEXT        NOT NULL,
+  PRIMARY KEY (skey)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS customers (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name       VARCHAR(200) NOT NULL,
+  ico        VARCHAR(20)  NOT NULL DEFAULT '',
+  dic        VARCHAR(20)  NOT NULL DEFAULT '',
+  ic_dph     VARCHAR(20)  NOT NULL DEFAULT '',
+  street     VARCHAR(200) NOT NULL DEFAULT '',
+  city       VARCHAR(120) NOT NULL DEFAULT '',
+  zip        VARCHAR(12)  NOT NULL DEFAULT '',
+  country    VARCHAR(60)  NOT NULL DEFAULT 'Slovensko',
+  contact    VARCHAR(120) NOT NULL DEFAULT '',
+  email      VARCHAR(160) NOT NULL DEFAULT '',
+  phone      VARCHAR(40)  NOT NULL DEFAULT '',
+  note       TEXT             NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id), KEY idx_c_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS licenses (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  number         VARCHAR(20)  NOT NULL,
+  customer_id    INT UNSIGNED NOT NULL,
+  modules        TEXT         NOT NULL,
+  max_users      INT          NOT NULL DEFAULT 0,
+  max_scanners   INT          NOT NULL DEFAULT 0,
+  max_warehouses INT          NOT NULL DEFAULT 0,
+  max_companies  INT          NOT NULL DEFAULT 1,
+  valid_until    DATE             NULL,
+  domain         VARCHAR(120) NOT NULL DEFAULT '',
+  sold_at        DATE         NOT NULL,
+  price          DECIMAL(12,2) NOT NULL DEFAULT 0,
+  currency       VARCHAR(3)   NOT NULL DEFAULT 'EUR',
+  note           TEXT             NULL,
+  status         ENUM('active','revoked') NOT NULL DEFAULT 'active',
+  revoke_reason  VARCHAR(255) NOT NULL DEFAULT '',
+  revision       INT          NOT NULL DEFAULT 1,
+  code           TEXT         NOT NULL,
+  created_by     INT UNSIGNED     NULL,
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id), UNIQUE KEY uq_lic_number (number), KEY idx_lic_cust (customer_id),
+  CONSTRAINT fk_lic_cust FOREIGN KEY (customer_id) REFERENCES customers(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Inštalácie, ktoré sa nahlásili (jedna licencia môže bežať na viac miestach – to je varovanie)
+CREATE TABLE IF NOT EXISTS installs (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  license_id  INT UNSIGNED     NULL,
+  lic_number  VARCHAR(20)  NOT NULL DEFAULT '',
+  install_id  VARCHAR(40)  NOT NULL,
+  host        VARCHAR(190) NOT NULL DEFAULT '',
+  brand       VARCHAR(80)  NOT NULL DEFAULT '',
+  version     VARCHAR(20)  NOT NULL DEFAULT '',
+  mode        VARCHAR(20)  NOT NULL DEFAULT '',
+  modules     TEXT             NULL,
+  usage_json  TEXT             NULL,
+  php         VARCHAR(20)  NOT NULL DEFAULT '',
+  ip          VARCHAR(45)  NOT NULL DEFAULT '',
+  checkins    INT          NOT NULL DEFAULT 0,
+  first_seen  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id), UNIQUE KEY uq_inst (install_id, lic_number), KEY idx_inst_lic (license_id), KEY idx_inst_seen (last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS log (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  admin_id   INT UNSIGNED     NULL,
+  action     VARCHAR(40)  NOT NULL,
+  detail     VARCHAR(500) NOT NULL DEFAULT '',
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id), KEY idx_log_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

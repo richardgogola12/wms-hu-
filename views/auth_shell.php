@@ -32,7 +32,7 @@ function auth_open(string $title, string $heading, string $lead = '', bool $wide
 <body class="hx-auth">
 <div class="hx-auth-wrap">
   <aside class="hx-auth-side">
-    <div class="hx-auth-brand"><img src="assets/img/icon.svg" alt="" width="34" height="34"> <?= h($app) ?></div>
+    <div class="hx-auth-brand"><?= app_logo_img(34) ?> <?= h($app) ?></div>
 
     <div class="hx-auth-tag" aria-hidden="true">
       <div class="hx-auth-tag-top"><span>Skladové hospodárstvo</span><span>v<?= h(app_version()) ?></span></div>

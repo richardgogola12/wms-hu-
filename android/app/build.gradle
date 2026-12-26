@@ -4,7 +4,7 @@ plugins {
 
 /* Číslo verzie dodá GitHub (poradové číslo zostavenia). Aplikácia ho
    porovnáva so serverom a podľa toho ponúkne aktualizáciu. */
-def buildNo = (System.getenv('RGA_BUILD') ?: '1') as Integer
+def buildNo = (System.getenv('WMS_BUILD') ?: '1') as Integer
 
 android {
     namespace 'eu.rgogola.wms.scanner'
@@ -20,12 +20,12 @@ android {
 
     signingConfigs {
         release {
-            def ks = System.getenv('RGA_KEYSTORE')
+            def ks = System.getenv('WMS_KEYSTORE')
             if (ks) {
                 storeFile file(ks)
-                storePassword System.getenv('RGA_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('RGA_KEY_ALIAS') ?: 'rgawms'
-                keyPassword System.getenv('RGA_KEYSTORE_PASSWORD')
+                storePassword System.getenv('WMS_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('WMS_KEY_ALIAS') ?: 'rgawms'   // alias je uložený v kľúči – meniť sa nedá
+                keyPassword System.getenv('WMS_KEYSTORE_PASSWORD')
             }
         }
     }
@@ -33,7 +33,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (System.getenv('RGA_KEYSTORE')) {
+            if (System.getenv('WMS_KEYSTORE')) {
                 signingConfig signingConfigs.release
             }
         }

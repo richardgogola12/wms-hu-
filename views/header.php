@@ -45,7 +45,7 @@ if (is_fragment()) {
   <button type="button" class="hx-tb-icon" data-side-toggle title="Skryť / ukázať menu (Ctrl+B)" aria-label="Menu">
     <i class="fa-solid fa-bars"></i></button>
   <a class="hx-brand" href="<?= url('dashboard') ?>" title="Nástenka">
-    <img src="assets/img/icon.svg" alt="" width="26" height="26" class="hx-brand-ico"> <span><?= h(app_name()) ?></span>
+    <?= app_logo_img(26, '', 'hx-brand-ico') ?> <span><?= h(app_name()) ?></span>
   </a>
 
   <?php /* Pracovný sklad – podľa neho sa zužuje celý systém, preto je
@@ -197,6 +197,7 @@ if (is_fragment()) {
           ['company',   'Spoločnosti',       'building',           'admin.company'],
           ['integrity', 'Kontrola integrity','shield-halved',      'admin.company'],
           ['data_reset','Vymazanie a reset dát','eraser',          'data.reset'],
+          ['license',   'Licencia a značka',   'key',             'admin.license'],
           ['audit',     'Auditný denník',    'clock-rotate-left',  'admin.audit'],
           ['errors',    'Chyby aplikácie',   'triangle-exclamation', 'admin.errors'],
           ['update',    'Aktualizácia systému', 'cloud-arrow-down', 'super'],
@@ -318,6 +319,13 @@ if (is_fragment()) {
                           (string)($PAGE_ICON ?? 'window-maximize'), (string)($PAGE_SUBTITLE ?? ''));
     ?>
 
+    <?php $hdrLic = License::current();
+    if ($hdrLic['warn'] !== '' && ($CURRENT_PAGE ?? '') !== 'license' && Auth::can('admin.license')): ?>
+      <div class="alert <?= $hdrLic['mode'] === 'trial' ? 'alert-info' : 'alert-warning' ?> hx-alert py-2">
+        <i class="fa-solid fa-key"></i> <?= h($hdrLic['warn']) ?>
+        <a href="<?= url('license') ?>" class="ms-2">Licencia a značka</a>
+      </div>
+    <?php endif; ?>
     <?php foreach (flash_take() as $hdrFlash): ?>
       <div class="alert alert-<?= h($hdrFlash['type']) ?> alert-dismissible fade show hx-alert" role="alert">
         <?= $hdrFlash['msg'] ?>

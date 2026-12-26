@@ -222,6 +222,11 @@ final class Auth
         if (!registration_open()) {
             return ['ok' => false, 'error' => 'Registrácia nie je povolená.'];
         }
+        foreach (['companies', 'users'] as $lk) {
+            if (($licErr = License::canAdd($lk)) !== '') {
+                return ['ok' => false, 'error' => $licErr];
+            }
+        }
         $username = trim((string)($in['username'] ?? ''));
         $email    = trim((string)($in['email'] ?? ''));
         $fullName = trim((string)($in['full_name'] ?? ''));
@@ -512,6 +517,10 @@ final class Auth
     public static function can(string $perm): bool
     {
         if (!self::check()) {
+            return false;
+        }
+        /* modul, ktorý licencia neobsahuje, nemá nikto – ani správca */
+        if (class_exists('License', false) && !License::permAllowed($perm)) {
             return false;
         }
         if (!empty($_SESSION['is_superadmin'])) {

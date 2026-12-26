@@ -1,7 +1,7 @@
 # nastavenie servera s heslami – nikdy do repozitára
 config.php
 # dáta prevádzky (prílohy, zálohy, aktualizácie)
-storage/
+/storage/
 __pycache__/
 *.zip
 # Android – výstupy zostavenia a podpisové kľúče
@@ -11,4 +11,7 @@ android/app/build/
 android/local.properties
 *.jks
 *.keystore
-!android/keystore/rga-wms-skener.jks
+!android/keystore/wms-skener.jks
+portal/config.php
+portal/storage/*
+!portal/storage/.htaccess

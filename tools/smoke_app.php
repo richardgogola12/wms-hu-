@@ -146,6 +146,7 @@ $pages = [
     ['audit', []],
     ['integrity', []],
     ['data_reset', []],
+    ['license', []],
     ['profile', []],
     ['update', []],
     ['scanners', []],

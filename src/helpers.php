@@ -541,14 +541,7 @@ function require_own_warehouse(int $warehouseId): void
  * Ten prepisuje aktualizácia, takže verzia vždy sedí s kódom. Keď súbor
  * chýba (staršia inštalácia), vezme sa hodnota z config.php.
  */
-/**
- * Názov systému. Je pevný – nezávisí od config.php, aby sa po premenovaní
- * nikde neobjavil starý názov zo staršieho nastavenia na serveri.
- */
-function app_name(): string
-{
-    return 'RGA WMS';
-}
+/* app_name() a logo sú v src/sysconf.php – nastavuje ich správca. */
 
 function app_version(): string
 {
@@ -683,6 +676,13 @@ function asset(string $path): string
  */
 function app_logo_svg(string $size = '24px', bool $background = true): string
 {
+    /* vlastné logo inštalácie – vložené priamo, aby sa vytlačilo aj offline */
+    $own = SysConf::get('brand.logo');
+    if ($own !== '' && str_contains($own, ';')) {
+        [$mime, $b64] = explode(';', $own, 2);
+        return '<img src="data:' . h($mime) . ';base64,' . h($b64) . '" alt="" style="height:' . h($size)
+             . ';width:auto;max-width:calc(' . h($size) . ' * 4);flex:0 0 auto;vertical-align:middle;object-fit:contain">';
+    }
     $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="' . h($size) . '" height="' . h($size)
          . '" aria-hidden="true" focusable="false" style="flex:0 0 auto;vertical-align:middle">'
          . '<rect width="64" height="64" rx="14" fill="#16324f"/>  <path d="M32 11 53 22.5 32 34 11 22.5Z" fill="#f8d65a"/>  <path d="M11 22.5 32 34V56L11 44.5Z" fill="#f3c316"/>  <path d="M53 22.5 32 34V56L53 44.5Z" fill="#cf9f06"/>  <path d="M21.5 16.75 42.5 28.25V50.25" fill="none" stroke="#16324f" stroke-width="3.2" stroke-linejoin="round"/></svg>';
@@ -698,7 +698,7 @@ function app_logo_svg(string $size = '24px', bool $background = true): string
 /** Malá značka systému na tlačové doklady: ikona + názov. */
 function print_brand(): string
 {
-    return '<div class="rga-brand" style="display:flex;align-items:center;gap:1.6mm;font:600 8.5pt/1 Arial,sans-serif;'
+    return '<div class="wms-brand" style="display:flex;align-items:center;gap:1.6mm;font:600 8.5pt/1 Arial,sans-serif;'
          . 'color:#16324f;margin-bottom:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
          . app_logo_svg('6.5mm', false) . '<span>' . h(app_name()) . '</span></div>';
 }
@@ -707,6 +707,10 @@ function print_brand(): string
 function favicon_tags(string $base = ''): string
 {
     $b = h($base);
+    if (brand_has_logo()) {
+        return '<link rel="icon" href="' . h(app_logo_url($base)) . '">'
+             . '<link rel="apple-touch-icon" href="' . h(app_logo_url($base)) . '">';
+    }
     return '<link rel="icon" href="' . $b . 'assets/img/icon.svg" type="image/svg+xml">'
          . '<link rel="icon" href="' . $b . 'assets/img/favicon-32.png" sizes="32x32" type="image/png">'
          . '<link rel="apple-touch-icon" href="' . $b . 'assets/img/apple-touch-icon.png">';

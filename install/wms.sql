@@ -1,5 +1,5 @@
 -- =====================================================================
---  RGA WMS – jediný inštalačný súbor
+--  WMS – jediný inštalačný súbor
 --
 --  Spustenie:
 --      mysql -u root -p < install/wms.sql
@@ -15,14 +15,13 @@
 -- =====================================================================
 
 -- =====================================================================
--- RGA WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
+-- WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
 -- =====================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE DATABASE IF NOT EXISTS `rga_wms`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `rga_wms`;
+-- Databázu si vytvorte a vyberte vopred (názov je na vás, nastaví sa
+-- v config.php); súbor sa spúšťa v nej:  mysql -u … -p NAZOV < wms.sql
 
 -- ---------------------------------------------------------------------
 -- 1. SPOLOČNOSTI (multi-company)
@@ -985,6 +984,13 @@ CREATE TABLE IF NOT EXISTS `comments` (
   KEY `idx_com_entity` (`company_id`,`entity`,`entity_id`,`created_at`),
   CONSTRAINT `fk_com_company` FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_com_user`    FOREIGN KEY (`created_by`) REFERENCES `users`(`id`)     ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `system_settings` (
+  `skey`       VARCHAR(80)  NOT NULL,
+  `svalue`     MEDIUMTEXT   NOT NULL,
+  `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`skey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `user_settings` (
@@ -2202,6 +2208,12 @@ CALL wms_add_index('comments', 'idx_com_entity', 'KEY `idx_com_entity` (`company
 CALL wms_add_fk('comments', 'fk_com_company', 'FOREIGN KEY (`company_id`) REFERENCES `companies`(`id`) ON DELETE CASCADE');
 CALL wms_add_fk('comments', 'fk_com_user', 'FOREIGN KEY (`created_by`) REFERENCES `users`(`id`)     ON DELETE RESTRICT');
 
+-- system_settings
+CALL wms_add_column('system_settings', 'skey', '`skey` VARCHAR(80)  NOT NULL FIRST');
+CALL wms_set_column('system_settings', 'skey', 'VARCHAR(80)', 'VARCHAR(80)  NOT NULL');
+CALL wms_add_column('system_settings', 'svalue', '`svalue` MEDIUMTEXT   NOT NULL AFTER `skey`');
+CALL wms_add_column('system_settings', 'updated_at', '`updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER `svalue`');
+
 -- user_settings
 CALL wms_add_column('user_settings', 'id', '`id` INT UNSIGNED NOT NULL AUTO_INCREMENT FIRST');
 CALL wms_add_column('user_settings', 'user_id', '`user_id` INT UNSIGNED NOT NULL AFTER `id`');
@@ -2617,6 +2629,7 @@ INSERT IGNORE INTO `permissions` (`code`,`name`,`module`) VALUES
 ('shipment.edit','Expedícia – balenie a odosielanie','Sklad'),
 ('claim.edit','Reklamácie – zakladanie a vybavenie','Sklad'),
 ('admin.errors','Chyby aplikácie','Správa'),
+('admin.license','Licencia, názov a logo systému','Správa'),
 ('data.reset','Vymazanie a reset dát skladu','Správa'),
 ('price.purchase','Zobrazenie nákupných a obstarávacích cien','Sklad'),
 ('export.accounting','Export do účtovníctva','Ostatné');
@@ -2789,4 +2802,4 @@ SET FOREIGN_KEY_CHECKS = 1;
 SELECT `co` AS `Nepodarilo sa`, `detail` AS `Čoho sa to týka`
   FROM `wms_install_log`;
 
-SELECT 'RGA WMS – databáza je pripravená.' AS `Hotovo`;
+SELECT 'WMS – databáza je pripravená.' AS `Hotovo`;

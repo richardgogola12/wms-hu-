@@ -1,5 +1,5 @@
 /* =====================================================================
-   RGA WMS Skener – webová verzia.
+   WMS Skener – webová verzia.
 
    Rovnaké obrazovky, postupy a kontroly ako aplikácia pre Android:
    príjem, výdaj, zmena umiestnenia, kontrola, inventúra (regál → tovar
@@ -10,16 +10,23 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.6';
+  var VERSION = '1.7';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
      NASTAVENIA (v prehliadači)
      ------------------------------------------------------------------ */
   var P = (function () {
-    var KEY = 'rgaSkener';
+    var KEY = 'wmsSkener';
     var d = {};
-    try { d = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { d = {}; }
+    try {
+      /* prevzatie nastavení zo staršej verzie (kľúč rgaSkener) */
+      if (!localStorage.getItem(KEY) && localStorage.getItem('rgaSkener')) {
+        localStorage.setItem(KEY, localStorage.getItem('rgaSkener'));
+        localStorage.removeItem('rgaSkener');
+      }
+      d = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+    } catch (e) { d = {}; }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* plné úložisko */ } }
     return {
       get: function (k, def) { return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : def; },
@@ -27,6 +34,15 @@
       del: function (k) { delete d[k]; save(); }
     };
   })();
+  /* názov a logo inštalácie – posiela ich server (nastavuje správca) */
+  function brandName() { return P.get('brandName', '') || 'WMS'; }
+  function brandFrom(r) {
+    if (r && r.brand && r.brand.name) {
+      P.set('brandName', r.brand.name);
+      P.set('brandLogo', r.brand.logo || '');
+      document.title = r.brand.name + ' Skener';
+    }
+  }
 
   /* ------------------------------------------------------------------
      POMÔCKY
@@ -69,7 +85,7 @@
      ------------------------------------------------------------------ */
   var LOG = (function () {
     var a = [];
-    try { a = JSON.parse(localStorage.getItem('rgaSkenerLog') || '[]') || []; } catch (e) { a = []; }
+    try { a = JSON.parse(localStorage.getItem('wmsSkenerLog') || '[]') || []; } catch (e) { a = []; }
     var t = null;
     return {
       add: function (s) {
@@ -79,7 +95,7 @@
         a.push(ts + '  ' + String(s).slice(0, 300));
         if (a.length > 150) { a = a.slice(-150); }
         clearTimeout(t);
-        t = setTimeout(function () { try { localStorage.setItem('rgaSkenerLog', JSON.stringify(a)); } catch (e) { /* plné */ } }, 300);
+        t = setTimeout(function () { try { localStorage.setItem('wmsSkenerLog', JSON.stringify(a)); } catch (e) { /* plné */ } }, 300);
       },
       text: function () { return a.join('\n'); },
       count: function () { return a.length; }
@@ -1184,11 +1200,20 @@
     Screen.call(this, { back: false });
     var s = this;
     s.name = 'Login';
-    s.setTitles('RGA WMS Skener', 'Prihlásenie');
+    s.setTitles(brandName() + ' Skener', 'Prihlásenie');
     var logo = el('img', 'sk-logo');
-    logo.src = 'assets/icon-192.png';
+    logo.src = P.get('brandLogo', '') || 'assets/icon-192.png';
     logo.alt = '';
+    logo.style.objectFit = 'contain';
     s.body.appendChild(logo);
+    /* značku inštalácie si skener vypýta hneď – pred prihlásením */
+    request('brand', 'GET', {}).then(function (r) {
+      brandFrom(r);
+      if (r && r.brand) {
+        logo.src = r.brand.logo || 'assets/icon-192.png';
+        s.setTitles(brandName() + ' Skener', 'Prihlásenie');
+      }
+    });
     s.body.appendChild(s.section('Prihlasovacie meno'));
     s.login = el('input', 'sk-field');
     s.login.placeholder = 'meno alebo e-mail';
@@ -1225,6 +1250,7 @@
     var l = s.login.value.trim(), p = s.pass.value;
     if (!l || !p) { s.msgWarn('Zadajte meno aj heslo.'); return; }
     s.post('login', { login: l, password: p }, function (r) {
+      brandFrom(r);
       if (s.failed(r)) { return; }
       P.set('lastLogin', l);
       P.set('token', r.token);
@@ -1240,12 +1266,12 @@
     Screen.call(this, { back: false });
     var s = this;
     s.name = 'Menu';
-    s.setTitles('RGA WMS', P.get('userName', ''));
+    s.setTitles(brandName(), P.get('userName', ''));
     s.note = el('div', 'sk-note');
     s.grid = el('div', 'sk-grid');
     add(s.body, s.note, s.grid);
     s.body.appendChild(s.btn('Nastavenia a diagnostika', 'sec small', function () { push(new SettingsScreen()); }));
-    if (!/RGAWMS/i.test(navigator.userAgent)) {
+    if (!/WMSAPP|RGAWMS/i.test(navigator.userAgent)) {
       s.body.appendChild(s.btn('Stiahnuť aplikáciu pre Android', 'sec small', function () { location.href = '../apk.php'; }));
     }
     s.actions = [];
@@ -1254,6 +1280,7 @@
   MenuScreen.prototype.onResume = function () {
     var s = this;
     s.get('me', {}, function (r) {
+      brandFrom(r);
       if (s.failed(r)) { s.build(null); return; }
       P.set('cid', r.company_id || 0);
       P.set('wid', r.warehouse_id || 0);
@@ -1262,7 +1289,7 @@
       P.set('whLabel', wh);
       P.set('userName', r.name || '');
       P.set('manual', !r.rights || r.rights.MAN !== false);
-      s.setTitles('RGA WMS', (r.name || '') + (wh ? ' · sklad ' + wh : ''));
+      s.setTitles(brandName(), (r.name || '') + (wh ? ' · sklad ' + wh : ''));
       var dev = r.device_error || '';
       if (dev) { s.msgErr(dev); } else if (!r.any_right) {
         s.msgErr('Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu (Používatelia → Skener).');
@@ -1321,6 +1348,7 @@
   WarehouseScreen.prototype.load = function () {
     var s = this;
     s.get('me', {}, function (r) {
+      brandFrom(r);
       s.body.innerHTML = '';
       if (s.failed(r)) { return; }
       var cs = r.companies || [];
@@ -1342,6 +1370,7 @@
           P.set('wid', w.id);
           P.set('whLabel', w.code + ' ' + w.name);
           s.get('me', {}, function (r2) {
+            brandFrom(r2);
             if (r2.device_error) { s.msgErr(r2.device_error); return; }
             beep('ok');
             finish();
@@ -2389,7 +2418,7 @@
     s.body.appendChild(s.section('Iné'));
     var cl = el('a', 'sk-link', 'Klasický webový terminál');
     cl.href = 'index.php?p=menu';
-    var sys = el('a', 'sk-link', 'Otvoriť systém RGA WMS');
+    var sys = el('a', 'sk-link', 'Otvoriť systém ' + brandName());
     sys.href = '../index.php';
     var box = el('div', 't16');
     box.style.cssText = 'display:flex;flex-direction:column;gap:14px;padding:6px 0 10px';

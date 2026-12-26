@@ -49,6 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('danger', 'Spoločnosť s týmto kódom už existuje.');
             redirect(url('company'));
         }
+        foreach (['companies', 'warehouses'] as $lk) {      // nová firma má aj hlavný sklad
+            if (($licErr = License::canAdd($lk)) !== '') {
+                flash('danger', h($licErr));
+                redirect(url('company'));
+            }
+        }
         DB::begin();
         try {
             $newId = Auth::createCompany([

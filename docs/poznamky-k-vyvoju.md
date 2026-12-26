@@ -19,7 +19,7 @@ Hlavné menu
 Doklad sa otvára **priamo na skenovacej obrazovke** – skladník nemusí po
 každom doklade preklikávať menu. Všetko ostatné je pod tlačidlom **Funkcie**.
 
-# RGA WMS – skladový systém
+# WMS – skladový systém
 
 Kompletný skladový a WMS systém s prehľadným ovládaním.
 PHP 8.1+ · MySQL 8 / MariaDB 10.5+ · Bootstrap 5 · bez závislostí (žiadny Composer).

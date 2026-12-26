@@ -9,7 +9,7 @@ declare(strict_types=1);
  *     (user_companies.scan_rights). NULL = podľa roly, '' = skener nesmie.
  *     Rola platí vždy – nastavenie skenera ju môže len zúžiť.
  *  2. Každé zariadenie má trvalý identifikátor: aplikácia pre Android ho
- *     posiela v hlavičke User-Agent, prehliadač dostane cookie rga_dev.
+ *     posiela v hlavičke User-Agent, prehliadač dostane cookie wms_dev.
  *     Sklad môže mať limit zariadení (warehouses.max_scanners).
  *
  * Kým databáza nové stĺpce nemá, všetko je povolené ako doteraz.
@@ -26,7 +26,9 @@ final class Scanners
         'MAN' => ['Ručné zadanie',     'keď sa kód nedá naskenovať – vyhľadanie tovaru alebo regálu podľa názvu'],
     ];
 
-    public const COOKIE = 'rga_dev';
+    public const COOKIE = 'wms_dev';
+    /** cookie zo starších verzií – už zaregistrovaný prehliadač sa nemá registrovať znova */
+    public const COOKIE_OLD = 'rga_dev';
 
     private static ?bool $ready = null;
 
@@ -87,6 +89,9 @@ final class Scanners
     /** Smie prihlásený používateľ túto funkciu skenera? (nastavenie skenera ∧ rola) */
     public static function can(string $fn): bool
     {
+        if (!License::scannerFunctionAllowed($fn) || License::blocked()) {
+            return false;       // modul Skener / Inventúra nie je v licencii
+        }
         static $mine = null;
         if ($mine === null) {
             $mine = self::rightsOf(Auth::id(), Auth::companyId());
@@ -154,11 +159,11 @@ final class Scanners
 
     /* ---------------------------- ZARIADENIA ---------------------------- */
 
-    /** Údaje z hlavičky aplikácie: „… RGAWMS/1.4.0 (dev:…; model:…)". */
+    /** Údaje z hlavičky aplikácie: „… WMSAPP/1.4.0 (dev:…; model:…)" (staršie verzie posielajú RGAWMS/…). */
     public static function appInfo(): ?array
     {
         $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
-        if (!preg_match('#RGAWMS/([0-9][0-9.]{0,15}) \(dev:([a-f0-9]{32})(?:; model:([^;)]{0,100}))?#', $ua, $m)) {
+        if (!preg_match('#(?:WMSAPP|RGAWMS)/([0-9][0-9.]{0,15}) \(dev:([a-f0-9]{32})(?:; model:([^;)]{0,100}))?#', $ua, $m)) {
             return null;
         }
         return ['version' => $m[1], 'uid' => $m[2], 'model' => trim($m[3] ?? '')];
@@ -176,7 +181,7 @@ final class Scanners
         if ($app) {
             return $app['uid'];
         }
-        $c = (string)($_COOKIE[self::COOKIE] ?? '');
+        $c = (string)($_COOKIE[self::COOKIE] ?? ($_COOKIE[self::COOKIE_OLD] ?? ''));
         if (!preg_match('/^[a-f0-9]{32}$/', $c)) {
             $c = bin2hex(random_bytes(16));
             setcookie(self::COOKIE, $c, [
@@ -229,6 +234,10 @@ final class Scanners
                 return 'Sklad ' . $wh['code'] . ' má povolených ' . (int)$wh['max_scanners'] . ' skenerov a všetky sú obsadené. '
                      . 'Správca môže v systéme (Sklad → Skenery) uvoľniť miesto alebo limit zvýšiť.';
             }
+        }
+        /* licencia: celkový počet skenerov inštalácie */
+        if (($licErr = License::canAdd('scanners')) !== '') {
+            return $licErr;
         }
         $n = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0) + 1;
         DB::insert('scanner_devices', [

@@ -39,7 +39,7 @@ final class Api {
 
     static String userAgent(Prefs p) {
         String model = (Build.MANUFACTURER + " " + Build.MODEL).replaceAll("[;()]", " ").trim();
-        return "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + ") RGAWMS/" + BuildConfig.VERSION_NAME
+        return "Mozilla/5.0 (Linux; Android " + Build.VERSION.RELEASE + ") WMSAPP/" + BuildConfig.VERSION_NAME
                 + " (dev:" + p.deviceId() + "; model:" + model + ")";
     }
 

@@ -27,6 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'is_default' => post_int('is_default') ? 1 : 0,
                 'is_active'  => post_int('is_active') ? 1 : 0,
             ];
+            $wasActive = $id > 0 ? (int)DB::val('SELECT is_active FROM warehouses WHERE id = :i', ['i' => $id], 0) : 0;
+            if ($data['is_active'] === 1 && !$wasActive && ($licErr = License::canAdd('warehouses')) !== '') {
+                flash('danger', h($licErr));
+                redirect(url('warehouses'));
+            }
             if ($data['is_default'] === 1) {
                 DB::q('UPDATE warehouses SET is_default = 0 WHERE company_id = :c', ['c' => $cid]);
             }

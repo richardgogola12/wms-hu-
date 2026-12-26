@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Pre aplikáciu RGA WMS Skener (Android): je k dispozícii novšia verzia?
+ * Pre aplikáciu WMS Skener (Android): je k dispozícii novšia verzia?
  * Vráti JSON {code, version, url, notes}. Aplikácia sa pýta pri spustení
  * a potom najviac raz za hodinu; ak je code vyššie ako jej vlastné,
  * ponúkne aktualizáciu. Nevyžaduje prihlásenie – nič citlivé tu nie je.

@@ -107,6 +107,13 @@ if ($p === 'task' && get_int('id') > 0) {
         $needFn = Scanners::docFunction($tType);
     }
 }
+if (License::blocked() || !License::has('SCANNER')) {
+    http_response_code(402);
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+       . '<p style="font:18px system-ui;padding:24px">' . h(License::blocked() ? 'Licencia systému neplatí. ' . License::current()['warn']
+            : 'Licencia systému neobsahuje modul Skener.') . ' Obráťte sa na správcu.</p>';
+    exit;
+}
 if ($needFn !== null && !Scanners::can($needFn)) {
     flash('danger', Scanners::denyText($needFn));
     header('Location: ' . surl('menu'));

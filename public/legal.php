@@ -47,7 +47,7 @@ $updated = '24. 12. 2026';
 </head>
 <body class="hx-doc-body">
 <header class="hx-doc-top">
-  <a class="hx-doc-brand" href="<?= h($back) ?>"><img src="assets/img/icon.svg" alt="" width="26" height="26"> <?= h(app_name()) ?></a>
+  <a class="hx-doc-brand" href="<?= h($back) ?>"><?= app_logo_img(26) ?> <?= h(app_name()) ?></a>
   <a class="hx-doc-back" href="<?= h($back) ?>"><i class="fa-solid fa-arrow-left"></i> <?= Auth::check() ? 'Späť do systému' : 'Na prihlásenie' ?></a>
 </header>
 
@@ -148,10 +148,10 @@ $updated = '24. 12. 2026';
         <tr><td><code><?= h(Legal::COOKIE) ?></code></td>
             <td>Pamätá si, že ste lištu o cookies už videli.</td>
             <td>1 rok</td></tr>
-        <tr><td><code>rga_hr</code></td>
+        <tr><td><code>wms_hr</code></td>
             <td>Technická značka pri presmerovaní z nešifrovaného spojenia na HTTPS.</td>
             <td>10 minút</td></tr>
-        <tr><td><code>rga_dev</code></td>
+        <tr><td><code>wms_dev</code></td>
             <td>Náhodné číslo zariadenia pre skener v prehliadači – podľa neho správca vidí, koľko skenerov
                 sklad používa (Sklad → Skenery). Nedá sa čítať skriptom.</td>
             <td>2 roky</td></tr>

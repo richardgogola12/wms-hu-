@@ -45,8 +45,8 @@ final class AppUpdater {
      * @param manual true = hlásiť aj „máte najnovšiu verziu" a chyby
      */
     static void check(Activity a, String baseUrl, boolean manual) {
-        if (running) {
-            return;
+        if (running || baseUrl == null || baseUrl.isEmpty()) {
+            return;         // bez adresy servera nie je kde sa pýtať
         }
         running = true;
         new Thread(() -> {
@@ -111,7 +111,7 @@ final class AppUpdater {
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
         c.setRequestProperty("Accept", "application/vnd.github+json");
-        c.setRequestProperty("User-Agent", "RGAWMS-Android");
+        c.setRequestProperty("User-Agent", "WMSAPP-Android");
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
             String line;
@@ -257,11 +257,11 @@ final class AppUpdater {
             }
         }
         DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
-                .setTitle("RGA WMS Skener " + ver)
+                .setTitle("WMS Skener " + ver)
                 .setDescription("Sťahuje sa aktualizácia")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "rga-wms-skener-" + code + ".apk");
+                .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, "wms-skener-" + code + ".apk");
         long id = dm.enqueue(r);
         p.updSet(id, code, ver, notes == null ? "" : notes);
         Toast.makeText(a, "Sťahuje sa nová verzia skenera " + ver + "…", Toast.LENGTH_SHORT).show();

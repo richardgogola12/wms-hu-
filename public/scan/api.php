@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * ROZHRANIE PRE APLIKÁCIU RGA WMS SKENER (Android)
+ * ROZHRANIE PRE APLIKÁCIU WMS SKENER (Android)
  *
  * Aplikácia má vlastné obrazovky; sem posiela len dáta. Prihlásenie je
  * tokenom (hlavička Authorization: Bearer …), firma a sklad v hlavičkách
@@ -57,6 +57,16 @@ if (!Sessions::ready() || !Scanners::ready()) {
 }
 
 /* ======================= PRIHLÁSENIE ======================= */
+/* Názov a logo inštalácie (bez prihlásenia – ukazujú sa aj na prihlásení).
+   Logo je adresa voči priečinku skenera; prázdne = predvolená ikona. */
+function api_brand(): array
+{
+    return ['name' => app_name(), 'logo' => brand_has_logo() ? app_logo_url('../') : ''];
+}
+if ($a === 'brand') {
+    api_out(['ok' => true, 'brand' => api_brand()]);
+}
+
 if ($a === 'login') {
     $login = post_str('login');
     $pass  = (string)($_POST['password'] ?? '');
@@ -71,7 +81,8 @@ if ($a === 'login') {
     if (empty($_SESSION['skey'])) {
         api_err('Prihlásenie sa nepodarilo uložiť.', 'server');
     }
-    api_out(['ok' => true, 'token' => (string)$_SESSION['skey'], 'name' => (string)$_SESSION['full_name']]);
+    api_out(['ok' => true, 'token' => (string)$_SESSION['skey'], 'name' => (string)$_SESSION['full_name'],
+             'brand' => api_brand()]);
 }
 
 /* ======================= OVERENIE TOKENU ======================= */
@@ -151,9 +162,16 @@ if ($whId) {
     scan_set_wh($whId);
 }
 
+/* licencia: bez modulu Skener (alebo s neplatnou licenciou) skener nefunguje */
+if (License::blocked()) {
+    api_err('Licencia systému neplatí: ' . License::current()['warn'] . ' Obráťte sa na správcu.', 'license');
+}
+if (!License::has('SCANNER') && !in_array($a, ['me', 'diag', 'report', 'brand'], true)) {
+    api_err('Licencia systému neobsahuje modul Skener. Obráťte sa na správcu.', 'license');
+}
 $rights = [];
 foreach (array_keys(Scanners::FUNCTIONS) as $fn) {
-    $rights[$fn] = Scanners::can($fn);
+    $rights[$fn] = Scanners::can($fn) && License::scannerFunctionAllowed($fn);
 }
 $invRunning = $whId > 0 && (int)DB::val(
     "SELECT COUNT(*) FROM inventories WHERE company_id = :c AND warehouse_id = :w AND status IN ('OPEN','COUNTING')",
@@ -175,6 +193,7 @@ if ($a === 'me') {
         'inv_running' => $invRunning,
         'device_error'=> $admit,
         'system'      => app_name() . ' ' . app_version(),
+        'brand'       => api_brand(),
     ]);
 }
 

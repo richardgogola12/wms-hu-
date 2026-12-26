@@ -200,7 +200,7 @@ def main():
 
     von = []
     von.append("""-- =====================================================================
---  RGA WMS – jediný inštalačný súbor
+--  WMS – jediný inštalačný súbor
 --
 --  Spustenie:
 --      mysql -u root -p < install/wms.sql
@@ -319,7 +319,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 SELECT `co` AS `Nepodarilo sa`, `detail` AS `Čoho sa to týka`
   FROM `wms_install_log`;
 
-SELECT 'RGA WMS – databáza je pripravená.' AS `Hotovo`;
+SELECT 'WMS – databáza je pripravená.' AS `Hotovo`;
 """)
 
     text = '\n'.join(von)

@@ -11,7 +11,7 @@ nasadenie je rozbalenie archívu.
 > migrácie, zálohy a obnova, čo sledovať a čo robiť, keď sa niečo pokazí.
 > Tento súbor je len technický rozcestník pre toho, kto systém inštaluje.
 
-### Skener pre Android (RGA WMS Skener)
+### Skener pre Android (WMS Skener)
 
 Zdrojové súbory aplikácie sú v priečinku `android/`. Inštalačný súbor zostaví
 GitHub sám (`.github/workflows/android.yml`) pri každej zmene v `android/` alebo

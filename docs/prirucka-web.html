@@ -132,6 +132,7 @@
 <li class="t-section"><a href="#hlásenia-problémov-zo-skenerov">21.8 Hlásenia problémov zo skenerov</a></li>
 <li class="t-section"><a href="#vymazanie-a-reset-dát-skladu">21.9 Vymazanie a reset dát skladu</a></li>
 <li class="t-section"><a href="#aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</a></li>
+<li class="t-section"><a href="#licencia-moduly-názov-a-logo">21.11 Licencia, moduly, názov a logo</a></li>
 <li class="t-chapter"><a href="#riešenie-problémov">22. Riešenie problémov</a></li>
 <li class="t-section"><a href="#biela-stránka-alebo-chyba-500">22.1 Biela stránka alebo chyba 500</a></li>
 <li class="t-section"><a href="#chyba-headers-already-sent">22.2 Chyba „headers already sent”</a></li>
@@ -193,7 +194,7 @@
 </aside>
 <article class="mn-doc" id="mnDoc">
 <h1 id="o-tejto-príručke" class="chapter">O tejto príručke</h1>
-<p>Príručka opisuje skladový systém <strong>RGA WMS</strong> – webovú aplikáciu na evidenciu zásob so <strong>skenerom</strong> pre ručné čítačky a telefóny: ako aplikáciu pre Android aj ako skener v prehliadači.</p>
+<p>Príručka opisuje skladový systém <strong>WMS</strong> – webovú aplikáciu na evidenciu zásob so <strong>skenerom</strong> pre ručné čítačky a telefóny: ako aplikáciu pre Android aj ako skener v prehliadači.</p>
 <p>Je rozdelená do piatich častí. <strong>Časť I</strong> je pre každého, kto systém vidí prvýkrát. <strong>Časť II</strong> je pre kanceláriu, <strong>časť III</strong> pre skladníkov v hale. <strong>Časť IV</strong> patrí správcovi systému a <strong>časť V</strong> obsahuje prílohy, ktoré sa hodí mať poruke.</p>
 <p>Nemusíte ju čítať celú. Ak systém práve nasadzujete, prejdite si kapitoly 2 a 3, potom časť IV. Ak v ňom budete pracovať, stačí vám časť II alebo III podľa toho, kde sedíte.</p>
 <blockquote>
@@ -275,26 +276,28 @@
 <h1 id="inštalácia" class="chapter">2. Inštalácia</h1>
 <h2 id="nová-inštalácia">2.1 Nová inštalácia</h2>
 <p><strong>1. Súbory.</strong> Rozbaľte archív <code>wms.zip</code> na server. Systém nepotrebuje Composer ani nič iné – stačí PHP a databáza.</p>
-<p><strong>2. Databáza.</strong> Vytvorte prázdnu databázu a spustite jediný inštalačný súbor:</p>
-<pre class="bash"><code>mysql -u root -p -e &quot;CREATE DATABASE rga_wms
-      CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci&quot;
-mysql -u root -p rga_wms &lt; install/wms.sql</code></pre>
-<p>Súbor <code>install/wms.sql</code> na prázdnej databáze vytvorí všetko naraz. Dá sa spustiť aj cez phpMyAdmin (<em>Import</em>).</p>
-<p><strong>3. Nastavenia.</strong> Skopírujte <code>config.sample.php</code> ako <code>config.php</code> a doplňte prístup k databáze, adresu systému a odosielanie pošty (kapitola 19):</p>
-<pre class="php"><code>&#39;db&#39; =&gt; [
-    &#39;host&#39; =&gt; &#39;localhost&#39;,
-    &#39;name&#39; =&gt; &#39;rga_wms&#39;,
-    &#39;user&#39; =&gt; &#39;wms&#39;,
-    &#39;pass&#39; =&gt; &#39;heslo&#39;,
-],</code></pre>
+<p><strong>2. Databáza.</strong> Na hostingu vytvorte prázdnu databázu (názov je na vás) a používateľa s plným prístupom k nej. Systém sa dá nainštalovať do ľubovoľnej databázy MySQL 8 / MariaDB 10.5+ – každý zákazník má svoju.</p>
+<p><strong>3. Inštalácia v prehliadači.</strong> Otvorte <code>https://vasa-adresa/install.php</code>. Sprievodca:</p>
+<ol type="1">
+<li>skontroluje požiadavky (PHP 8.1+, pdo_mysql, mbstring, openssl, curl, zip, zapisovateľný priečinok <code>storage/</code>),</li>
+<li>sa pripojí k databáze a zapíše <code>config.php</code>,</li>
+<li>vytvorí všetky tabuľky (<code>install/wms.sql</code>),</li>
+<li>založí spoločnosť a účet <strong>správcu systému</strong> (s príznakom <code>is_superadmin</code>),</li>
+<li>nastaví <strong>názov a logo systému</strong> (kapitola 21.11),</li>
+<li>prijme <strong>licenčný kód</strong> – bez neho beží systém 30 dní v skúšobnom režime so všetkými modulmi.</li>
+</ol>
+<p>Keď je hotovo, inštalácia sa natrvalo vypne (<code>storage/install.lock</code>) – nedá sa ňou nič prepísať.</p>
+<p><strong>Ručne (bez sprievodcu).</strong> Spustite v pripravenej databáze</p>
+<pre class="bash"><code>mysql -u POUZIVATEL -p NAZOV_DATABAZY &lt; install/wms.sql</code></pre>
+<p>(alebo phpMyAdmin → <em>Import</em>), skopírujte <code>config.sample.php</code> ako <code>config.php</code> a doplňte prístup k databáze (kapitola 19). Prvý účet sa potom založí registráciou pri prvom otvorení systému.</p>
 <p><strong>4. Webový server.</strong> Koreňom webu má byť priečinok <code>public/</code>. Ostatné priečinky nesmú byť prístupné z internetu – obsahujú zdrojový kód a nastavenia s heslami. Keď hosting nedovolí zmeniť koreň webu, chránia ich súbory <code>.htaccess</code>, ktoré sú súčasťou archívu.</p>
 <pre class="apache"><code>DocumentRoot /cesta/wms/public
 &lt;Directory /cesta/wms/public&gt;
     AllowOverride All
     Require all granted
 &lt;/Directory&gt;</code></pre>
-<p><strong>5. Prvé prihlásenie.</strong> Pri prázdnom systéme sa ponúkne registrácia prvého účtu spolu so spoločnosťou – účet dostane v nej rolu <em>Administrátor</em>. Potom vás privíta <em>Sprievodca systémom</em>, ktorý krok po kroku ukáže, čo ešte chýba (sklad, lokácie, používatelia).</p>
-<p><strong>Správca systému.</strong> Aktualizáciu systému a údaje naprieč spoločnosťami smie len účet s príznakom <code>is_superadmin</code>. Nastaví sa raz priamo v databáze, pre jeden technický účet:</p>
+<p><strong>5. Prvé prihlásenie.</strong> Prihláste sa účtom správcu z inštalácie (pri ručnej inštalácii sa pri prázdnom systéme ponúkne registrácia prvého účtu so spoločnosťou). Potom vás privíta <em>Sprievodca systémom</em>, ktorý krok po kroku ukáže, čo ešte chýba (sklad, lokácie, používatelia).</p>
+<p><strong>Správca systému.</strong> Aktualizáciu systému a údaje naprieč spoločnosťami smie len účet s príznakom <code>is_superadmin</code>. Inštalácia ho dá správcovi sama; pri ručnej inštalácii sa nastaví raz priamo v databáze:</p>
 <pre class="sql"><code>UPDATE users SET is_superadmin = 1 WHERE username = &#39;vase_meno&#39;;</code></pre>
 <p>Zmena platí po obnovení stránky.</p>
 <p><strong>6. Demonštračné dáta</strong> (voliteľné, len na skúšku):</p>
@@ -321,7 +324,7 @@ mysql -u root -p rga_wms &lt; install/wms.sql</code></pre>
 <p>Keď server na GitHub nevidí:</p>
 <pre class="bash"><code>php tools/backup.php                 # najprv záloha
 # nahrajte a rozbaľte nový archív – config.php a storage/ nechajte
-mysql -u root -p rga_wms &lt; install/wms.sql</code></pre>
+mysql -u root -p wms &lt; install/wms.sql</code></pre>
 <p><code>install/wms.sql</code> sa dá spustiť <strong>koľkokrát chcete</strong> – na existujúcej databáze dorovná, čo chýba, a druhé spustenie už neurobí nič. Starý postup s očíslovanými migráciami sa už nepoužíva.</p>
 <blockquote>
 <p><strong>Čo sa stane, keď na databázu zabudnete.</strong> Aplikácia to rozpozná sama a namiesto chybovej stránky povie, že databázu treba dorovnať. Skener v takom prípade hlási <em>Server treba aktualizovať</em>. Nehrozí tichá strata dát – len sa nedostanete ďalej, kým databázu nedorovnáte.</p>
@@ -476,7 +479,7 @@ chown -R www-data:www-data storage/</code></pre>
 <td>skryje alebo ukáže strom vľavo – viac miesta pre zoznam</td>
 </tr>
 <tr class="even">
-<td><strong>RGA WMS</strong> s ikonou</td>
+<td><strong>názov systému</strong> s logom</td>
 <td>návrat na nástenku</td>
 </tr>
 <tr class="odd">
@@ -1166,10 +1169,10 @@ Rezervuje: VY2026-00042.</code></pre>
 <li>v <em>Číselníky → Skenery</em> (panel s verziou a tlačidlom <em>Stiahnuť aplikáciu</em>),</li>
 <li>v <strong>skeneri v prehliadači</strong> – na prihlásení, pod menu a v <em>Nastaveniach</em>.</li>
 </ul>
-Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</code> preneste e-mailom či káblom.</li>
+Odkaz otvorte priamo v zariadení, alebo si súbor <code>wms-skener.apk</code> preneste e-mailom či káblom.</li>
 <li>Otvorte stiahnutý súbor. Android sa opýta, či smie inštalovať z tohto zdroja (prehliadač, Súbory, Gmail…) – zvoľte <em>Nastavenia → Povoliť z tohto zdroja</em> a vráťte sa späť.</li>
 <li>Ťuknite na <em>Inštalovať</em>. Ak sa ozve Play Protect, zvoľte <em>Napriek tomu inštalovať</em> – aplikácia nie je z Obchodu Play, preto sa pýta.</li>
-<li>Spustite <strong>RGA WMS Skener</strong>. Adresa servera je predvyplnená (<code>https://rgogola-wms.eu/wms/scan/</code>); iný server sa nastaví v <em>Nastaveniach</em> na prihlasovacej obrazovke.</li>
+<li>Spustite <strong>WMS Skener</strong>. Pri prvom spustení zadajte v <em>Nastaveniach</em> (na prihlasovacej obrazovke) <strong>adresu servera</strong> – napríklad <code>https://wms.vasafirma.sk/scan/</code>; dá vám ju správca. Aplikácia je jedna pre všetkých zákazníkov: po pripojení si zo servera vezme <strong>názov a logo</strong> vašej inštalácie.</li>
 </ol>
 <p>Aplikácia potrebuje Android 7 alebo novší a prístup k sieti. Kameru si vypýta až vtedy, keď ju prvýkrát zapnete.</p>
 <h2 id="automatická-aktualizácia-aplikácie">13.3 Automatická aktualizácia aplikácie</h2>
@@ -1702,14 +1705,14 @@ Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</cod
 <h2 id="databáza">19.1 Databáza</h2>
 <pre class="php"><code>&#39;db&#39; =&gt; [
     &#39;host&#39;    =&gt; &#39;localhost&#39;,
-    &#39;name&#39;    =&gt; &#39;rga_wms&#39;,
+    &#39;name&#39;    =&gt; &#39;wms&#39;,
     &#39;user&#39;    =&gt; &#39;wms&#39;,
     &#39;pass&#39;    =&gt; &#39;heslo&#39;,
     &#39;charset&#39; =&gt; &#39;utf8mb4&#39;,
 ],</code></pre>
 <h2 id="aplikácia">19.2 Aplikácia</h2>
 <pre class="php"><code>&#39;app&#39; =&gt; [
-    &#39;name&#39;            =&gt; &#39;RGA WMS&#39;,
+    &#39;name&#39;            =&gt; &#39;WMS&#39;,   // len predvolený – názov a logo sa nastavujú v aplikácii
     &#39;debug&#39;           =&gt; false,   // v prevádzke vždy false
     &#39;rows_per_page&#39;   =&gt; 50,
     &#39;session_timeout&#39; =&gt; 3600 * 8,
@@ -1760,7 +1763,7 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 <p>Z tohto repozitára berie novú verziu <em>Aktualizácia systému</em> (kapitola 2.2) a z jeho vydaní aj aplikácia pre Android (kapitola 21.10).</p>
 <h2 id="prevádzkovateľ-a-právne-stránky">19.7 Prevádzkovateľ a právne stránky</h2>
 <pre class="php"><code>&#39;legal&#39; =&gt; [
-    &#39;operator&#39; =&gt; &#39;RGA s.r.o.&#39;,
+    &#39;operator&#39; =&gt; &#39;Vaša firma s.r.o.&#39;,
     &#39;address&#39;  =&gt; &#39;Ulica 1, 945 01 Komárno&#39;,
     &#39;ico&#39;      =&gt; &#39;12345678&#39;,
     &#39;email&#39;    =&gt; &#39;gdpr@firma.sk&#39;,   // kontakt pre otázky k osobným údajom
@@ -1938,7 +1941,7 @@ php tools/backup.php --check   # overí, že posledná nie je staršia než 36 h
 <pre><code>30 2 * * * php /cesta/wms/tools/backup.php</code></pre>
 <p>Heslo sa odovzdáva cez premennú prostredia, takže sa neobjaví v zozname procesov. Staršie zálohy sa automaticky mažú podľa <code>backup.keep</code>.</p>
 <p><strong>Obnova</strong> (prepíše celú databázu):</p>
-<pre class="bash"><code>gunzip &lt; storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p rga_wms</code></pre>
+<pre class="bash"><code>gunzip &lt; storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p wms</code></pre>
 <h2 id="kontrola-integrity">21.2 Kontrola integrity</h2>
 <p><em>Správa → Kontrola integrity</em> alebo <code>php tools/check_integrity.php</code>.</p>
 <p>Prepočíta stav zásob z histórie pohybov a porovná so skladovými kartami. Overuje šesť vecí: zásoby vs. pohyby, súčty dokladov, záporné zásoby, rezervácie, plnenie objednávok a osirené záznamy.</p>
@@ -2113,13 +2116,106 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <h2 id="aplikácia-pre-android-zostavenie-a-vydanie">21.10 Aplikácia pre Android – zostavenie a vydanie</h2>
 <p>Zdroj aplikácie je v priečinku <code>android/</code> v repozitári. Na server sa nekopíruje.</p>
 <ul>
-<li>Po každej zmene v <code>android/</code> ju <strong>GitHub Actions</strong> zostaví sami (<code>.github/workflows/android.yml</code>), podpíšu a zverejnia ako vydanie <code>android-v&lt;číslo&gt;</code> so súborom <code>rga-wms-skener.apk</code>.</li>
+<li>Po každej zmene v <code>android/</code> ju <strong>GitHub Actions</strong> zostaví sami (<code>.github/workflows/android.yml</code>), podpíšu a zverejnia ako vydanie <code>android-v&lt;číslo&gt;</code> so súborom <code>wms-skener.apk</code>.</li>
 <li>Server si najnovšie vydanie zisťuje sám (<code>scan/app.php</code>, pamätá si ho 15 minút) a ponúka ho aplikáciám aj na stránke <em>Skenery</em>.</li>
 <li>Aplikácie sa aktualizujú samy (kapitola 13.3).</li>
 </ul>
 <blockquote>
 <p><strong>Podpisový kľúč sa nesmie zmeniť.</strong> Android nainštaluje aktualizáciu len vtedy, keď je podpísaná tým istým kľúčom ako nainštalovaná aplikácia. Kľúč je uložený v repozitári (<code>android/keystore/</code>). Keby sa zmenil, všetky zariadenia by museli aplikáciu odinštalovať a nainštalovať znova. Repozitár je verejný, preto kľúč neslúži ako tajomstvo – len zaručuje, že aktualizácia pochádza z tej istej zostavy.</p>
 </blockquote>
+<h2 id="licencia-moduly-názov-a-logo">21.11 Licencia, moduly, názov a logo</h2>
+<p><em>Správa systému → Licencia a značka</em> (právo <em>Licencia, názov a logo systému</em> – <code>admin.license</code>, predvolene rola Administrátor).</p>
+<h3 id="moduly">Moduly</h3>
+<p>Systém je rozdelený na moduly. Licencia určuje, ktoré sú zapnuté. Modul, ktorý licencia neobsahuje, nemá nikto – zmizne z menu, jeho stránky sú zakázané a skener ho neponúkne (ani správcovi).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Modul</th>
+<th>Čo obsahuje</th>
+<th>Práva</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Základ</strong> (vždy)</td>
+<td>číselníky, príjem, výdaj, prevodky, stav skladu, pohyby, lokácie, import, používatelia a roly, správa</td>
+<td>všetko ostatné</td>
+</tr>
+<tr class="even">
+<td><strong>Skener</strong></td>
+<td>aplikácia pre Android, skener v prehliadači, klasický terminál</td>
+<td><code>scan.*</code>, činnosti skenera</td>
+</tr>
+<tr class="odd">
+<td><strong>Inventúra</strong></td>
+<td>inventúry, prepočítanie rozdielov, inventúra v skeneri</td>
+<td><code>inventory.*</code></td>
+</tr>
+<tr class="even">
+<td><strong>Nákup</strong></td>
+<td>objednávky u dodávateľa, návrh objednávky</td>
+<td><code>order.*</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Predaj</strong></td>
+<td>odberateľské objednávky, rezervácie</td>
+<td><code>sales.*</code></td>
+</tr>
+<tr class="even">
+<td><strong>Expedícia</strong></td>
+<td>zásielky, prepravcovia, vlny, palety a SSCC</td>
+<td><code>shipment.*</code>, <code>wave.*</code>, <code>pallet.*</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Kvalita</strong></td>
+<td>reklamácie, blokovaná zásoba, sériové čísla</td>
+<td><code>claim.*</code>, <code>stock.block</code>, <code>serial.view</code></td>
+</tr>
+<tr class="even">
+<td><strong>Súpravy</strong></td>
+<td>kompletizácia a rozobratie</td>
+<td><code>kit.edit</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Cenníky a meny</strong></td>
+<td>cenové hladiny, meny a kurzy</td>
+<td><code>price.view/edit</code>, <code>currency.*</code></td>
+</tr>
+<tr class="even">
+<td><strong>Prehľady</strong></td>
+<td>analýzy, obrátkovosť, ležiaky, ABC</td>
+<td><code>report.view</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Účtovníctvo</strong></td>
+<td>export do účtovníctva</td>
+<td><code>export.accounting</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="licencia">Licencia</h3>
+<p>Licenčný kód vydáva predajca (licenčný portál) a je v PDF potvrdení o predaji licencie. Vložte celý kód do poľa <em>Zadať licenčný kód</em> a zvoľte <em>Aktivovať licenciu</em>. Kód je digitálne podpísaný – systém ho overí <strong>bez internetu</strong> a zmeniť v ňom čokoľvek sa nedá.</p>
+<p>Licencia obsahuje: číslo, zákazníka, moduly, <strong>limity</strong> (aktívni používatelia, skenery, aktívne sklady, spoločnosti), <strong>platnosť</strong> (dátum alebo trvalá) a prípadne <strong>doménu</strong>, na ktorej smie systém bežať.</p>
+<ul>
+<li><strong>Limity</strong> sa strážia pri pridávaní: nový používateľ, odblokovanie používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť, registrácia nového skenera. Keď je limit plný, systém to povie a nič nepridá. Existujúci používatelia pracujú ďalej.</li>
+<li><strong>Skúšobný režim:</strong> bez licencie beží systém 30 dní so všetkými modulmi (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).</li>
+<li><strong>Koniec platnosti:</strong> 30 dní vopred upozornenie, po skončení ešte <strong>14 dní lehota</strong> s upozornením, potom sa systém zastaví na stránke licencie (ostatní používatelia uvidia „Licencia systému neplatí”). Skener sa zastaví tiež.</li>
+<li><strong>ID inštalácie</strong> (na stránke licencie) pošlite predajcovi pri objednávke – podľa neho vie, ktorá inštalácia je vaša.</li>
+</ul>
+<h3 id="online-hlásenie">Online hlásenie</h3>
+<p>Ak má server prístup na internet, raz denne sa nahlási licenčnému portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú odpoveď:</p>
+<ul>
+<li><strong>obnovená alebo rozšírená licencia</strong> sa nainštaluje sama,</li>
+<li><strong>zrušená licencia</strong> (napr. neuhradená) – systém ukáže upozornenie a po 7 dňoch sa zastaví.</li>
+</ul>
+<p>Bez internetu sa nič nedeje – licencia platí ďalej podľa kódu. Ručne sa dá nahlásiť tlačidlom <em>Nahlásiť sa portálu teraz</em>.</p>
+<h3 id="názov-a-logo">Názov a logo</h3>
+<p>V paneli <em>Názov a logo systému</em> nastavíte <strong>názov</strong> (predvolene „WMS”) a <strong>logo</strong> (PNG, JPG, WEBP alebo SVG do 300 kB, najlepšie štvorcové). Ukazujú sa v hlavičke, na prihlásení, v záložke prehliadača, na tlačových dokladoch, v skeneri v prehliadači aj v aplikácii pre Android (tá si ich stiahne zo servera). Nastavujú sa aj pri inštalácii. Sú v databáze, takže ich aktualizácia neprepíše a sú v zálohe.</p>
 
 <div class="pagebreak"></div>
 <h1 id="riešenie-problémov" class="chapter">22. Riešenie problémov</h1>
@@ -2151,7 +2247,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <p>Skener ukazuje len činnosti, ktoré skladník smie (kapitola 21.7). <em>Inventúra</em> sa ukáže, len keď na vybranom sklade nejaká beží. Tlačidlo ⌨ chýba, keď je vypnuté právo <em>Ručné zadanie</em>. Po zmene práv stačí vrátiť sa na hlavné menu.</p>
 <h2 id="skener-kamera-nejde">22.9 Skener: kamera nejde</h2>
 <ul>
-<li><strong>Aplikácia:</strong> povoľte kameru v <em>Nastavenia Androidu → Aplikácie → RGA WMS Skener → Povolenia</em>, alebo ťuknite na <em>Povoliť kameru</em> v bubline.</li>
+<li><strong>Aplikácia:</strong> povoľte kameru v <em>Nastavenia Androidu → Aplikácie → WMS Skener → Povolenia</em>, alebo ťuknite na <em>Povoliť kameru</em> v bubline.</li>
 <li><strong>Prehliadač:</strong> kamera funguje len cez <strong>HTTPS</strong> a po povolení prehliadaču (ikona zámky pri adrese). Na počítači bez kamery ostáva čítačka a ručné zadanie.</li>
 <li>Svetlo nejde: prehliadač alebo kamera ho neovládajú – skener to oznámi.</li>
 </ul>
@@ -2716,86 +2812,90 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td>realizácia dokladu do zásob</td>
 </tr>
 <tr class="odd">
+<td><code>admin.license</code></td>
+<td>licencia, názov a logo systému (kapitola 21.11)</td>
+</tr>
+<tr class="even">
 <td><code>stock.negative</code></td>
 <td>výdaj do mínusu pri tovare, ktorý to má povolené na karte (kapitola 5.3.2)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>scan.product_new</code></td>
 <td>skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>scan.location_new</code></td>
 <td>skener smie založiť regál pre neznámy kód (kapitola 13.11)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>scan.doc_items</code></td>
 <td>skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>doc.cancel</code></td>
 <td>storno zrealizovaného dokladu</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stock.view</code></td>
 <td>zásoby a pohyby</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>inventory.view</code> / <code>inventory.edit</code></td>
 <td>inventúry</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>order.view</code> / <code>order.edit</code></td>
 <td>objednávky</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>report.view</code></td>
 <td>prehľady a export</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.users</code></td>
 <td>správa používateľov</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.roles</code></td>
 <td>roly a práva</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.company</code></td>
 <td>nastavenia spoločnosti, uzávierka, integrita</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.series</code></td>
 <td>číselné rady</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.audit</code></td>
 <td>auditný denník</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.errors</code></td>
 <td>chyby aplikácie</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>stock.block</code></td>
 <td>blokovanie zásoby (karanténa) a vyradenie sériového kusa</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>price.purchase</code></td>
 <td>nákupné a obstarávacie ceny (bez neho sa zakryjú)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>claim.view</code> / <code>claim.edit</code></td>
 <td>reklamácie a vratky</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>serial.view</code></td>
 <td>evidencia sériových čísel</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>kit.edit</code></td>
 <td>montáž a rozobranie sád</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>shipment.view</code> / <code>shipment.edit</code></td>
 <td>expedícia, zásielky a prepravcovia</td>
 </tr>

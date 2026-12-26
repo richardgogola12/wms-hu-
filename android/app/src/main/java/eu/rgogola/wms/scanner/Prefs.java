@@ -8,8 +8,12 @@ import java.util.UUID;
 /** Nastavenia aplikácie uložené v zariadení. */
 final class Prefs {
 
-    /** Predvolená adresa terminálu – dá sa zmeniť v Nastaveniach. */
-    static final String DEFAULT_URL = "https://rgogola-wms.eu/wms/scan/";
+    /** Predvolená adresa – žiadna: aplikácia je jedna pre všetkých zákazníkov,
+        adresu servera zadá správca pri prvom spustení (Nastavenia). */
+    static final String DEFAULT_URL = "";
+    /** Adresa, ktorá bola predvyplnená v starších verziách – zariadenia, ktoré
+        ju nikdy nezmenili, ju po aktualizácii nesmú stratiť. */
+    private static final String LEGACY_URL = "https://rgogola-wms.eu/wms/scan/";
 
     /** Systémové správy čítačiek, ktoré aplikácia počúva bez nastavovania. */
     static final String DEFAULT_ACTIONS =
@@ -27,6 +31,23 @@ final class Prefs {
 
     Prefs(Context c) {
         p = c.getSharedPreferences("rga", Context.MODE_PRIVATE);
+        if (!p.contains("url") && (p.contains("token") || p.contains("login"))) {
+            p.edit().putString("url", LEGACY_URL).apply();
+        }
+    }
+
+    /* značka inštalácie (názov a logo) – posiela ju server */
+    String brandName() {
+        String n = p.getString("brandName", "");
+        return n.isEmpty() ? "WMS" : n;
+    }
+
+    String brandLogo() {
+        return p.getString("brandLogo", "");
+    }
+
+    void brand(String name, String logo) {
+        p.edit().putString("brandName", name == null ? "" : name).putString("brandLogo", logo == null ? "" : logo).apply();
     }
 
     String url() {

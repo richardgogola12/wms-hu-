@@ -25,7 +25,7 @@
 
   /* V aplikácii pre Android pípa a vibruje telefón sám (spoľahlivejšie
      než zvuk z webu, funguje aj pri stlmenom médiu). */
-  var nat = window.RGANative || null;
+  var nat = window.WMSNative || null;
   function natFb(t) { try { nat.feedback(t); return true; } catch (e) { return false; } }
   var fb = {
     ok:   function () { if (nat && natFb('ok')) return; tone(1760, 70); buzz(45); },
@@ -58,7 +58,7 @@
   /* Kód z hardvérovej čítačky, ktorú aplikácia pre Android prijme
      ako systémovú správu (Zebra DataWedge, Honeywell, Urovo, Newland…).
      Čítačky v režime klávesnice píšu priamo do poľa a toto nepotrebujú. */
-  window.rgaScan = function (code) {
+  window.wmsScan = function (code) {
     code = String(code || '').replace(/[\r\n]+$/, '');
     if (!code) return;
     if (input && form) { submitCode(code); return; }

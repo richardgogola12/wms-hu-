@@ -28,6 +28,8 @@ if (PHP_SAPI === 'cli') {
 }
 
 require __DIR__ . '/db.php';
+require __DIR__ . '/sysconf.php';
+require __DIR__ . '/license.php';
 require __DIR__ . '/helpers.php';
 require __DIR__ . '/audit.php';
 require __DIR__ . '/auth.php';
@@ -143,8 +145,8 @@ if (PHP_SAPI !== 'cli' && cfg('app.force_https', true)) {
     /* Poistka proti nekonečnému presmerovaniu: keď hosting HTTPS ukončuje
        na proxy a PHP sa o ňom nedozvie, po prvom pokuse sa už
        nepresmerováva (inak by sa do systému nedalo dostať). */
-    if (!$isHttps && !$local && empty($_COOKIE['rga_hr'])) {
-        setcookie('rga_hr', '1', ['expires' => time() + 600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
+    if (!$isHttps && !$local && empty($_COOKIE['wms_hr'])) {
+        setcookie('wms_hr', '1', ['expires' => time() + 600, 'path' => '/', 'samesite' => 'Lax', 'httponly' => true]);
         /* Meno servera z hlavičky sa prijme len ako platný názov domény. */
         $target = preg_match('/^[a-z0-9.-]{1,253}$/', $hostOnly) ? $hostOnly
                 : strtolower((string)($_SERVER['SERVER_NAME'] ?? ''));

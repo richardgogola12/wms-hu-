@@ -39,7 +39,7 @@ public class MenuActivity extends BaseActivity {
             finish();
             return;
         }
-        setTitles("RGA WMS", prefs.userName());
+        setTitles(prefs.brandName(), prefs.userName());
         note = Ui.text(this, "", 16, Ui.MUTED, false);
         body.addView(note);
         grid = new GridLayout(this);
@@ -86,7 +86,8 @@ public class MenuActivity extends BaseActivity {
             prefs.userName(r.optString("name"));
             JSONObject rts = r.optJSONObject("rights");
             prefs.manual(rts == null || rts.optBoolean("MAN", true));
-            setTitles("RGA WMS", r.optString("name") + (wh.isEmpty() ? "" : " · sklad " + wh));
+            Brand.apply(prefs, r);
+            setTitles(prefs.brandName(), r.optString("name") + (wh.isEmpty() ? "" : " · sklad " + wh));
             String dev = r.optString("device_error", "");
             if (!dev.isEmpty()) {
                 msgErr(dev);

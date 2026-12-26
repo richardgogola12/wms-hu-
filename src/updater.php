@@ -32,7 +32,7 @@ final class Updater
 {
     /** Súbory a priečinky, ktoré aktualizácia nikdy neprepíše ani nezmaže. */
     private const KEEP = ['config.php', 'storage/', '.git/', '.github/', '.gitignore', 'config.sample.php.local',
-                          'android/'];   /* zdrojáky aplikácie – na server nepatria */
+                          'android/', 'portal/'];   /* zdrojáky aplikácie a licenčný portál predajcu – na server zákazníka nepatria */
 
     /** Kde smie aktualizácia mazať súbory, ktoré v novej verzii nie sú. */
     private const OWNED = ['src/', 'views/', 'pages/', 'public/', 'tools/', 'install/', 'docs/'];

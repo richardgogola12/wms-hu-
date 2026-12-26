@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Stiahnutie aplikácie RGA WMS Skener pre Android – stály odkaz
+ * Stiahnutie aplikácie WMS Skener pre Android – stály odkaz
  * (…/apk.php) na najnovšiu verziu. Nevyžaduje prihlásenie: inštalačný
  * súbor je verejný a bez neho sa skladník do skenera ani neprihlási.
  */
@@ -16,5 +16,5 @@ if ($r && str_starts_with((string)$r['url'], 'https://')) {
 http_response_code(503);
 header('Content-Type: text/html; charset=utf-8');
 echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-   . '<title>RGA WMS Skener</title><p style="font:18px system-ui;padding:24px">Inštalačný súbor aplikácie sa práve '
+   . '<title>' . h(app_name()) . ' Skener</title><p style="font:18px system-ui;padding:24px">Inštalačný súbor aplikácie sa práve '
    . 'pripravuje. Skúste to o pár minút. Dovtedy funguje skener v prehliadači: <a href="scan/">otvoriť skener</a>.</p>';

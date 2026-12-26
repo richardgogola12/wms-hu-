@@ -1,4 +1,4 @@
-# Podpisový kľúč aplikácie RGA WMS Skener
+# Podpisový kľúč aplikácie WMS Skener
 
 Na výslovné želanie vlastníka je kľúč uložený priamo v repozitári, aby
 GitHub mohol aplikáciu podpísať a zverejniť bez ďalšieho nastavovania.

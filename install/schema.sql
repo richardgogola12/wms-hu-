@@ -1,12 +1,11 @@
 -- =====================================================================
--- RGA WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
+-- WMS  |  MySQL 8.0 / MariaDB 10.5+  |  schema.sql
 -- =====================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE DATABASE IF NOT EXISTS `rga_wms`
-  DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `rga_wms`;
+-- Databázu si vytvorte a vyberte vopred (názov je na vás, nastaví sa
+-- v config.php); súbor sa spúšťa v nej:  mysql -u … -p NAZOV < wms.sql
 
 DROP TABLE IF EXISTS `password_resets`;
 DROP TABLE IF EXISTS `login_attempts`;
@@ -961,6 +960,16 @@ CREATE TABLE `comments` (
 
 -- Nastavenia používateľa: zobrazenie mriežok, zvolený sklad a podobné
 -- veci, ktoré musia prežiť prechod na iný počítač a byť v zálohe.
+-- Nastavenia celej inštalácie: názov a logo systému, licencia, identita
+-- inštalácie. Nie sú v config.php, aby prešli zálohou a aktualizácia ich
+-- neprepísala.
+CREATE TABLE `system_settings` (
+  `skey`       VARCHAR(80)  NOT NULL,
+  `svalue`     MEDIUMTEXT   NOT NULL,
+  `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`skey`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `user_settings` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id`    INT UNSIGNED NOT NULL,
@@ -1422,6 +1431,7 @@ INSERT INTO `permissions` (`code`,`name`,`module`) VALUES
 ('shipment.edit','Expedícia – balenie a odosielanie','Sklad'),
 ('claim.edit','Reklamácie – zakladanie a vybavenie','Sklad'),
 ('admin.errors','Chyby aplikácie','Správa'),
+('admin.license','Licencia, názov a logo systému','Správa'),
 ('data.reset','Vymazanie a reset dát skladu','Správa'),
 ('price.purchase','Zobrazenie nákupných a obstarávacích cien','Sklad'),
 ('export.accounting','Export do účtovníctva','Ostatné');

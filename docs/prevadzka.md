@@ -33,7 +33,7 @@ po kroku zostane na obrazovke.
 1. záloha databázy        php tools/backup.php
 2. rozbalenie archívu     (prepíše src/, pages/, public/, views/, tools/, install/)
 3. config.php, storage/   NEPREPISOVAŤ – v config.php je heslo k databáze
-4. databáza               mysql -u root -p rga_wms < install/wms.sql
+4. databáza               mysql -u root -p wms < install/wms.sql
 5. kontrola               otvoriť úvodnú obrazovku a skener
 ```
 

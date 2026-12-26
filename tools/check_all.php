@@ -40,7 +40,7 @@ $kontroly = [
 
 $sirka = 74;
 echo str_repeat('=', $sirka) . "\n";
-echo " RGA WMS – všetky kontroly\n";
+echo " WMS – všetky kontroly\n";
 echo str_repeat('=', $sirka) . "\n\n";
 
 $zlyhalo = [];

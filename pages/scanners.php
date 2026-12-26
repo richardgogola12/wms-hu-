@@ -102,7 +102,7 @@ include __DIR__ . '/../views/header.php';
   <div class="hx-panel-body d-flex align-items-center gap-3 flex-wrap">
     <img src="assets/img/icon.svg" alt="" width="48" height="48" style="border-radius:11px">
     <div class="flex-grow-1">
-      <b>Aplikácia RGA WMS Skener pre Android</b>
+      <b>Aplikácia WMS Skener pre Android</b>
       <div class="text-muted" style="font-size:14px">
         <?php if ($apk): ?>
           Verzia <?= h($apk['version']) ?> · aktualizuje sa sama. Otvorte túto stránku v telefóne alebo naskenujte

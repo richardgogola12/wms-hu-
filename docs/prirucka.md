@@ -1,5 +1,5 @@
 ---
-title: "RGA WMS"
+title: "WMS"
 subtitle: "Používateľská a správcovská príručka – systém, skener pre Android a skener v prehliadači"
 lang: sk
 ---
@@ -8,7 +8,7 @@ lang: sk
 
 # O tejto príručke
 
-Príručka opisuje skladový systém **RGA WMS** – webovú aplikáciu na
+Príručka opisuje skladový systém **WMS** – webovú aplikáciu na
 evidenciu zásob so **skenerom** pre ručné čítačky a telefóny: ako
 aplikáciu pre Android aj ako skener v prehliadači.
 
@@ -80,30 +80,35 @@ súbor s nastaveniami. Ďalšie verzie sa inštalujú z prehliadača
 **1. Súbory.** Rozbaľte archív `wms.zip` na server. Systém nepotrebuje
 Composer ani nič iné – stačí PHP a databáza.
 
-**2. Databáza.** Vytvorte prázdnu databázu a spustite jediný inštalačný
-súbor:
+**2. Databáza.** Na hostingu vytvorte prázdnu databázu (názov je na vás)
+a používateľa s plným prístupom k nej. Systém sa dá nainštalovať do
+ľubovoľnej databázy MySQL 8 / MariaDB 10.5+ – každý zákazník má svoju.
+
+**3. Inštalácia v prehliadači.** Otvorte `https://vasa-adresa/install.php`.
+Sprievodca:
+
+1. skontroluje požiadavky (PHP 8.1+, pdo_mysql, mbstring, openssl, curl,
+   zip, zapisovateľný priečinok `storage/`),
+2. sa pripojí k databáze a zapíše `config.php`,
+3. vytvorí všetky tabuľky (`install/wms.sql`),
+4. založí spoločnosť a účet **správcu systému** (s príznakom
+   `is_superadmin`),
+5. nastaví **názov a logo systému** (kapitola 21.11),
+6. prijme **licenčný kód** – bez neho beží systém 30 dní v skúšobnom
+   režime so všetkými modulmi.
+
+Keď je hotovo, inštalácia sa natrvalo vypne (`storage/install.lock`) –
+nedá sa ňou nič prepísať.
+
+**Ručne (bez sprievodcu).** Spustite v pripravenej databáze
 
 ```bash
-mysql -u root -p -e "CREATE DATABASE rga_wms
-      CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-mysql -u root -p rga_wms < install/wms.sql
+mysql -u POUZIVATEL -p NAZOV_DATABAZY < install/wms.sql
 ```
 
-Súbor `install/wms.sql` na prázdnej databáze vytvorí všetko naraz. Dá sa
-spustiť aj cez phpMyAdmin (*Import*).
-
-**3. Nastavenia.** Skopírujte `config.sample.php` ako `config.php`
-a doplňte prístup k databáze, adresu systému a odosielanie pošty
-(kapitola 19):
-
-```php
-'db' => [
-    'host' => 'localhost',
-    'name' => 'rga_wms',
-    'user' => 'wms',
-    'pass' => 'heslo',
-],
-```
+(alebo phpMyAdmin → *Import*), skopírujte `config.sample.php` ako
+`config.php` a doplňte prístup k databáze (kapitola 19). Prvý účet sa
+potom založí registráciou pri prvom otvorení systému.
 
 **4. Webový server.** Koreňom webu má byť priečinok `public/`. Ostatné
 priečinky nesmú byť prístupné z internetu – obsahujú zdrojový kód
@@ -118,14 +123,14 @@ DocumentRoot /cesta/wms/public
 </Directory>
 ```
 
-**5. Prvé prihlásenie.** Pri prázdnom systéme sa ponúkne registrácia
-prvého účtu spolu so spoločnosťou – účet dostane v nej rolu
-*Administrátor*. Potom vás privíta *Sprievodca systémom*, ktorý krok po
+**5. Prvé prihlásenie.** Prihláste sa účtom správcu z inštalácie (pri
+ručnej inštalácii sa pri prázdnom systéme ponúkne registrácia prvého
+účtu so spoločnosťou). Potom vás privíta *Sprievodca systémom*, ktorý krok po
 kroku ukáže, čo ešte chýba (sklad, lokácie, používatelia).
 
 **Správca systému.** Aktualizáciu systému a údaje naprieč spoločnosťami
-smie len účet s príznakom `is_superadmin`. Nastaví sa raz priamo
-v databáze, pre jeden technický účet:
+smie len účet s príznakom `is_superadmin`. Inštalácia ho dá správcovi
+sama; pri ručnej inštalácii sa nastaví raz priamo v databáze:
 
 ```sql
 UPDATE users SET is_superadmin = 1 WHERE username = 'vase_meno';
@@ -176,7 +181,7 @@ Keď server na GitHub nevidí:
 ```bash
 php tools/backup.php                 # najprv záloha
 # nahrajte a rozbaľte nový archív – config.php a storage/ nechajte
-mysql -u root -p rga_wms < install/wms.sql
+mysql -u root -p wms < install/wms.sql
 ```
 
 `install/wms.sql` sa dá spustiť **koľkokrát chcete** – na existujúcej
@@ -290,7 +295,7 @@ obrazovke, takže sa netreba učiť každú zvlášť.
 | Prvok | Čo robí |
 |---|---|
 | **☰** (Ctrl+B) | skryje alebo ukáže strom vľavo – viac miesta pre zoznam |
-| **RGA WMS** s ikonou | návrat na nástenku |
+| **názov systému** s logom | návrat na nástenku |
 | **Sklad** | pracovný sklad; klikom sa zmení a celý systém sa zúži naň (kapitola 35) |
 | **Hľadať…** (Ctrl+K) | rýchle hľadanie v celom systéme (kapitola 4.3) |
 | spoločnosť | pri viacerých firmách prepínač spoločnosti |
@@ -984,16 +989,18 @@ pracuje; pravidlá sú rovnaké.
    - v *Číselníky → Skenery* (panel s verziou a tlačidlom *Stiahnuť aplikáciu*),
    - v **skeneri v prehliadači** – na prihlásení, pod menu a v *Nastaveniach*.
 
-   Odkaz otvorte priamo v zariadení, alebo si súbor `rga-wms-skener.apk`
+   Odkaz otvorte priamo v zariadení, alebo si súbor `wms-skener.apk`
    preneste e-mailom či káblom.
 2. Otvorte stiahnutý súbor. Android sa opýta, či smie inštalovať z tohto
    zdroja (prehliadač, Súbory, Gmail…) – zvoľte *Nastavenia → Povoliť
    z tohto zdroja* a vráťte sa späť.
 3. Ťuknite na *Inštalovať*. Ak sa ozve Play Protect, zvoľte *Napriek tomu
    inštalovať* – aplikácia nie je z Obchodu Play, preto sa pýta.
-4. Spustite **RGA WMS Skener**. Adresa servera je predvyplnená
-   (`https://rgogola-wms.eu/wms/scan/`); iný server sa nastaví
-   v *Nastaveniach* na prihlasovacej obrazovke.
+4. Spustite **WMS Skener**. Pri prvom spustení zadajte v *Nastaveniach*
+   (na prihlasovacej obrazovke) **adresu servera** – napríklad
+   `https://wms.vasafirma.sk/scan/`; dá vám ju správca. Aplikácia je
+   jedna pre všetkých zákazníkov: po pripojení si zo servera vezme
+   **názov a logo** vašej inštalácie.
 
 Aplikácia potrebuje Android 7 alebo novší a prístup k sieti. Kameru si
 vypýta až vtedy, keď ju prvýkrát zapnete.
@@ -1599,7 +1606,7 @@ Všetky nastavenia sú v jedinom súbore `config.php` v koreni projektu.
 ```php
 'db' => [
     'host'    => 'localhost',
-    'name'    => 'rga_wms',
+    'name'    => 'wms',
     'user'    => 'wms',
     'pass'    => 'heslo',
     'charset' => 'utf8mb4',
@@ -1610,7 +1617,7 @@ Všetky nastavenia sú v jedinom súbore `config.php` v koreni projektu.
 
 ```php
 'app' => [
-    'name'            => 'RGA WMS',
+    'name'            => 'WMS',   // len predvolený – názov a logo sa nastavujú v aplikácii
     'debug'           => false,   // v prevádzke vždy false
     'rows_per_page'   => 50,
     'session_timeout' => 3600 * 8,
@@ -1690,7 +1697,7 @@ a z jeho vydaní aj aplikácia pre Android (kapitola 21.10).
 
 ```php
 'legal' => [
-    'operator' => 'RGA s.r.o.',
+    'operator' => 'Vaša firma s.r.o.',
     'address'  => 'Ulica 1, 945 01 Komárno',
     'ico'      => '12345678',
     'email'    => 'gdpr@firma.sk',   // kontakt pre otázky k osobným údajom
@@ -1836,7 +1843,7 @@ procesov. Staršie zálohy sa automaticky mažú podľa `backup.keep`.
 **Obnova** (prepíše celú databázu):
 
 ```bash
-gunzip < storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p rga_wms
+gunzip < storage/backups/wms_2026-10-06_0230.sql.gz | mysql -u root -p wms
 ```
 
 ## 21.2 Kontrola integrity
@@ -1999,7 +2006,7 @@ nekopíruje.
 
 - Po každej zmene v `android/` ju **GitHub Actions** zostaví sami
   (`.github/workflows/android.yml`), podpíšu a zverejnia ako vydanie
-  `android-v<číslo>` so súborom `rga-wms-skener.apk`.
+  `android-v<číslo>` so súborom `wms-skener.apk`.
 - Server si najnovšie vydanie zisťuje sám (`scan/app.php`, pamätá si ho
   15 minút) a ponúka ho aplikáciám aj na stránke *Skenery*.
 - Aplikácie sa aktualizujú samy (kapitola 13.3).
@@ -2010,6 +2017,78 @@ nekopíruje.
 > všetky zariadenia by museli aplikáciu odinštalovať a nainštalovať
 > znova. Repozitár je verejný, preto kľúč neslúži ako tajomstvo – len
 > zaručuje, že aktualizácia pochádza z tej istej zostavy.
+
+## 21.11 Licencia, moduly, názov a logo
+
+*Správa systému → Licencia a značka* (právo *Licencia, názov a logo
+systému* – `admin.license`, predvolene rola Administrátor).
+
+### Moduly
+
+Systém je rozdelený na moduly. Licencia určuje, ktoré sú zapnuté.
+Modul, ktorý licencia neobsahuje, nemá nikto – zmizne z menu, jeho
+stránky sú zakázané a skener ho neponúkne (ani správcovi).
+
+| Modul | Čo obsahuje | Práva |
+|---|---|---|
+| **Základ** (vždy) | číselníky, príjem, výdaj, prevodky, stav skladu, pohyby, lokácie, import, používatelia a roly, správa | všetko ostatné |
+| **Skener** | aplikácia pre Android, skener v prehliadači, klasický terminál | `scan.*`, činnosti skenera |
+| **Inventúra** | inventúry, prepočítanie rozdielov, inventúra v skeneri | `inventory.*` |
+| **Nákup** | objednávky u dodávateľa, návrh objednávky | `order.*` |
+| **Predaj** | odberateľské objednávky, rezervácie | `sales.*` |
+| **Expedícia** | zásielky, prepravcovia, vlny, palety a SSCC | `shipment.*`, `wave.*`, `pallet.*` |
+| **Kvalita** | reklamácie, blokovaná zásoba, sériové čísla | `claim.*`, `stock.block`, `serial.view` |
+| **Súpravy** | kompletizácia a rozobratie | `kit.edit` |
+| **Cenníky a meny** | cenové hladiny, meny a kurzy | `price.view/edit`, `currency.*` |
+| **Prehľady** | analýzy, obrátkovosť, ležiaky, ABC | `report.view` |
+| **Účtovníctvo** | export do účtovníctva | `export.accounting` |
+
+### Licencia
+
+Licenčný kód vydáva predajca (licenčný portál) a je v PDF potvrdení
+o predaji licencie. Vložte celý kód do poľa *Zadať licenčný kód* a zvoľte
+*Aktivovať licenciu*. Kód je digitálne podpísaný – systém ho overí **bez
+internetu** a zmeniť v ňom čokoľvek sa nedá.
+
+Licencia obsahuje: číslo, zákazníka, moduly, **limity** (aktívni
+používatelia, skenery, aktívne sklady, spoločnosti), **platnosť** (dátum
+alebo trvalá) a prípadne **doménu**, na ktorej smie systém bežať.
+
+- **Limity** sa strážia pri pridávaní: nový používateľ, odblokovanie
+  používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť,
+  registrácia nového skenera. Keď je limit plný, systém to povie a nič
+  nepridá. Existujúci používatelia pracujú ďalej.
+- **Skúšobný režim:** bez licencie beží systém 30 dní so všetkými modulmi
+  (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).
+- **Koniec platnosti:** 30 dní vopred upozornenie, po skončení ešte
+  **14 dní lehota** s upozornením, potom sa systém zastaví na stránke
+  licencie (ostatní používatelia uvidia „Licencia systému neplatí").
+  Skener sa zastaví tiež.
+- **ID inštalácie** (na stránke licencie) pošlite predajcovi pri
+  objednávke – podľa neho vie, ktorá inštalácia je vaša.
+
+### Online hlásenie
+
+Ak má server prístup na internet, raz denne sa nahlási licenčnému portálu
+predajcu (číslo licencie, ID inštalácie, doména, verzia, počty
+používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú
+odpoveď:
+
+- **obnovená alebo rozšírená licencia** sa nainštaluje sama,
+- **zrušená licencia** (napr. neuhradená) – systém ukáže upozornenie a po
+  7 dňoch sa zastaví.
+
+Bez internetu sa nič nedeje – licencia platí ďalej podľa kódu. Ručne sa
+dá nahlásiť tlačidlom *Nahlásiť sa portálu teraz*.
+
+### Názov a logo
+
+V paneli *Názov a logo systému* nastavíte **názov** (predvolene „WMS")
+a **logo** (PNG, JPG, WEBP alebo SVG do 300 kB, najlepšie štvorcové).
+Ukazujú sa v hlavičke, na prihlásení, v záložke prehliadača, na
+tlačových dokladoch, v skeneri v prehliadači aj v aplikácii pre Android
+(tá si ich stiahne zo servera). Nastavujú sa aj pri inštalácii. Sú
+v databáze, takže ich aktualizácia neprepíše a sú v zálohe.
 
 \newpage
 
@@ -2085,7 +2164,7 @@ na hlavné menu.
 ## 22.9 Skener: kamera nejde
 
 - **Aplikácia:** povoľte kameru v *Nastavenia Androidu → Aplikácie →
-  RGA WMS Skener → Povolenia*, alebo ťuknite na *Povoliť kameru*
+  WMS Skener → Povolenia*, alebo ťuknite na *Povoliť kameru*
   v bubline.
 - **Prehliadač:** kamera funguje len cez **HTTPS** a po povolení
   prehliadaču (ikona zámky pri adrese). Na počítači bez kamery ostáva
@@ -2698,6 +2777,7 @@ naďalej – nové právo nikomu nič nezoberie.
 | `doc.out.view` / `doc.out.edit` | výdajky |
 | `doc.transfer.view` / `doc.transfer.edit` | prevodky a presun lokácií |
 | `doc.post` | realizácia dokladu do zásob |
+| `admin.license` | licencia, názov a logo systému (kapitola 21.11) |
 | `stock.negative` | výdaj do mínusu pri tovare, ktorý to má povolené na karte (kapitola 5.3.2) |
 | `scan.product_new` | skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11) |
 | `scan.location_new` | skener smie založiť regál pre neznámy kód (kapitola 13.11) |

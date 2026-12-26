@@ -86,7 +86,7 @@ pre{padding:12px 14px;overflow:auto;margin:0 0 14px;white-space:pre-wrap}
     <?php endif; ?>
   </div>
   <div class="ft">
-    <?= htmlspecialchars(function_exists('app_name') ? app_name() : 'RGA WMS', ENT_QUOTES, 'UTF-8') ?>
+    <?= htmlspecialchars(function_exists('app_name') ? app_name() : 'WMS', ENT_QUOTES, 'UTF-8') ?>
     · <?= htmlspecialchars(date('d.m.Y H:i'), ENT_QUOTES, 'UTF-8') ?>
   </div>
 </div>

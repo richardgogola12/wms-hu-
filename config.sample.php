@@ -2,20 +2,20 @@
 /* VZOR NASTAVENIA – skopírujte ako config.php a doplňte údaje.
    Aktualizácia config.php nikdy neprepíše. */
 /**
- * RGA WMS – konfigurácia
+ * WMS – konfigurácia
  * Uprav podľa svojho servera.
  */
 return [
     'db' => [
         'host'    => '127.0.0.1',
         'port'    => 3306,
-        'name'    => 'rga_wms',
+        'name'    => 'wms',
         'user'    => 'root',
         'pass'    => '',
         'charset' => 'utf8mb4',
     ],
     'app' => [
-        'name'            => 'RGA WMS',
+        'name'            => 'WMS',   // len predvolený – názov a logo nastavuje správca v aplikácii
         'version'         => '1.0.0',
         /* Podrobný výpis chyby aj so stopou zásobníka. Na ostrom
            serveri musí zostať vypnutý – výpis obsahuje SQL aj hodnoty
@@ -48,7 +48,7 @@ return [
     'smtp' => [
         // Odosielanie pošty cez SMTP. Keď je 'host' prázdny, použije sa
         // funkcia mail() zo servera podľa sekcie 'mail' nižšie.
-        'host'        => 'mail.webhouse.sk',
+        'host'        => '',
         'port'        => 587,              // 587 = STARTTLS, 465 = SSL
         'encryption'  => 'STARTTLS',       // 'STARTTLS' | 'ssl' | '' (bez šifrovania)
         'username'    => '',
@@ -79,7 +79,7 @@ return [
        údajov, Cookies a Podmienky používania. Prázdne = údaje prvej
        spoločnosti v systéme. */
     'legal' => [
-        'operator' => '',   // napr. 'RGA s.r.o.'
+        'operator' => '',   // napr. 'Vaša firma s.r.o.'
         'address'  => '',   // ulica, PSČ, mesto
         'ico'      => '',
         'email'    => '',   // kontakt pre otázky k osobným údajom

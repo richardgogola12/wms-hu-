@@ -53,7 +53,7 @@ try {
 <body class="<?= Scanners::isApp() ? 'sc-app' : '' ?>">
 
 <header class="sc-head">
-  <div class="t" style="text-align:left;display:flex;align-items:center;gap:10px"><img src="../assets/img/icon.svg" alt="" width="30" height="30" style="border-radius:7px"> Prihlásenie obsluhy</div>
+  <div class="t" style="text-align:left;display:flex;align-items:center;gap:10px"><?= app_logo_img(30, '../') ?> Prihlásenie obsluhy</div>
 </header>
 
 <main class="sc-main">

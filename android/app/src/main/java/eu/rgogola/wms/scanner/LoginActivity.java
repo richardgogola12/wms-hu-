@@ -24,10 +24,21 @@ public class LoginActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitles("RGA WMS Skener", "Prihlásenie");
+        setTitles(prefs.brandName() + " Skener", "Prihlásenie");
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.mipmap.ic_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Brand.logo(this, prefs, logo);
+        if (!prefs.url().isEmpty()) {
+            /* značka servera ešte pred prihlásením */
+            get("brand", null, r -> {
+                if (r.optBoolean("ok")) {
+                    Brand.apply(prefs, r);
+                    setTitles(prefs.brandName() + " Skener", "Prihlásenie");
+                    Brand.logo(this, prefs, logo);
+                }
+            });
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(84), dp(84));
         lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
         lp.topMargin = dp(12);
@@ -54,7 +65,8 @@ public class LoginActivity extends BaseActivity {
         go.setOnClickListener(v -> doLogin());
         body.addView(go);
 
-        TextView server = Ui.text(this, "Server: " + prefs.url(), 14, Ui.MUTED, false);
+        TextView server = Ui.text(this, "Server: " + (prefs.url().isEmpty() ? "nie je nastavený" : prefs.url()),
+                14, prefs.url().isEmpty() ? Ui.BAD : Ui.MUTED, prefs.url().isEmpty());
         server.setPadding(dp(2), dp(18), 0, 0);
         body.addView(server);
 
@@ -63,7 +75,9 @@ public class LoginActivity extends BaseActivity {
         body.addView(set);
 
         String msg = getIntent().getStringExtra("msg");
-        if (msg != null && !msg.isEmpty()) {
+        if (prefs.url().isEmpty()) {
+            msgWarn("Najprv zadajte adresu servera – Nastavenia (server, čítačka). Adresu vám dá správca systému.");
+        } else if (msg != null && !msg.isEmpty()) {
             msgWarn(msg);
         }
     }
@@ -82,6 +96,11 @@ public class LoginActivity extends BaseActivity {
     private void doLogin() {
         String l = login.getText().toString().trim();
         String p = pass.getText().toString();
+        if (prefs.url().isEmpty()) {
+            msgWarn("Najprv zadajte adresu servera v Nastaveniach.");
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
         if (l.isEmpty() || p.isEmpty()) {
             msgWarn("Zadajte meno aj heslo.");
             return;
@@ -94,6 +113,7 @@ public class LoginActivity extends BaseActivity {
             prefs.lastLogin(l);
             prefs.token(r.optString("token"));
             prefs.userName(r.optString("name"));
+            Brand.apply(prefs, r);
             pass.setText("");
             startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK
                     | Intent.FLAG_ACTIVITY_NEW_TASK));
