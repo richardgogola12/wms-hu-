@@ -2634,22 +2634,31 @@ INSERT IGNORE INTO `permissions` (`code`,`name`,`module`) VALUES
 ('price.purchase','Zobrazenie nákupných a obstarávacích cien','Sklad'),
 ('export.accounting','Export do účtovníctva','Ostatné');
 
-INSERT IGNORE INTO `roles` (`company_id`,`code`,`name`,`description`,`is_system`) VALUES
-(NULL,'ADMIN','Administrátor','Plný prístup ku všetkým funkciám',1),
-(NULL,'MANAZER','Vedúci skladu','Doklady, inventúra, prehľady, číselníky',1),
-(NULL,'SKLADNIK','Skladník','Príjem, výdaj, inventúrny zápis',1),
-(NULL,'CITATEL','Čitateľ','Iba čítanie',1);
+INSERT IGNORE INTO `roles` (`company_id`,`code`,`name`,`description`,`is_system`)
+SELECT NULL, v.code, v.name, v.descr, 1 FROM (
+  SELECT 'ADMIN' AS code, 'Administrátor' AS name, 'Plný prístup ku všetkým funkciám' AS descr
+  UNION ALL SELECT 'MANAZER', 'Vedúci skladu', 'Doklady, inventúra, prehľady, číselníky'
+  UNION ALL SELECT 'SKLADNIK', 'Skladník', 'Príjem, výdaj, inventúrny zápis'
+  UNION ALL SELECT 'CITATEL', 'Čitateľ', 'Iba čítanie'
+) v
+WHERE NOT EXISTS (SELECT 1 FROM `roles` x WHERE x.company_id IS NULL AND x.code = v.code);
 
 INSERT IGNORE INTO `role_permissions` (`role_id`,`permission_id`)
-SELECT r.id, p.id FROM `roles` r CROSS JOIN `permissions` p WHERE r.code='ADMIN';
+SELECT r.id, p.id FROM `roles` r CROSS JOIN `permissions` p WHERE r.code='ADMIN' AND r.company_id IS NULL;
 
 INSERT IGNORE INTO `role_permissions` (`role_id`,`permission_id`)
 SELECT r.id, p.id FROM `roles` r CROSS JOIN `permissions` p
-WHERE r.code='MANAZER' AND p.module <> 'Správa';
+WHERE r.code='MANAZER' AND r.company_id IS NULL
+  -- predvolené práva len pre novú rolu; úpravy správcu aktualizácia neprepíše
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` x WHERE x.role_id = r.id)
+  AND p.module <> 'Správa';
 
 INSERT IGNORE INTO `role_permissions` (`role_id`,`permission_id`)
 SELECT r.id, p.id FROM `roles` r CROSS JOIN `permissions` p
-WHERE r.code='SKLADNIK' AND p.code IN (
+WHERE r.code='SKLADNIK' AND r.company_id IS NULL
+  -- predvolené práva len pre novú rolu; úpravy správcu aktualizácia neprepíše
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` x WHERE x.role_id = r.id)
+  AND p.code IN (
  'dashboard.view','product.view','partner.view','warehouse.view',
  'doc.in.view','doc.in.edit','doc.in.post','doc.out.view','doc.out.edit','doc.out.post',
  'doc.transfer.view','doc.transfer.edit','doc.transfer.post','doc.multiply',
@@ -2657,7 +2666,10 @@ WHERE r.code='SKLADNIK' AND p.code IN (
 
 INSERT IGNORE INTO `role_permissions` (`role_id`,`permission_id`)
 SELECT r.id, p.id FROM `roles` r CROSS JOIN `permissions` p
-WHERE r.code='CITATEL' AND p.code IN (
+WHERE r.code='CITATEL' AND r.company_id IS NULL
+  -- predvolené práva len pre novú rolu; úpravy správcu aktualizácia neprepíše
+  AND NOT EXISTS (SELECT 1 FROM `role_permissions` x WHERE x.role_id = r.id)
+  AND p.code IN (
  'dashboard.view','product.view','partner.view','warehouse.view','doc.in.view',
  'doc.out.view','doc.transfer.view','stock.view','movement.view','inventory.view','report.view','order.view');
 
@@ -2784,6 +2796,22 @@ UPDATE `stock_blocks` sb
                  AND sb.reason = CONCAT('Reklamácia ', c.number)
    SET sb.claim_id = c.id
  WHERE sb.claim_id IS NULL;
+
+-- z migrate_022_roles_dedupe.sql
+UPDATE user_companies uc
+  JOIN roles d ON d.id = uc.role_id AND d.company_id IS NULL
+  JOIN (SELECT code, MIN(id) AS keep_id FROM roles WHERE company_id IS NULL GROUP BY code) k ON k.code = d.code
+   SET uc.role_id = k.keep_id
+ WHERE d.id <> k.keep_id;
+
+UPDATE roles r
+  JOIN (SELECT code, MIN(id) AS keep_id, COUNT(*) AS n FROM roles WHERE company_id IS NULL GROUP BY code) k
+    ON k.keep_id = r.id AND k.n > 1
+   SET r.perms_version = r.perms_version + 1;
+
+DELETE d FROM roles d
+  JOIN (SELECT code, MIN(id) AS keep_id FROM roles WHERE company_id IS NULL GROUP BY code) k ON k.code = d.code
+ WHERE d.company_id IS NULL AND d.id <> k.keep_id;
 
 
 -- =====================================================================

@@ -280,7 +280,8 @@ def main():
         if not f.startswith('migrate_') or not f.endswith('.sql'):
             continue
         txt = open(os.path.join(ROOT, 'install', f), encoding='utf-8').read()
-        for st in re.findall(r'^(?:INSERT IGNORE INTO|UPDATE)\s.*?;\s*$', txt, re.S | re.M):
+        # DELETE d FROM … – len cielené čistenie (zdvojené systémové role)
+        for st in re.findall(r'^(?:INSERT IGNORE INTO|UPDATE|DELETE \w+ FROM)\s.*?;\s*$', txt, re.S | re.M):
             if 'wms_add' in st or 'PROCEDURE' in st:
                 continue
             migr.append((f, st.strip()))
