@@ -82,14 +82,33 @@ function inst_owner_grant(string $root): void
 }
 
 /* ------------------------------------------------------------------
-   KROK 1 – databáza (kým config.php nie je)
+   KROK 1 – databáza (kým config.php nie je, alebo sa podľa neho nedá
+   pripojiť – napr. skopírovaný vzor s nesprávnym heslom)
    ------------------------------------------------------------------ */
-if (!is_file($CONFIG_FILE)) {
+$cfgOld = [];
+$cfgBroken = '';
+if (is_file($CONFIG_FILE)) {
+    $cfgOld = (static function (string $f): array {
+        $c = include $f;
+        return is_array($c) ? $c : [];
+    })($CONFIG_FILE);
+    $d = (array)($cfgOld['db'] ?? []);
+    try {
+        new PDO('mysql:host=' . ($d['host'] ?? '') . ';port=' . (int)($d['port'] ?? 3306) . ';dbname=' . ($d['name'] ?? '')
+                . ';charset=utf8mb4', (string)($d['user'] ?? ''), (string)($d['pass'] ?? ''),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5]);
+    } catch (Throwable $e) {
+        $cfgBroken = $e->getMessage();
+    }
+}
+if (!is_file($CONFIG_FILE) || $cfgBroken !== '') {
     $isLocal = in_array(strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) ?? ''), ['localhost', '127.0.0.1', '::1'], true)
         || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', (string)($_SERVER['HTTP_HOST'] ?? ''));
     $pv = static fn(string $k, string $d = ''): string => is_string($_POST[$k] ?? null) ? trim((string)$_POST[$k]) : $d;
-    $db = ['host' => $pv('host', '127.0.0.1'), 'port' => $pv('port', '3306'), 'name' => $pv('name', 'wms'),
-           'user' => $pv('user'), 'pass' => (string)($_POST['pass'] ?? ''), 'url' => $pv('url'),
+    $od = (array)($cfgOld['db'] ?? []);
+    $db = ['host' => $pv('host', (string)($od['host'] ?? '127.0.0.1')), 'port' => $pv('port', (string)($od['port'] ?? '3306')),
+           'name' => $pv('name', (string)($od['name'] ?? 'wms')),
+           'user' => $pv('user', (string)($od['user'] ?? '')), 'pass' => (string)($_POST['pass'] ?? ''), 'url' => $pv('url'),
            'https' => ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? !empty($_POST['https']) : !$isLocal,
            'timeout' => $pv('timeout', '8'),
            'smtp_host' => $pv('smtp_host'), 'smtp_port' => $pv('smtp_port', '587'), 'smtp_enc' => $pv('smtp_enc', 'STARTTLS'),
@@ -179,6 +198,10 @@ if (!is_file($CONFIG_FILE)) {
             $err = 'Pripojenie k databáze zlyhalo: ' . ih($e->getMessage());
         }
     }
+    if ($err === '' && $cfgBroken !== '') {
+        $err = 'Podľa súboru config.php sa k databáze nedá pripojiť (' . ih($cfgBroken) . '). Zadajte správne údaje – '
+             . 'config.php sa prepíše. Databázu najprv vytvorte prázdnu (napr. v phpMyAdmin).';
+    }
     install_page('Inštalácia – databáza', function () use ($db, $err, $ROOT) {
         $checks = [
             'PHP 8.1 alebo novší'     => version_compare(PHP_VERSION, '8.1', '>='),
@@ -264,6 +287,12 @@ if ($users > 0) {
 }
 
 /* overenie, že inštaláciu dokončuje ten, kto ju začal (alebo kto pozná heslo k databáze) */
+/* Databáza bez hesla (XAMPP, lokálny vývoj): overenie heslom nemá zmysel – pustí sa
+   len z toho istého počítača, nikdy zo siete. */
+$instLocal = in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true);
+if (!inst_owner_ok($ROOT) && (string)cfg('db.pass', '') === '' && $instLocal) {
+    inst_owner_grant($ROOT);
+}
 if (!inst_owner_ok($ROOT)) {
     $pw = (string)($_POST['dbpass'] ?? '');
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === 'owner') {
@@ -276,7 +305,8 @@ if (!inst_owner_ok($ROOT)) {
     }
     install_page('Inštalácia – overenie', function () use ($pw) {
         echo '<h2>Overenie</h2><p class="lead">Inštaláciu dokončí len ten, kto ju začal. Zadajte heslo k databáze '
-           . 'z config.php.</p>' . ($pw !== '' ? '<div class="err">Heslo nesedí.</div>' : '')
+           . 'z config.php.' . ((string)cfg('db.pass', '') === '' ? ' Databáza je bez hesla – inštaláciu v tom prípade '
+           . 'dokončíte len priamo na serveri (http://localhost/…).' : '') . '</p>' . ($pw !== '' ? '<div class="err">Heslo nesedí.</div>' : '')
            . '<form method="post"><input type="hidden" name="csrf" value="' . ih(inst_token()) . '">'
            . '<input type="hidden" name="act" value="owner"><label>Heslo k databáze<input name="dbpass" type="password" '
            . 'autocomplete="off" required></label><button>Pokračovať</button></form>';
@@ -416,7 +446,7 @@ body{margin:0;background:#eef1f5;font:15px/1.5 system-ui,-apple-system,Segoe UI,
 h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px;border-bottom:1px solid #e3e8ee;padding-bottom:4px}
 .lead{color:#5b6b7c;margin:0 0 12px}.hint{color:#5b6b7c;font-size:13px;margin:4px 0 0}
 label{display:block;font-weight:600;font-size:13px;margin:8px 0 0}
-input,textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1px solid #c9d2dc;border-radius:8px;font:inherit}
+input,textarea,select{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px 11px;border:1px solid #c9d2dc;border-radius:8px;font:inherit}
 textarea{font-family:ui-monospace,monospace;font-size:12px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 button,.btn{display:inline-block;margin-top:18px;background:#16324f;color:#fff;border:0;border-radius:8px;padding:11px 20px;font:600 15px system-ui;cursor:pointer;text-decoration:none}

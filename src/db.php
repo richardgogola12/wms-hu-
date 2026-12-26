@@ -14,6 +14,9 @@ final class DB
         self::$cfg = $cfg;
     }
 
+    /** Chyba pripojenia ako výnimka (nie koniec behu) – pre kontrolu inštalácie. */
+    public static bool $soft = false;
+
     public static function pdo(): PDO
     {
         if (self::$pdo === null) {
@@ -32,6 +35,10 @@ final class DB
                    používateľa. Do prehliadača ide len pri zapnutom
                    ladení; inak zostáva v logu servera, kde patrí. */
                 error_log('[WMS] pripojenie k databáze zlyhalo: ' . $e->getMessage());
+                /* počas kontroly „je systém nainštalovaný?" sa chyba len oznámi – bootstrap otvorí sprievodcu */
+                if (self::$soft) {
+                    throw new RuntimeException('db-connect');
+                }
                 http_response_code(500);
                 $detail = cfg('app.debug', false) && PHP_SAPI === 'cli'
                     ? '<pre>' . htmlspecialchars($e->getMessage()) . '</pre>'

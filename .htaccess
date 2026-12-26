@@ -2,7 +2,9 @@
 # zablokuj prístup ku všetkému okrem public/
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(src|pages|views|install|tools|config\.php) - [F,L]
+    # len celé priečinky a config.php – nie súbory, ktoré sa tak len začínajú (install.php!)
+    RewriteRule ^(src|pages|views|install|tools|storage|docs|android)(/|$) - [F,L]
+    RewriteRule ^(config|config\.sample)\.php$ - [F,L]
     RewriteCond %{REQUEST_URI} !^/public
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

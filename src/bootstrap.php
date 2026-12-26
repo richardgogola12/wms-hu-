@@ -86,11 +86,13 @@ DB::init($CONFIG['db']);
 if (PHP_SAPI !== 'cli' && !defined('WMS_INSTALLER') && !is_file(__DIR__ . '/../storage/install.lock')) {
     $wmsInstalled = false;
     if (is_file(__DIR__ . '/../config.php')) {
+        DB::$soft = true;
         try {
             $wmsInstalled = (int)DB::val('SELECT COUNT(*) FROM users', [], 0) > 0;
         } catch (Throwable) {
             $wmsInstalled = false;
         }
+        DB::$soft = false;
     }
     if ($wmsInstalled) {
         if (!is_dir(__DIR__ . '/../storage')) {
