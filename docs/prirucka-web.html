@@ -277,10 +277,10 @@
 <h2 id="nová-inštalácia">2.1 Nová inštalácia</h2>
 <p><strong>1. Súbory.</strong> Rozbaľte archív <code>wms.zip</code> na server. Systém nepotrebuje Composer ani nič iné – stačí PHP a databáza.</p>
 <p><strong>2. Databáza.</strong> Na hostingu vytvorte prázdnu databázu (názov je na vás) a používateľa s plným prístupom k nej. Systém sa dá nainštalovať do ľubovoľnej databázy MySQL 8 / MariaDB 10.5+ – každý zákazník má svoju.</p>
-<p><strong>3. Inštalácia v prehliadači.</strong> Otvorte <code>https://vasa-adresa/install.php</code>. Sprievodca:</p>
+<p><strong>3. Inštalácia v prehliadači.</strong> Otvorte adresu systému – kým systém nie je nainštalovaný (chýba <code>config.php</code>, databáza alebo tabuľky), otvorí sa namiesto prihlásenia sám sprievodca <code>install.php</code>. Sprievodca:</p>
 <ol type="1">
 <li>skontroluje požiadavky (PHP 8.1+, pdo_mysql, mbstring, openssl, curl, zip, zapisovateľný priečinok <code>storage/</code>),</li>
-<li>sa pripojí k databáze a zapíše <code>config.php</code>,</li>
+<li>sa pripojí k databáze a zapíše <code>config.php</code> – spolu s adresou systému, vynútením HTTPS (pri lokálnom serveri bez certifikátu ho vypnite), časom odhlásenia po nečinnosti, <strong>e-mailom (SMTP)</strong>: server, port, šifrovanie, používateľ, heslo, odosielateľ, e-mail správcu na upozornenia, a údajmi prevádzkovateľa pre ochranu osobných údajov (všetko okrem databázy je nepovinné a dá sa doplniť neskôr v <code>config.php</code>),</li>
 <li>vytvorí všetky tabuľky (<code>install/wms.sql</code>),</li>
 <li>založí spoločnosť a účet <strong>správcu systému</strong> (s príznakom <code>is_superadmin</code>),</li>
 <li>nastaví <strong>názov a logo systému</strong> (kapitola 21.11),</li>
@@ -1998,6 +1998,7 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 <p>Automatický test bezpečnosti výpisov: <code>WMS_SMOKE_XSS=1 php tools/smoke_app.php</code> (a <code>tools/smoke_scan.php</code>) – do všetkých textov vloží útočný kód a overí, že ho žiadna obrazovka nevypíše bez escapovania.</p>
 <p><strong>Veľké objemy dát (desaťtisíce kariet, lokácií, pohybov):</strong> zoznamy sa stránkujú na serveri, tovar sa vo formulároch (doklad, objednávka odberateľa, paleta) hľadá na serveri – do stránky sa nenačítava celý katalóg; sklad s viac ako 300 lokáciami má v riadkoch dokladu vyhľadávací výber lokácie namiesto celého zoznamu. Export do Excelu sa skladá po riadkoch do dočasného súboru (100 000 riadkov zaberie menej než 1 MB pamäte), export pohybov a dokladov má strop 50 000 riadkov, kariet 200 000.</p>
 <p><strong>Tlačidlo zapínania ako spúšť:</strong> Android tlačidlo na zamknutie obrazovky aplikáciám neposiela – nedá sa nastaviť ako spúšť. Aplikácia to pri pokuse rozpozná a vysvetlí; použite tlačidlo hlasitosti alebo bočné tlačidlo.</p>
+<p><strong>Bez internetu (lokálny server v sklade):</strong> systém nepotrebuje internet na nič, čo robí každý deň. Všetky knižnice (Bootstrap, ikony, písmo, čítačka kódov v prehliadači) sú na vlastnom serveri, aplikácia pre Android číta kódy vlastným modelom v telefóne. Licencia sa overuje offline (podpis). Internet treba len na: aktualizáciu systému z GitHubu, hlásenie licenčnému portálu (bez neho platí licencia ďalej) a stiahnutie novej verzie aplikácie. Aplikáciu si server <strong>uloží k sebe</strong> (<em>Sklad → Skenery → Stiahnuť najnovšiu na server</em>; keď je internet, robí to sám dvakrát denne) – telefóny ju potom inštalujú a aktualizujú zo servera aj bez internetu.</p>
 <p><strong>Server v sklade bez verejného certifikátu:</strong> aplikácia pre Android nepovolí nešifrované <code>http://</code>. Server musí mať HTTPS certifikát, ktorému zariadenie verí – verejný (napr. Let’s Encrypt) alebo vlastný firemný; ten nainštaluje správca do zariadení (Nastavenia → Zabezpečenie → Šifrovanie a poverenia → Inštalovať certifikát).</p>
 
 <div class="pagebreak"></div>

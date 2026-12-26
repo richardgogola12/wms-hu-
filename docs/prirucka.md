@@ -84,12 +84,19 @@ Composer ani nič iné – stačí PHP a databáza.
 a používateľa s plným prístupom k nej. Systém sa dá nainštalovať do
 ľubovoľnej databázy MySQL 8 / MariaDB 10.5+ – každý zákazník má svoju.
 
-**3. Inštalácia v prehliadači.** Otvorte `https://vasa-adresa/install.php`.
-Sprievodca:
+**3. Inštalácia v prehliadači.** Otvorte adresu systému – kým systém nie
+je nainštalovaný (chýba `config.php`, databáza alebo tabuľky), otvorí sa
+namiesto prihlásenia sám sprievodca `install.php`. Sprievodca:
 
 1. skontroluje požiadavky (PHP 8.1+, pdo_mysql, mbstring, openssl, curl,
    zip, zapisovateľný priečinok `storage/`),
-2. sa pripojí k databáze a zapíše `config.php`,
+2. sa pripojí k databáze a zapíše `config.php` – spolu s adresou
+   systému, vynútením HTTPS (pri lokálnom serveri bez certifikátu ho
+   vypnite), časom odhlásenia po nečinnosti, **e-mailom (SMTP)**:
+   server, port, šifrovanie, používateľ, heslo, odosielateľ, e-mail
+   správcu na upozornenia, a údajmi prevádzkovateľa pre ochranu
+   osobných údajov (všetko okrem databázy je nepovinné a dá sa doplniť
+   neskôr v `config.php`),
 3. vytvorí všetky tabuľky (`install/wms.sql`),
 4. založí spoločnosť a účet **správcu systému** (s príznakom
    `is_superadmin`),
@@ -1863,6 +1870,17 @@ kariet 200 000.
 obrazovky aplikáciám neposiela – nedá sa nastaviť ako spúšť. Aplikácia to
 pri pokuse rozpozná a vysvetlí; použite tlačidlo hlasitosti alebo bočné
 tlačidlo.
+
+**Bez internetu (lokálny server v sklade):** systém nepotrebuje internet
+na nič, čo robí každý deň. Všetky knižnice (Bootstrap, ikony, písmo,
+čítačka kódov v prehliadači) sú na vlastnom serveri, aplikácia pre
+Android číta kódy vlastným modelom v telefóne. Licencia sa overuje
+offline (podpis). Internet treba len na: aktualizáciu systému z GitHubu,
+hlásenie licenčnému portálu (bez neho platí licencia ďalej) a stiahnutie
+novej verzie aplikácie. Aplikáciu si server **uloží k sebe** (*Sklad →
+Skenery → Stiahnuť najnovšiu na server*; keď je internet, robí to sám
+dvakrát denne) – telefóny ju potom inštalujú a aktualizujú zo servera
+aj bez internetu.
 
 **Server v sklade bez verejného certifikátu:** aplikácia pre Android
 nepovolí nešifrované `http://`. Server musí mať HTTPS certifikát, ktorému

@@ -85,8 +85,17 @@ function inst_owner_grant(string $root): void
    KROK 1 – databáza (kým config.php nie je)
    ------------------------------------------------------------------ */
 if (!is_file($CONFIG_FILE)) {
-    $db = ['host' => $_POST['host'] ?? '127.0.0.1', 'port' => $_POST['port'] ?? '3306', 'name' => $_POST['name'] ?? 'wms',
-           'user' => $_POST['user'] ?? '', 'pass' => $_POST['pass'] ?? '', 'url' => $_POST['url'] ?? ''];
+    $isLocal = in_array(strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')) ?? ''), ['localhost', '127.0.0.1', '::1'], true)
+        || preg_match('/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', (string)($_SERVER['HTTP_HOST'] ?? ''));
+    $pv = static fn(string $k, string $d = ''): string => is_string($_POST[$k] ?? null) ? trim((string)$_POST[$k]) : $d;
+    $db = ['host' => $pv('host', '127.0.0.1'), 'port' => $pv('port', '3306'), 'name' => $pv('name', 'wms'),
+           'user' => $pv('user'), 'pass' => (string)($_POST['pass'] ?? ''), 'url' => $pv('url'),
+           'https' => ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? !empty($_POST['https']) : !$isLocal,
+           'timeout' => $pv('timeout', '8'),
+           'smtp_host' => $pv('smtp_host'), 'smtp_port' => $pv('smtp_port', '587'), 'smtp_enc' => $pv('smtp_enc', 'STARTTLS'),
+           'smtp_user' => $pv('smtp_user'), 'smtp_pass' => (string)($_POST['smtp_pass'] ?? ''), 'smtp_from' => $pv('smtp_from'),
+           'smtp_name' => $pv('smtp_name', 'WMS'), 'admin_mail' => $pv('admin_mail'),
+           'op_name' => $pv('op_name'), 'op_email' => $pv('op_email')];
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         inst_check();
         try {
@@ -105,17 +114,54 @@ if (!is_file($CONFIG_FILE)) {
             }
             $pdo->exec('USE `' . $db['name'] . '`');
 
-            $sample = (string)file_get_contents($ROOT . '/config.sample.php');
-            $rep = static fn(string $k, string $v, string $s): string =>
-                preg_replace("/('" . $k . "'\s*=>\s*)'[^']*'/", '${1}' . var_export($v, true), $s, 1) ?? $s;
-            $cfg = $rep('host', (string)$db['host'], $sample);
-            $cfg = preg_replace("/('port'\s*=>\s*)\d+/", '${1}' . (int)$db['port'], $cfg, 1) ?? $cfg;
-            $cfg = $rep('name', (string)$db['name'], $cfg);
-            $cfg = $rep('user', (string)$db['user'], $cfg);
-            $cfg = $rep('pass', (string)$db['pass'], $cfg);
             $url = rtrim(trim((string)$db['url']), '/');
-            if ($url !== '') {
-                $cfg = $rep('base_url', $url, $cfg);
+            if ($url !== '' && !preg_match('#^https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~/\-]*)?$#', $url)) {
+                throw new RuntimeException('Adresa systému musí byť napr. https://wms.firma.sk alebo http://localhost/wms.');
+            }
+            foreach (['smtp_from', 'admin_mail', 'op_email'] as $em) {
+                if ($db[$em] !== '' && !filter_var($db[$em], FILTER_VALIDATE_EMAIL)) {
+                    throw new RuntimeException('Neplatná e-mailová adresa: ' . $db[$em]);
+                }
+            }
+            if ($db['smtp_host'] !== '' && !preg_match('/^[A-Za-z0-9.\-]{1,253}$/', $db['smtp_host'])) {
+                throw new RuntimeException('SMTP server zadajte ako meno alebo IP adresu (napr. smtp.firma.sk).');
+            }
+
+            $sample = (string)file_get_contents($ROOT . '/config.sample.php');
+            /* Hodnota sa mení len vo svojej sekcii ('db' => [...], 'smtp' => [...]) – kľúče
+               ako host, port či password sú vo viacerých sekciách. */
+            $set = static function (string $cfg, string $sec, string $k, $v): string {
+                if (!preg_match("/'" . $sec . "'\s*=>\s*\[(.*?)\n    \],/s", $cfg, $m, PREG_OFFSET_CAPTURE)) {
+                    return $cfg;
+                }
+                $body = $m[1][0];
+                $lit = is_bool($v) ? ($v ? 'true' : 'false') : (is_int($v) ? (string)$v : var_export((string)$v, true));
+                $new = preg_replace("/('" . $k . "'\s*=>\s*)(?:'(?:[^'\\\\]|\\\\.)*'|true|false|[0-9*\s]+(?=,))/", '${1}' . str_replace('$', '\\$', $lit), $body, 1) ?? $body;
+                return substr($cfg, 0, $m[1][1]) . $new . substr($cfg, $m[1][1] + strlen($body));
+            };
+            $cfg = $set($sample, 'db', 'host', (string)$db['host']);
+            $cfg = $set($cfg, 'db', 'port', (int)$db['port']);
+            $cfg = $set($cfg, 'db', 'name', (string)$db['name']);
+            $cfg = $set($cfg, 'db', 'user', (string)$db['user']);
+            $cfg = $set($cfg, 'db', 'pass', (string)$db['pass']);
+            $cfg = $set($cfg, 'app', 'base_url', $url);
+            $cfg = $set($cfg, 'app', 'force_https', (bool)$db['https']);
+            $cfg = $set($cfg, 'app', 'session_timeout', max(1, min(24, (int)$db['timeout'])) * 3600);
+            $cfg = $set($cfg, 'smtp', 'host', $db['smtp_host']);
+            $cfg = $set($cfg, 'smtp', 'port', max(1, min(65535, (int)$db['smtp_port'])));
+            $cfg = $set($cfg, 'smtp', 'encryption', in_array($db['smtp_enc'], ['STARTTLS', 'ssl', ''], true) ? $db['smtp_enc'] : 'STARTTLS');
+            $cfg = $set($cfg, 'smtp', 'username', $db['smtp_user']);
+            $cfg = $set($cfg, 'smtp', 'password', $db['smtp_pass']);
+            $cfg = $set($cfg, 'smtp', 'from_email', $db['smtp_from']);
+            $cfg = $set($cfg, 'smtp', 'from_name', mb_substr($db['smtp_name'], 0, 60));
+            if ($db['smtp_from'] !== '') {
+                $cfg = $set($cfg, 'mail', 'from', $db['smtp_from']);
+            }
+            $cfg = $set($cfg, 'mail', 'admin_to', $db['admin_mail']);
+            $cfg = $set($cfg, 'legal', 'operator', mb_substr($db['op_name'], 0, 120));
+            $cfg = $set($cfg, 'legal', 'email', $db['op_email']);
+            if (!str_starts_with($cfg, '<?php')) {
+                throw new RuntimeException('Vzor nastavení (config.sample.php) je poškodený.');
             }
             $cfg = str_replace("/* VZOR NASTAVENIA – skopírujte ako config.php a doplňte údaje.\n   Aktualizácia config.php nikdy neprepíše. */",
                                '/* Nastavenie vytvorila inštalácia ' . date('d.m.Y H:i') . '. Aktualizácia ho neprepíše. */', $cfg);
@@ -161,9 +207,31 @@ if (!is_file($CONFIG_FILE)) {
           <label>Názov databázy<input name="name" value="<?= ih((string)$db['name']) ?>" required></label>
           <div class="g2"><label>Používateľ<input name="user" value="<?= ih((string)$db['user']) ?>" required autocomplete="off"></label>
             <label>Heslo<input name="pass" type="password" value="" autocomplete="new-password"></label></div>
-          <label>Adresa systému (nepovinné)<input name="url" value="<?= ih((string)$db['url']) ?>"
-                 placeholder="https://wms.firma.sk"></label>
-          <button>Pripojiť a pokračovať</button>
+          <h2>3. Systém</h2>
+          <label>Adresa systému (odporúčané – potrebuje ju e-mail na obnovu hesla)<input name="url" value="<?= ih((string)$db['url']) ?>"
+                 placeholder="https://wms.firma.sk alebo http://localhost/wms"></label>
+          <div class="g2">
+            <label>Odhlásenie po nečinnosti (hodín)<input name="timeout" type="number" min="1" max="24" value="<?= ih((string)$db['timeout']) ?>"></label>
+            <label style="display:flex;gap:8px;align-items:center;margin-top:26px"><input type="checkbox" name="https" value="1"
+                   style="width:auto" <?= $db['https'] ? 'checked' : '' ?>> Vynútiť HTTPS (vypnite pri lokálnom serveri bez certifikátu)</label>
+          </div>
+          <h2>4. E-mail (SMTP) – nepovinné</h2>
+          <p class="lead">Na obnovu zabudnutého hesla a upozornenia. Dá sa doplniť aj neskôr v config.php.</p>
+          <div class="g2"><label>SMTP server<input name="smtp_host" value="<?= ih((string)$db['smtp_host']) ?>" placeholder="smtp.firma.sk"></label>
+            <div class="g2"><label>Port<input name="smtp_port" value="<?= ih((string)$db['smtp_port']) ?>"></label>
+              <label>Šifrovanie<select name="smtp_enc">
+                <?php foreach (['STARTTLS' => 'STARTTLS (587)', 'ssl' => 'SSL (465)', '' => 'bez šifrovania'] as $ek => $en): ?>
+                  <option value="<?= ih($ek) ?>" <?= $db['smtp_enc'] === $ek ? 'selected' : '' ?>><?= ih($en) ?></option>
+                <?php endforeach; ?></select></label></div></div>
+          <div class="g2"><label>Používateľ<input name="smtp_user" value="<?= ih((string)$db['smtp_user']) ?>" autocomplete="off"></label>
+            <label>Heslo<input name="smtp_pass" type="password" value="" autocomplete="new-password"></label></div>
+          <div class="g2"><label>Odosielateľ (e-mail)<input name="smtp_from" value="<?= ih((string)$db['smtp_from']) ?>" placeholder="wms@firma.sk"></label>
+            <label>Meno odosielateľa<input name="smtp_name" value="<?= ih((string)$db['smtp_name']) ?>"></label></div>
+          <label>Kam posielať upozornenia na chyby systému (e-mail správcu)<input name="admin_mail" value="<?= ih((string)$db['admin_mail']) ?>"></label>
+          <h2>5. Prevádzkovateľ (ochrana osobných údajov) – nepovinné</h2>
+          <div class="g2"><label>Firma<input name="op_name" value="<?= ih((string)$db['op_name']) ?>"></label>
+            <label>Kontaktný e-mail<input name="op_email" value="<?= ih((string)$db['op_email']) ?>"></label></div>
+          <button>Uložiť nastavenie a pokračovať</button>
         </form>
         <?php
     });
@@ -173,6 +241,7 @@ if (!is_file($CONFIG_FILE)) {
 /* ------------------------------------------------------------------
    KROK 2 a 3 – tabuľky, správca, značka, licencia
    ------------------------------------------------------------------ */
+define('WMS_INSTALLER', true);   /* bez presmerovania na seba samého */
 require $ROOT . '/src/bootstrap.php';
 
 try {

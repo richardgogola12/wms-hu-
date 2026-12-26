@@ -151,6 +151,10 @@ register_shutdown_function(static function (): void {
         License::checkin();
     } catch (Throwable) {
     }
+    try {
+        AppRelease::mirror();     /* kópia aplikácie pre Android na server (práca bez internetu) */
+    } catch (Throwable) {
+    }
 });
 
 $CURRENT_PAGE = $page;

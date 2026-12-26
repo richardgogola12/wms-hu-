@@ -76,6 +76,41 @@ require __DIR__ . '/apprelease.php';
 DB::init($CONFIG['db']);
 
 /* ---------------------------------------------------------------------
+ * NENAINŠTALOVANÝ SYSTÉM → SPRIEVODCA INŠTALÁCIOU
+ *
+ * Bez config.php, bez databázy alebo bez tabuliek sa namiesto prihlásenia
+ * otvorí install.php. Po dokončení inštalácie (storage/install.lock) sa to
+ * už nikdy nekontroluje. Staršie inštalácie bez zámku dostanú zámok samy,
+ * keď majú aspoň jedného používateľa.
+ * ------------------------------------------------------------------- */
+if (PHP_SAPI !== 'cli' && !defined('WMS_INSTALLER') && !is_file(__DIR__ . '/../storage/install.lock')) {
+    $wmsInstalled = false;
+    if (is_file(__DIR__ . '/../config.php')) {
+        try {
+            $wmsInstalled = (int)DB::val('SELECT COUNT(*) FROM users', [], 0) > 0;
+        } catch (Throwable) {
+            $wmsInstalled = false;
+        }
+    }
+    if ($wmsInstalled) {
+        if (!is_dir(__DIR__ . '/../storage')) {
+            @mkdir(__DIR__ . '/../storage', 0750, true);
+        }
+        @file_put_contents(__DIR__ . '/../storage/install.lock', date('c') . " (doplnené)\n");
+    } else {
+        $sn = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        $up = preg_match('#/(scan|api)/[^/]*$#', $sn) ? '../' : '';
+        if (defined('WMS_API') || str_contains($sn, '/api/') || str_ends_with($sn, '/license_push.php')) {
+            http_response_code(503);
+            header('Content-Type: application/json; charset=utf-8');
+            exit('{"ok":false,"code":"server","error":"Systém ešte nie je nainštalovaný – otvorte install.php."}');
+        }
+        header('Location: ' . $up . 'install.php', true, 302);
+        exit;
+    }
+}
+
+/* ---------------------------------------------------------------------
  * BEZPEČNOSTNÉ HLAVIČKY
  *
  * Posielajú sa pri každej odpovedi, aj pri chybovej – inak by stačilo

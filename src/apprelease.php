@@ -21,7 +21,7 @@ final class AppRelease
         $file = Updater::root() . '/storage/update/apk.json';
         if (!$fresh && is_file($file) && time() - (int)filemtime($file) < self::CACHE_SECONDS) {
             $c = json_decode((string)file_get_contents($file), true);
-            return is_array($c) && !empty($c['url']) ? $c : null;
+            return self::preferLocal(is_array($c) && !empty($c['url']) ? $c : null);
         }
         $res = null;
         try {
@@ -50,6 +50,105 @@ final class AppRelease
         }
         Updater::storage();   /* vytvorí priečinok a ochranu */
         @file_put_contents($file, json_encode($res ?? ['url' => ''], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        return $res;
+        return self::preferLocal($res);
+    }
+
+    /* ---------------- kópia aplikácie na vlastnom serveri (práca bez internetu) ---------------- */
+
+    private static function dir(): string
+    {
+        return Updater::root() . '/storage/apk';
+    }
+
+    /** Aplikácia uložená na tomto serveri: {code, version, notes, date} alebo null. */
+    public static function localInfo(): ?array
+    {
+        $f = self::dir() . '/wms-skener.apk';
+        $i = self::dir() . '/info.json';
+        if (!is_file($f) || !is_file($i) || filesize($f) < 1048576) {
+            return null;
+        }
+        $d = json_decode((string)file_get_contents($i), true);
+        return is_array($d) && !empty($d['code']) ? $d : null;
+    }
+
+    public static function localFile(): string
+    {
+        return self::dir() . '/wms-skener.apk';
+    }
+
+    /** Adresa apk.php na tomto serveri (pre aplikáciu, ktorá sa aktualizuje sama). */
+    public static function localUrl(): string
+    {
+        $push = License::pushUrl();
+        return $push !== '' ? preg_replace('#/license_push\.php$#', '/apk.php', $push) ?? '' : '';
+    }
+
+    /** Novšia na serveri ako na GitHube (alebo GitHub nedostupný) → ponúkne sa kópia zo servera. */
+    private static function preferLocal(?array $remote): ?array
+    {
+        $loc = self::localInfo();
+        if ($loc && (!$remote || (int)$loc['code'] >= (int)$remote['code'])) {
+            $url = self::localUrl();
+            if ($url !== '' && str_starts_with($url, 'https://')) {
+                return ['code' => (int)$loc['code'], 'version' => (string)$loc['version'], 'url' => $url,
+                        'notes' => (string)($loc['notes'] ?? ''), 'date' => (string)($loc['date'] ?? ''), 'local' => true];
+            }
+            if (!$remote) {
+                return ['code' => (int)$loc['code'], 'version' => (string)$loc['version'], 'url' => 'apk.php',
+                        'notes' => (string)($loc['notes'] ?? ''), 'date' => (string)($loc['date'] ?? ''), 'local' => true];
+            }
+        }
+        return $remote;
+    }
+
+    /**
+     * Stiahne najnovšiu aplikáciu z GitHubu na tento server, aby sa dala
+     * inštalovať a aktualizovať aj bez internetu (sklad v lokálnej sieti).
+     * Keď je internet, beží samo najviac dvakrát denne; sťahuje sa len novšia verzia.
+     */
+    public static function mirror(bool $force = false): string
+    {
+        $stamp = self::dir() . '/.checked';
+        if (!$force && is_file($stamp) && time() - (int)filemtime($stamp) < 43200) {
+            return '';
+        }
+        Updater::storage();
+        if (!is_dir(self::dir()) && !@mkdir(self::dir(), 0750, true)) {
+            return 'Priečinok storage/apk sa nedá vytvoriť.';
+        }
+        @file_put_contents(self::dir() . '/.htaccess', "Require all denied\nDeny from all\n");
+        @touch($stamp);
+        $file = Updater::root() . '/storage/update/apk.json';
+        @unlink($file);                    /* čerstvý zoznam vydaní */
+        $remote = null;
+        $raw = self::latest(true);
+        if ($raw && empty($raw['local'])) {
+            $remote = $raw;
+        } else {
+            $c = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+            $remote = is_array($c) && !empty($c['url']) ? $c : null;
+        }
+        if (!$remote) {
+            return 'GitHub nie je dostupný (bez internetu?) – na serveri zostáva doterajšia verzia.';
+        }
+        $loc = self::localInfo();
+        if ($loc && (int)$loc['code'] >= (int)$remote['code']) {
+            return 'Na serveri je už najnovšia aplikácia ' . $loc['version'] . '.';
+        }
+        $tmp = self::dir() . '/download.tmp';
+        @set_time_limit(600);
+        $r = Updater::http((string)$remote['url'], 'application/octet-stream', $tmp);
+        $head = is_file($tmp) ? (string)file_get_contents($tmp, false, null, 0, 2) : '';
+        if (!$r['ok'] || $head !== 'PK' || filesize($tmp) < 1048576) {
+            @unlink($tmp);
+            return 'Aplikáciu sa nepodarilo stiahnuť: ' . ($r['error'] ?: 'neplatný súbor');
+        }
+        @rename($tmp, self::localFile());
+        @file_put_contents(self::dir() . '/info.json', json_encode(['code' => (int)$remote['code'], 'version' => (string)$remote['version'],
+            'notes' => (string)$remote['notes'], 'date' => (string)$remote['date'],
+            'sha256' => hash_file('sha256', self::localFile())], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        @unlink($file);
+        return 'Aplikácia ' . $remote['version'] . ' je uložená na serveri – dá sa inštalovať aj bez internetu.';
     }
 }

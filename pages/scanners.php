@@ -17,6 +17,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     Auth::require('warehouse.edit');
     $act = post_str('act');
+    if ($act === 'mirror') {
+        flash('info', h(AppRelease::mirror(true)));
+        redirect(url('scanners'));
+    }
     if ($act === 'limit') {
         $wid = post_int('warehouse_id');
         $raw = trim(post_str('max_scanners'));
@@ -124,7 +128,16 @@ include __DIR__ . '/../views/header.php';
       </div>
     </div>
     <?php if ($apk): ?>
-      <a class="hx-btn hx-btn-main" href="<?= h($apk['url']) ?>"><i class="fa-brands fa-android"></i> Stiahnuť aplikáciu</a>
+      <a class="hx-btn hx-btn-main" href="apk.php"><i class="fa-brands fa-android"></i> Stiahnuť aplikáciu</a>
+    <?php endif; ?>
+    <?php if (Auth::can('warehouse.edit')): $apkLoc = AppRelease::localInfo(); ?>
+      <form method="post" class="w-100 small text-muted d-flex align-items-center gap-2 flex-wrap">
+        <?= csrf_field() ?><input type="hidden" name="act" value="mirror">
+        <span><?= $apkLoc ? 'Na tomto serveri je uložená verzia ' . h((string)$apkLoc['version'])
+                             . ' – telefóny ju stiahnu aj bez internetu.'
+                           : 'Aplikácia zatiaľ nie je uložená na tomto serveri (pre sklad bez internetu).' ?></span>
+        <button class="hx-btn hx-btn-line hx-btn-sm">Stiahnuť najnovšiu na server</button>
+      </form>
     <?php endif; ?>
   </div>
 </div>

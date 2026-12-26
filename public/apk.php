@@ -8,7 +8,20 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 header('Cache-Control: no-store');
+/* kópia na tomto serveri (sklad bez internetu) má prednosť, ak je aspoň taká nová ako na GitHube */
+$loc = AppRelease::localInfo();
 $r = AppRelease::latest();
+if ($loc && (!$r || !empty($r['local']) || (int)$loc['code'] >= (int)$r['code'])) {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/vnd.android.package-archive');
+    header('Content-Disposition: attachment; filename="wms-skener-' . preg_replace('/[^0-9.]/', '', (string)$loc['version']) . '.apk"');
+    header('Content-Length: ' . (string)filesize(AppRelease::localFile()));
+    header('X-Content-Type-Options: nosniff');
+    readfile(AppRelease::localFile());
+    exit;
+}
 if ($r && str_starts_with((string)$r['url'], 'https://')) {
     header('Location: ' . $r['url'], true, 302);
     exit;
