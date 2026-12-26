@@ -65,6 +65,8 @@ auth_open('Prihlásenie', 'Prihlásenie', 'Prihláste sa menom alebo e-mailom, k
         <button class="hx-auth-submit">Prihlásiť sa <i class="fa-solid fa-arrow-right-to-bracket"></i></button>
       </form>
 
+      <div class="hx-auth-foot"><i class="fa-brands fa-android"></i> <a href="apk.php">Stiahnuť skener pre Android</a>
+        · <a href="scan/">Skener v prehliadači</a></div>
       <?php if (registration_open()): ?>
         <div class="hx-auth-foot">Nemáte účet? <a href="register.php">Zaregistrujte spoločnosť</a></div>
       <?php endif; ?>

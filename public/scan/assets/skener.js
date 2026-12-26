@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.1';
+  var VERSION = '1.2';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -92,18 +92,21 @@
      ------------------------------------------------------------------ */
   var audio = null;
   function beep(type) {
-    try {
+    var trig = type === 'trigger';
+    if (trig && !P.get('trigClick', true)) { return; }
+    var vol = Math.max(10, Math.min(100, P.get('sndVol', 90))) / 100;
+    if (P.get('sndOn', true)) try {
       if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); }
       if (audio.state === 'suspended') { audio.resume(); }
       var seq = type === 'err' ? [[330, 0.16], [0, 0.06], [260, 0.24]]
-        : type === 'warn' ? [[880, 0.07], [0, 0.05], [880, 0.07]] : [[1400, 0.09]];
+        : type === 'warn' ? [[880, 0.07], [0, 0.05], [880, 0.07]] : trig ? [[2200, 0.03]] : [[1400, 0.09]];
       var t = audio.currentTime;
       seq.forEach(function (s) {
         if (s[0] > 0) {
           var o = audio.createOscillator(), g = audio.createGain();
           o.type = type === 'err' ? 'square' : 'sine';
           o.frequency.value = s[0];
-          g.gain.setValueAtTime(0.25, t);
+          g.gain.setValueAtTime(0.3 * vol, t);
           g.gain.exponentialRampToValueAtTime(0.001, t + s[1]);
           o.connect(g); g.connect(audio.destination);
           o.start(t); o.stop(t + s[1]);
@@ -111,8 +114,8 @@
         t += s[1];
       });
     } catch (e) { /* bez zvuku */ }
-    if (navigator.vibrate) {
-      navigator.vibrate(type === 'err' ? [90, 70, 180] : type === 'warn' ? [50, 50, 50] : [40]);
+    if (navigator.vibrate && P.get('vibOn', true)) {
+      navigator.vibrate(type === 'err' ? [90, 70, 180] : type === 'warn' ? [50, 50, 50] : trig ? [15] : [40]);
     }
   }
 
@@ -686,6 +689,52 @@
     var wrap = null, video = null, hit = null, torchBtn = null, permBtn = null, mini = null;
     var stream = null, track = null, detector = null, zx = null, canvas = null, ctx = null;
     var loopOn = false, lastCode = '', lastAt = 0, pauseUntil = 0, enabled = false;
+    /* spúšť – rovnaké režimy ako v aplikácii:
+       0 bublina stále, číta stále · 1 bublina stále, číta po stlačení spúšte
+       2 kamera sa ukáže len na stlačenie spúšte · 3 bublina stále, číta, kým je spúšť držaná */
+    var armed = false, shot = false, disarmT = null, downAt = 0, gateEl = null, aimEl = null, downXY = null;
+    function mode() { return P.get('camMode', 0); }
+    function gated() { return mode() !== 0; }
+    function hold() { return mode() === 3; }
+    function showState() {
+      if (!wrap) { return; }
+      var key = !!P.get('trigKey', '');
+      gateEl.textContent = hold() ? (key ? 'Držte spúšť' : 'Držte prst na kamere')
+        : (key ? 'Stlačte spúšť' : 'Ťuknite sem pre sken');
+      gateEl.style.display = gated() && !armed ? 'flex' : 'none';
+      aimEl.style.background = gated() && !armed ? 'rgba(232,105,11,.33)' : (armed ? '#FF3B1F' : 'rgba(232,105,11,.8)');
+    }
+    function arm(ms) {
+      armed = true;
+      lastCode = '';                 // aj ten istý kód sa po stlačení prečíta znova
+      clearTimeout(disarmT);
+      disarmT = setTimeout(disarm, ms);
+      showState();
+    }
+    function disarm() {
+      clearTimeout(disarmT);
+      armed = false;
+      if (shot) { endShot(); }
+      showState();
+    }
+    function shotStart() {
+      if (!wrap) { build(); document.body.appendChild(wrap); document.body.appendChild(mini); }
+      enabled = true;
+      place();
+      if (!shot) {
+        shot = true;
+        wrap.style.display = 'block';
+        mini.style.display = 'none';
+        start();
+      }
+      arm(10000);
+    }
+    function endShot() {
+      shot = false;
+      armed = false;
+      stop();
+      if (wrap) { wrap.style.display = 'none'; }
+    }
 
     function box() {
       var vw = window.innerWidth, vh = window.innerHeight;
@@ -730,7 +779,7 @@
       torchBtn = cb('tl', '☀', 'Svetlo');
       torchBtn.onclick = function () { setTorch(!P.get('torch', false)); };
       var minB = cb('tr', '−', 'Zbaliť');
-      minB.onclick = function () { setMin(true); };
+      minB.onclick = function () { if (mode() === 2) { endShot(); } else { setMin(true); } };
       var alphaB = cb('bl', '◐', 'Priehľadnosť');
       var held = null;
       alphaB.addEventListener('pointerdown', function () {
@@ -749,11 +798,15 @@
       permBtn = el('button', 'perm', 'Povoliť kameru');
       permBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
       permBtn.onclick = function () { start(); };
-      add(wrap, video, hit, add(el('div', 'aim')), torchBtn, minB, alphaB, rs, permBtn);
+      aimEl = el('div', 'aim');
+      gateEl = el('div', 'gate');
+      add(wrap, video, hit, aimEl, gateEl, torchBtn, minB, alphaB, rs, permBtn);
 
       /* posun ťahaním, zmena veľkosti dvoma prstami */
       var pts = {}, startB = null, startP = null, startDist = 0;
       wrap.addEventListener('pointerdown', function (e) {
+        downXY = { x: e.clientX, y: e.clientY };
+        if (hold()) { arm(120000); }          // prst na kamere = držaná spúšť
         pts[e.pointerId] = { x: e.clientX, y: e.clientY };
         wrap.setPointerCapture(e.pointerId);
         startB = box();
@@ -779,6 +832,13 @@
         place();
       });
       function up(e) {
+        if (hold()) {
+          disarm();
+        } else if (gated() && downXY && e.type === 'pointerup'
+                   && Math.abs(e.clientX - downXY.x) + Math.abs(e.clientY - downXY.y) < 10) {
+          arm(8000);                          // ťuknutie do kamery = spúšť na obrazovke
+        }
+        downXY = null;
         delete pts[e.pointerId];
         var k = Object.keys(pts);
         startB = box();
@@ -832,7 +892,7 @@
     }
 
     function start() {
-      if (!enabled || P.get('bMin', false)) { return; }
+      if (!enabled || (mode() === 2 ? !shot : P.get('bMin', false))) { return; }
       if (stream) { return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         permBtn.textContent = 'Kamera v tomto prehliadači nie je dostupná (treba HTTPS).';
@@ -844,7 +904,7 @@
         audio: false,
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
       }).then(function (s) {
-        if (!enabled || P.get('bMin', false)) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+        if (!enabled || (mode() === 2 ? !shot : P.get('bMin', false))) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
         stream = s;
         track = s.getVideoTracks()[0];
         video.srcObject = s;
@@ -952,6 +1012,7 @@
     function found(code) {
       code = String(code).trim();
       if (!code) { return; }
+      if (gated() && !armed) { return; }     // bez stlačenej spúšte sa nečíta – nevezme susedný kód
       var now = Date.now();
       if (code === lastCode && now - lastAt < 2500) { return; }
       lastCode = code;
@@ -960,12 +1021,19 @@
       hit.className = 'hit on';
       setTimeout(function () { hit.className = 'hit'; }, 450);
       if (cur && !dlgOpen) { cur.deliver(code); }
+      if (gated() && !hold()) {              // jedno stlačenie = jeden kód (pri držaní číta ďalej)
+        armed = false;
+        clearTimeout(disarmT);
+        if (shot) { setTimeout(endShot, 500); }
+        showState();
+      }
     }
 
     return {
       /** Zobrazí bublinu na obrazovkách so skenovaním (ak je zapnutá). */
       attach: function (has) {
-        enabled = has && P.get('bOn', false);
+        if (!has && shot) { endShot(); }
+        enabled = has && (P.get('bOn', false) || mode() === 2);
         if (!wrap) {
           if (!enabled) { return; }
           build();
@@ -979,13 +1047,37 @@
           return;
         }
         place();
+        torchBtn.className = 'cb tl' + (P.get('torch', false) ? ' on' : '');
+        showState();
+        if (mode() === 2) {
+          wrap.style.display = shot ? 'block' : 'none';
+          mini.style.display = 'none';
+          if (!shot) { stop(); }
+          return;
+        }
         var m = P.get('bMin', false);
         wrap.style.display = m ? 'none' : 'block';
         mini.style.display = m ? 'flex' : 'none';
-        torchBtn.className = 'cb tl' + (P.get('torch', false) ? ' on' : '');
         if (!m) { start(); }
       },
+      /** hardvérová spúšť (nastavuje sa v Nastaveniach) */
+      triggerDown: function () {
+        downAt = Date.now();
+        if (mode() === 2) { shotStart(); return; }
+        if (!wrap || !enabled) { this.open(); }
+        if (P.get('bMin', false)) { setMin(false); }
+        if (hold()) { arm(120000); } else if (gated()) { arm(8000); }
+      },
+      triggerUp: function () {
+        if (hold()) { disarm(); return; }
+        if (armed && Date.now() - downAt > 450) {   // podržanie: číta, kým sa tlačidlo drží
+          clearTimeout(disarmT);
+          disarmT = setTimeout(disarm, 250);
+        }
+      },
+      changed: function () { if (wrap) { endShot(); showState(); } if (cur) { this.attach(cur.hasScan()); } },
       open: function () {
+        if (mode() === 2) { shotStart(); return; }
         enabled = true;
         if (!wrap) { build(); document.body.appendChild(wrap); document.body.appendChild(mini); }
         place();
@@ -993,13 +1085,33 @@
       },
       pause: function () { stop(); },
       resume: function () { if (enabled && wrap && !P.get('bMin', false)) { start(); } },
-      refresh: function () { if (wrap) { place(); } }
+      refresh: function () { if (wrap) { place(); showState(); } }
     };
   })();
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { Bubble.pause(); } else { Bubble.resume(); wake(); if (cur) { cur.onResume(); } }
   });
+
+  /* hardvérová spúšť: tlačidlo zvolené v Nastaveniach ovláda kameru (ako v aplikácii) */
+  function keyId(e) { return e.code || (e.keyCode ? 'k' + e.keyCode : e.key || ''); }
+  var trigCatch = null;              // Nastavenia práve čakajú na tlačidlo
+  window.addEventListener('keydown', function (e) {
+    if (trigCatch) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) { trigCatch(e); } return; }
+    var k = P.get('trigKey', '');
+    if (!k || keyId(e) !== k || !cur || !cur.hasScan() || dlgOpen) { return; }
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) { beep('trigger'); Bubble.triggerDown(); }
+  }, true);
+  window.addEventListener('keyup', function (e) {
+    if (trigCatch) { e.preventDefault(); return; }
+    var k = P.get('trigKey', '');
+    if (!k || keyId(e) !== k) { return; }
+    e.preventDefault();
+    e.stopPropagation();
+    Bubble.triggerUp();
+  }, true);
 
   /* čítačka v režime klávesnice: písanie mimo poľa ide do poľa na sken */
   document.addEventListener('keydown', function (e) {
@@ -1064,6 +1176,10 @@
     info.style.paddingTop = '18px';
     s.body.appendChild(info);
     s.body.appendChild(s.btn('Nastavenia skenera', 'sec', function () { push(new SettingsScreen()); }));
+    var dl = el('a', 'sk-link', 'Stiahnuť aplikáciu pre Android');
+    dl.href = '../apk.php';
+    dl.style.cssText = 'display:block;text-align:center;padding:14px 0 4px';
+    s.body.appendChild(dl);
     if (msg) { s.msgWarn(msg); }
   }
   inherit(LoginScreen);
@@ -1096,6 +1212,9 @@
     s.grid = el('div', 'sk-grid');
     add(s.body, s.note, s.grid);
     s.body.appendChild(s.btn('Nastavenia a diagnostika', 'sec small', function () { push(new SettingsScreen()); }));
+    if (!/RGAWMS/i.test(navigator.userAgent)) {
+      s.body.appendChild(s.btn('Stiahnuť aplikáciu pre Android', 'sec small', function () { location.href = '../apk.php'; }));
+    }
     s.actions = [];
   }
   inherit(MenuScreen);
@@ -2071,8 +2190,61 @@
       add(l, c, el('span', '', label));
       return l;
     }
+    /* ---- spúšť ---- */
+    s.body.appendChild(s.section('Spúšť skenera – tlačidlo'));
+    var tk = el('div', 't18 b', '');
+    function paintK() { tk.textContent = 'Tlačidlo: ' + (P.get('trigKey', '') ? P.get('trigName', P.get('trigKey', '')) : 'nenastavené'); }
+    paintK();
+    tk.style.padding = '4px 0 8px';
+    s.body.appendChild(tk);
+    s.body.appendChild(s.btn('Nastaviť tlačidlo', 'sec small', function () {
+      var d = dialog({ title: 'Nastaviť spúšť',
+        message: 'Stlačte tlačidlo, ktoré má spúšťať skener – napríklad bočné tlačidlo alebo spúšť čítačky (F-klávesy, hlasitosť, ak ju prehliadač posiela).',
+        buttons: [['Zrušiť', null]], single: 'sec', onClose: function () { trigCatch = null; } });
+      trigCatch = function (e) {
+        if (e.key === 'Escape') { d.close(); return; }
+        var id = keyId(e);
+        if (!id) { return; }
+        P.set('trigKey', id);
+        P.set('trigName', e.key && e.key.length > 1 ? e.key : (e.code || id));
+        trigCatch = null;
+        d.close();
+        paintK();
+        beep('ok');
+        toast('Spúšť: ' + P.get('trigName', id));
+        Bubble.refresh();
+      };
+    }));
+    s.body.appendChild(s.btn('Zrušiť spúšť', 'sec small', function () {
+      P.del('trigKey'); P.del('trigName'); paintK(); Bubble.refresh();
+    }));
+    s.body.appendChild(el('div', 't16 mut', 'Krátke stlačenie: kamera číta, kým neprečíta kód (najviac 8 s). Podržanie: číta, kým tlačidlo ' +
+      'držíte. Ak spúšť čítačky posiela kód sama (režim klávesnice), netreba ju nastavovať. Prehliadač niektoré tlačidlá ' +
+      '(napr. hlasitosť na telefóne) nedostane – vtedy použite aplikáciu.'));
+
     s.body.appendChild(s.section('Kamera'));
-    s.body.appendChild(sw('Kamera v bubline na obrazovkách so skenovaním', 'bOn', false));
+    var modes = ['Bublina stále zobrazená, číta stále',
+      'Bublina stále zobrazená, číta len po stlačení spúšte',
+      'Kamera sa ukáže len po stlačení spúšte',
+      'Bublina stále zobrazená, číta len kým držíte spúšť'];
+    modes.forEach(function (t, i) {
+      var l = el('label', 'sk-switch');
+      var r = el('input');
+      r.type = 'radio';
+      r.name = 'camMode';
+      r.checked = P.get('camMode', 0) === i;
+      r.onchange = function () {
+        P.set('camMode', i);
+        if (i !== 2) { P.set('bOn', true); if (bOnSw) { bOnSw.querySelector('input').checked = true; } }
+        Bubble.changed();
+      };
+      add(l, r, el('span', '', t));
+      s.body.appendChild(l);
+    });
+    s.body.appendChild(el('div', 't16 mut', 'Bez nastaveného tlačidla slúži ako spúšť ťuknutie do kamery (pri „kým držíte“ prst na kamere) ' +
+      'alebo tlačidlo s fotoaparátom vedľa poľa na sken. „Len po stlačení“ zabráni, aby kamera prečítala susedný kód.'));
+    var bOnSw = sw('Kamera v bubline na obrazovkách so skenovaním', 'bOn', false);
+    s.body.appendChild(bOnSw);
     var al = el('div', 't18', '');
     var rg = el('input', 'sk-range');
     rg.type = 'range'; rg.min = 0; rg.max = 70; rg.step = 5;
@@ -2088,6 +2260,26 @@
       toast('Bublina je späť na pôvodnom mieste.');
     });
     s.body.appendChild(rs);
+    s.body.appendChild(s.section('Zvuky a vibrácie'));
+    s.body.appendChild(sw('Zvuky', 'sndOn', true));
+    var vl = el('div', 't18', '');
+    var vr = el('input', 'sk-range');
+    vr.type = 'range'; vr.min = 10; vr.max = 100; vr.step = 5;
+    vr.value = P.get('sndVol', 90);
+    function paintV() { vl.textContent = 'Hlasitosť: ' + vr.value + ' %'; }
+    vr.oninput = paintV;
+    vr.onchange = function () { P.set('sndVol', Number(vr.value)); beep('ok'); };
+    paintV();
+    vl.style.paddingTop = '10px';
+    add(s.body, vl, vr);
+    s.body.appendChild(sw('Vibrácie', 'vibOn', true));
+    s.body.appendChild(sw('Klik pri stlačení spúšte', 'trigClick', true));
+    s.body.appendChild(s.btn('Vyskúšať zvuky (OK · upozornenie · chyba)', 'sec small', function () {
+      beep('ok');
+      setTimeout(function () { beep('warn'); }, 700);
+      setTimeout(function () { beep('err'); }, 1400);
+    }));
+    s.body.appendChild(el('div', 't16 mut', 'Zvuk ide cez hlasitosť médií zariadenia – keď je stlmená, skener je tichý.'));
     s.body.appendChild(s.section('Obrazovka'));
     s.body.appendChild(sw('Celá obrazovka (na telefóne, na výšku)', 'full', true, function (v) {
       if (!v && document.fullscreenElement) { document.exitFullscreen().catch(function () { /* nič */ }); }

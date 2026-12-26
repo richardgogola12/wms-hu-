@@ -105,6 +105,9 @@ if (is_fragment()) {
         <li><a class="dropdown-item" href="<?= url('guide') ?>"><i class="fa-solid fa-compass"></i> Sprievodca systémom</a></li>
         <li><a class="dropdown-item" href="<?= url('prirucka') ?>"><i class="fa-solid fa-book"></i> Príručka</a></li>
         <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="scan/"><i class="fa-solid fa-barcode"></i> Skener v prehliadači</a></li>
+        <li><a class="dropdown-item" href="apk.php"><i class="fa-brands fa-android"></i> Stiahnuť skener pre Android</a></li>
+        <li><hr class="dropdown-divider"></li>
         <li><span class="dropdown-item-text text-muted small">Verzia <?= h(app_version()) ?></span></li>
       </ul>
     </div>

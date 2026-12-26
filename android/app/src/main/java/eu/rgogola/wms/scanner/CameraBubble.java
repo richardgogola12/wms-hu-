@@ -218,15 +218,22 @@ final class CameraBubble {
                     d[1] = e.getRawY();
                     d[2] = lp.leftMargin;
                     d[3] = lp.topMargin;
+                    if (hold()) {
+                        arm(120000);   // prst na kamere = držaná spúšť
+                    }
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     if (!pinch.isInProgress()) {
                         move(Math.round(d[2] + e.getRawX() - d[0]), Math.round(d[3] + e.getRawY() - d[1]));
                     }
                     return true;
+                case MotionEvent.ACTION_CANCEL:
                 case MotionEvent.ACTION_UP:
                     save();
-                    if (gated() && Math.abs(e.getRawX() - d[0]) + Math.abs(e.getRawY() - d[1]) < dp(10)) {
+                    if (hold()) {
+                        ui.removeCallbacks(disarm);
+                        disarm.run();
+                    } else if (gated() && Math.abs(e.getRawX() - d[0]) + Math.abs(e.getRawY() - d[1]) < dp(10)) {
                         arm(8000);   // ťuknutie do kamery = spúšť na obrazovke
                     }
                     return true;
@@ -359,6 +366,11 @@ final class CameraBubble {
         return prefs.camMode() != 0;
     }
 
+    /** Režim 3: číta nepretržite, len kým je spúšť (alebo prst na kamere) stlačená. */
+    private boolean hold() {
+        return prefs.camMode() == 3;
+    }
+
     /** Má byť kamera teraz zapnutá? */
     private boolean active() {
         return prefs.camMode() == 2 ? shot : !prefs.bubbleMin();
@@ -370,7 +382,8 @@ final class CameraBubble {
         bubble.setVisibility(mode2 ? (shot ? View.VISIBLE : View.GONE) : (min ? View.GONE : View.VISIBLE));
         mini.setVisibility(mode2 ? View.GONE : (min ? View.VISIBLE : View.GONE));
         gateHint.setVisibility(gated() && !armed ? View.VISIBLE : View.GONE);
-        gateHint.setText(prefs.triggerKey() != 0 ? "Stlačte spúšť" : "Ťuknite sem pre sken");
+        gateHint.setText(hold() ? (prefs.triggerKey() != 0 ? "Držte spúšť" : "Držte prst na kamere")
+                : prefs.triggerKey() != 0 ? "Stlačte spúšť" : "Ťuknite sem pre sken");
         aimLine.setBackgroundColor(gated() && !armed ? 0x55E8690B : (armed ? 0xFFFF3B1F : 0xCCE8690B));
         boolean perm = act.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         permBtn.setVisibility(perm ? View.GONE : View.VISIBLE);
@@ -403,13 +416,20 @@ final class CameraBubble {
         if (prefs.bubbleMin()) {
             setMinimized(false);
         }
-        if (gated()) {
+        if (hold()) {
+            arm(120000);       // číta, kým sa spúšť nepustí (poistka 2 min)
+        } else if (gated()) {
             arm(8000);
         }
     }
 
     /** Spúšť pustená: pri podržaní (nie krátkom stlačení) sa čítanie skončí. */
     void triggerUp() {
+        if (hold()) {
+            ui.removeCallbacks(disarm);
+            disarm.run();
+            return;
+        }
         if (armed && System.currentTimeMillis() - downAt > 450) {
             ui.removeCallbacks(disarm);
             ui.postDelayed(disarm, 250);
@@ -550,14 +570,14 @@ final class CameraBubble {
         lastCode = code;
         lastAt = now;
         pauseUntil = now + 700;
-        if (gated()) {
-            armed = false;     // jedno stlačenie = jeden kód
+        if (gated() && !hold()) {
+            armed = false;     // jedno stlačenie = jeden kód (pri držaní číta ďalej)
         }
         ui.post(() -> {
             frame.setVisibility(View.VISIBLE);
             ui.postDelayed(() -> frame.setVisibility(View.GONE), 450);
             onCode.code(code);
-            if (gated()) {
+            if (gated() && !hold()) {
                 ui.removeCallbacks(disarm);
                 if (shot) {
                     ui.postDelayed(this::endShot, 500);

@@ -226,6 +226,9 @@ html, body {
 .sk-bub .hit { position: absolute; inset: 0; border: 6px solid #2EC26A; border-radius: 14px; display: none;
   pointer-events: none; }
 .sk-bub .hit.on { display: block; }
+.sk-bub .gate { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; align-items: center;
+  padding: 6px 14px; border-radius: 16px; background: rgba(0,0,0,.62); color: #fff; font-size: 15px; font-weight: 700;
+  white-space: nowrap; pointer-events: none; }
 .sk-bub .cb { position: absolute; width: 46px; height: 46px; border-radius: 23px; border: 0;
   background: rgba(0,0,0,.55); color: #fff; font-size: 22px; display: flex; align-items: center;
   justify-content: center; cursor: pointer; padding: 0; touch-action: none; }

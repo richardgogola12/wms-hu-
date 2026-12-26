@@ -910,9 +910,14 @@ pracuje; pravidlá sú rovnaké.
 
 ## 13.2 Inštalácia aplikácie pre Android
 
-1. V systéme otvorte *Číselníky → Skenery*. Hore je panel **Aplikácia
-   RGA WMS Skener pre Android** s verziou a tlačidlom *Stiahnuť aplikáciu*.
-   Stránku otvorte priamo v zariadení, alebo si súbor `rga-wms-skener.apk`
+1. Stiahnite aplikáciu – stály odkaz na najnovšiu verziu je
+   `https://rgogola-wms.eu/wms/apk.php` (netreba prihlásenie). Nájdete ho:
+   - na **prihlasovacej stránke** systému (*Stiahnuť skener pre Android*),
+   - v systéme v ponuke **Pomoc (?)** vpravo hore,
+   - v *Číselníky → Skenery* (panel s verziou a tlačidlom *Stiahnuť aplikáciu*),
+   - v **skeneri v prehliadači** – na prihlásení, pod menu a v *Nastaveniach*.
+
+   Odkaz otvorte priamo v zariadení, alebo si súbor `rga-wms-skener.apk`
    preneste e-mailom či káblom.
 2. Otvorte stiahnutý súbor. Android sa opýta, či smie inštalovať z tohto
    zdroja (prehliadač, Súbory, Gmail…) – zvoľte *Nastavenia → Povoliť
@@ -1072,7 +1077,7 @@ Poloha, veľkosť, svetlo aj priehľadnosť sa pamätajú. Bublina sa ukazuje
 na každej obrazovke so skenovaním, kým ju v *Nastaveniach* nevypnete;
 zbalená kamera je naozaj vypnutá a nemíňa batériu.
 
-### Spúšť a režim kamery (aplikácia)
+### Spúšť a režim kamery (aplikácia aj prehliadač)
 
 V *Nastaveniach* sa dá ľubovoľné **hardvérové tlačidlo** zvoliť ako spúšť
 skenera – tlačidlo hlasitosti, tlačidlo fotoaparátu, bočné tlačidlo alebo
@@ -1083,6 +1088,12 @@ stlačiť. V skeneri potom tlačidlo nemení hlasitosť ani nič iné.
   8 sekúnd),
 - **podržanie** – číta, kým tlačidlo držíte.
 
+V **prehliadači** sa spúšť nastavuje rovnako (*Nastavenia → Nastaviť
+tlačidlo*). Prehliadač však dostane len tlačidlá, ktoré sa správajú ako
+klávesy – spúšť či bočné tlačidlá čítačiek (často F-klávesy), klávesnicu.
+Tlačidlo hlasitosti na telefóne prehliadač väčšinou nedostane; tam
+použite aplikáciu.
+
 Režim kamery:
 
 | Režim | Ako to vyzerá |
@@ -1090,10 +1101,13 @@ Režim kamery:
 | *Bublina stále zobrazená, číta stále* | ako doteraz – prečíta všetko, čo je pred kamerou |
 | *Bublina stále zobrazená, číta len po stlačení spúšte* | bublina je vidieť, ale prečíta kód až po stlačení; susedný kód nevezme omylom |
 | *Kamera sa ukáže len po stlačení spúšte* | bez bubliny; po stlačení sa kamera ukáže, prečíta jeden kód a schová sa |
+| *Bublina stále zobrazená, číta len kým držíte spúšť* | číta **jeden kód za druhým, kým je spúšť stlačená**; po pustení hneď prestane. Bez tlačidla stačí držať prst na kamere |
 
 Bez nastaveného tlačidla je spúšťou **ťuknutie do kamery** alebo tlačidlo
 s fotoaparátom vedľa poľa na sken. Kým kamera čaká, je v nej nápis
-*Stlačte spúšť* a zameriavacia čiara je bledá; po stlačení zčervenie.
+*Stlačte spúšť* (pri držaní *Držte spúšť*) a zameriavacia čiara je
+bledá; po stlačení zčervenie. Ten istý kód sa ani pri držaní neprečíta
+dvakrát po sebe skôr ako po dvoch a pol sekundách.
 
 Ak spúšť ručnej čítačky posiela kód sama (Zebra DataWedge, Honeywell),
 netreba ju nastavovať – kód príde ako doteraz.
@@ -1433,14 +1447,16 @@ z obrazovky *Zmena skladu* alebo z prihlasovacej obrazovky.
 | Adresa servera | áno | — | kam sa skener pripája |
 | Systémové správy čítačky, názov údaja | áno | — | pre čítačky, ktoré neposielajú kód ako klávesnicu |
 | Obrazovka nezhasína | áno | áno | počas práce displej nezhasne |
-| Spúšť – hardvérové tlačidlo | áno | — | ktoré tlačidlo spúšťa skener (kapitola 13.9) |
-| Režim kamery | áno | — | stále / stále, ale číta po spúšti / len na spúšť |
-| Zvuky, hlasitosť, vibrácie | áno | — | zvuk pri úspechu, upozornení a chybe; klik pri spúšti; *Vyskúšať zvuky* |
+| Spúšť – hardvérové tlačidlo | áno | áno* | ktoré tlačidlo spúšťa skener (kapitola 13.9) |
+| Režim kamery | áno | áno | stále / stále, ale číta po spúšti / len na spúšť / len kým držíte spúšť |
+| Zvuky, hlasitosť, vibrácie | áno | áno | zvuk pri úspechu, upozornení a chybe; klik pri spúšti; *Vyskúšať zvuky* |
 | Kamera v bubline | áno | áno | bublina na obrazovkách so skenovaním |
 | Priehľadnosť kamery | áno | áno | posuvník 0–70 % |
 | Celá obrazovka | áno | áno | skryje horný a dolný pruh (vrátia sa potiahnutím od okraja) |
 | Skontrolovať aktualizáciu | áno | — | hneď pohľadá novú verziu |
 | Odhlásiť sa | áno | v menu | ukončí prihlásenie skenera |
+
+\* v prehliadači len tlačidlá, ktoré prehliadač dostane ako kláves.
 
 V prehliadači je v *Nastaveniach* aj odkaz na stiahnutie aplikácie,
 na klasický terminál a návrat bublinky kamery na pôvodné miesto.

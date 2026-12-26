@@ -1265,7 +1265,14 @@ Rezervuje: VY2026-00042.</code></pre>
 </blockquote>
 <h2 id="inštalácia-aplikácie-pre-android">13.2 Inštalácia aplikácie pre Android</h2>
 <ol type="1">
-<li>V systéme otvorte <em>Číselníky → Skenery</em>. Hore je panel <strong>Aplikácia RGA WMS Skener pre Android</strong> s verziou a tlačidlom <em>Stiahnuť aplikáciu</em>. Stránku otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</code> preneste e-mailom či káblom.</li>
+<li>Stiahnite aplikáciu – stály odkaz na najnovšiu verziu je <code>https://rgogola-wms.eu/wms/apk.php</code> (netreba prihlásenie). Nájdete ho:
+<ul>
+<li>na <strong>prihlasovacej stránke</strong> systému (<em>Stiahnuť skener pre Android</em>),</li>
+<li>v systéme v ponuke <strong>Pomoc (?)</strong> vpravo hore,</li>
+<li>v <em>Číselníky → Skenery</em> (panel s verziou a tlačidlom <em>Stiahnuť aplikáciu</em>),</li>
+<li>v <strong>skeneri v prehliadači</strong> – na prihlásení, pod menu a v <em>Nastaveniach</em>.</li>
+</ul>
+Odkaz otvorte priamo v zariadení, alebo si súbor <code>rga-wms-skener.apk</code> preneste e-mailom či káblom.</li>
 <li>Otvorte stiahnutý súbor. Android sa opýta, či smie inštalovať z tohto zdroja (prehliadač, Súbory, Gmail…) – zvoľte <em>Nastavenia → Povoliť z tohto zdroja</em> a vráťte sa späť.</li>
 <li>Ťuknite na <em>Inštalovať</em>. Ak sa ozve Play Protect, zvoľte <em>Napriek tomu inštalovať</em> – aplikácia nie je z Obchodu Play, preto sa pýta.</li>
 <li>Spustite <strong>RGA WMS Skener</strong>. Adresa servera je predvyplnená (<code>https://rgogola-wms.eu/wms/scan/</code>); iný server sa nastaví v <em>Nastaveniach</em> na prihlasovacej obrazovke.</li>
@@ -1391,12 +1398,13 @@ Rezervuje: VY2026-00042.</code></pre>
 </tbody>
 </table>
 <p>Poloha, veľkosť, svetlo aj priehľadnosť sa pamätajú. Bublina sa ukazuje na každej obrazovke so skenovaním, kým ju v <em>Nastaveniach</em> nevypnete; zbalená kamera je naozaj vypnutá a nemíňa batériu.</p>
-<h3 id="spúšť-a-režim-kamery-aplikácia">Spúšť a režim kamery (aplikácia)</h3>
+<h3 id="spúšť-a-režim-kamery-aplikácia-aj-prehliadač">Spúšť a režim kamery (aplikácia aj prehliadač)</h3>
 <p>V <em>Nastaveniach</em> sa dá ľubovoľné <strong>hardvérové tlačidlo</strong> zvoliť ako spúšť skenera – tlačidlo hlasitosti, tlačidlo fotoaparátu, bočné tlačidlo alebo spúšť čítačky. Po ťuknutí na <em>Nastaviť tlačidlo</em> stačí to tlačidlo stlačiť. V skeneri potom tlačidlo nemení hlasitosť ani nič iné.</p>
 <ul>
 <li><strong>krátke stlačenie</strong> – kamera číta, kým neprečíta jeden kód (najviac 8 sekúnd),</li>
 <li><strong>podržanie</strong> – číta, kým tlačidlo držíte.</li>
 </ul>
+<p>V <strong>prehliadači</strong> sa spúšť nastavuje rovnako (<em>Nastavenia → Nastaviť tlačidlo</em>). Prehliadač však dostane len tlačidlá, ktoré sa správajú ako klávesy – spúšť či bočné tlačidlá čítačiek (často F-klávesy), klávesnicu. Tlačidlo hlasitosti na telefóne prehliadač väčšinou nedostane; tam použite aplikáciu.</p>
 <p>Režim kamery:</p>
 <table>
 <colgroup>
@@ -1422,9 +1430,13 @@ Rezervuje: VY2026-00042.</code></pre>
 <td><em>Kamera sa ukáže len po stlačení spúšte</em></td>
 <td>bez bubliny; po stlačení sa kamera ukáže, prečíta jeden kód a schová sa</td>
 </tr>
+<tr class="even">
+<td><em>Bublina stále zobrazená, číta len kým držíte spúšť</em></td>
+<td>číta <strong>jeden kód za druhým, kým je spúšť stlačená</strong>; po pustení hneď prestane. Bez tlačidla stačí držať prst na kamere</td>
+</tr>
 </tbody>
 </table>
-<p>Bez nastaveného tlačidla je spúšťou <strong>ťuknutie do kamery</strong> alebo tlačidlo s fotoaparátom vedľa poľa na sken. Kým kamera čaká, je v nej nápis <em>Stlačte spúšť</em> a zameriavacia čiara je bledá; po stlačení zčervenie.</p>
+<p>Bez nastaveného tlačidla je spúšťou <strong>ťuknutie do kamery</strong> alebo tlačidlo s fotoaparátom vedľa poľa na sken. Kým kamera čaká, je v nej nápis <em>Stlačte spúšť</em> (pri držaní <em>Držte spúšť</em>) a zameriavacia čiara je bledá; po stlačení zčervenie. Ten istý kód sa ani pri držaní neprečíta dvakrát po sebe skôr ako po dvoch a pol sekundách.</p>
 <p>Ak spúšť ručnej čítačky posiela kód sama (Zebra DataWedge, Honeywell), netreba ju nastavovať – kód príde ako doteraz.</p>
 <h2 id="zadanie-bez-skenovania">13.10 Zadanie bez skenovania</h2>
 <p>Keď štítok chýba, je poškodený alebo ho čítačka neprečíta, ťuknite na <strong>⌨</strong> vedľa poľa na sken. Otvorí sa okno <em>Zadať bez skenovania</em>:</p>
@@ -1709,19 +1721,19 @@ Rezervuje: VY2026-00042.</code></pre>
 <tr class="even">
 <td>Spúšť – hardvérové tlačidlo</td>
 <td>áno</td>
-<td>—</td>
+<td>áno*</td>
 <td>ktoré tlačidlo spúšťa skener (kapitola 13.9)</td>
 </tr>
 <tr class="odd">
 <td>Režim kamery</td>
 <td>áno</td>
-<td>—</td>
-<td>stále / stále, ale číta po spúšti / len na spúšť</td>
+<td>áno</td>
+<td>stále / stále, ale číta po spúšti / len na spúšť / len kým držíte spúšť</td>
 </tr>
 <tr class="even">
 <td>Zvuky, hlasitosť, vibrácie</td>
 <td>áno</td>
-<td>—</td>
+<td>áno</td>
 <td>zvuk pri úspechu, upozornení a chybe; klik pri spúšti; <em>Vyskúšať zvuky</em></td>
 </tr>
 <tr class="odd">
@@ -1756,6 +1768,7 @@ Rezervuje: VY2026-00042.</code></pre>
 </tr>
 </tbody>
 </table>
+<p>* v prehliadači len tlačidlá, ktoré prehliadač dostane ako kláves.</p>
 <p>V prehliadači je v <em>Nastaveniach</em> aj odkaz na stiahnutie aplikácie, na klasický terminál a návrat bublinky kamery na pôvodné miesto.</p>
 <h2 id="diagnostika">18.2 Diagnostika</h2>
 <p><em>Nastavenia → Diagnostika a nahlásenie problému</em>:</p>

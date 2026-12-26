@@ -134,6 +134,7 @@ final class Prefs {
      * Režim kamery: 0 = bublina stále a číta stále,
      * 1 = bublina stále, číta len pri stlačení spúšte,
      * 2 = kamera sa ukáže len na stlačenie spúšte.
+     * 3 = bublina stále, číta len kým je spúšť držaná.
      */
     int camMode() {
         return p.getInt("camMode", 0);

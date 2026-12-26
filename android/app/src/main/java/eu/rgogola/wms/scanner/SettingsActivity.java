@@ -325,7 +325,8 @@ public class SettingsActivity extends Activity {
         String[] modes = {
                 "Bublina stále zobrazená, číta stále",
                 "Bublina stále zobrazená, číta len po stlačení spúšte",
-                "Kamera sa ukáže len po stlačení spúšte"};
+                "Kamera sa ukáže len po stlačení spúšte",
+                "Bublina stále zobrazená, číta len kým držíte spúšť"};
         for (int i = 0; i < modes.length; i++) {
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
             rb.setId(1000 + i);
@@ -346,7 +347,8 @@ public class SettingsActivity extends Activity {
         });
         box.addView(rg);
         box.addView(hint("Bez nastaveného tlačidla slúži ako spúšť ťuknutie do kamery alebo tlačidlo s fotoaparátom "
-                + "vedľa poľa na sken. „Len po stlačení“ zabráni, aby kamera prečítala susedný kód."));
+                + "vedľa poľa na sken. „Len po stlačení“ zabráni, aby kamera prečítala susedný kód. „Kým držíte“ číta "
+                + "jeden kód za druhým, kým je spúšť (alebo prst na kamere) stlačená – po pustení prestane."));
 
         /* ---- zvuky ---- */
         box.addView(label("Zvuky a vibrácie"));
