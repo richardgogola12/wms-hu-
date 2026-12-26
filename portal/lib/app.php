@@ -210,6 +210,88 @@ function make_code(array $lic, array $cust): string
     return $body . '.' . b64u(sign($body));
 }
 
+/* ============================== OKAMŽITÉ ODOSLANIE ZMENY ============================== */
+
+/** Doplní do databázy portálu, čo pribudlo v novších verziách (dá sa volať opakovane). */
+function portal_upgrade(): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        if (!qall("SHOW COLUMNS FROM installs LIKE 'push_url'")) {
+            q("ALTER TABLE installs ADD COLUMN push_url VARCHAR(255) NOT NULL DEFAULT '' AFTER host");
+        }
+        if (!qall("SHOW COLUMNS FROM installs LIKE 'push_result'")) {
+            q("ALTER TABLE installs ADD COLUMN push_result VARCHAR(255) NOT NULL DEFAULT '' AFTER push_url");
+        }
+    } catch (Throwable) {
+        /* iná databáza než MySQL (testy) – stĺpce sú už v install.sql */
+    }
+}
+
+/** Čo dostane inštalácia: stav licencie a pri aktívnej jej aktuálny kód. */
+function remote_state(?array $lic): array
+{
+    if (!$lic) {
+        return ['status' => 'unknown', 'message' => ''];
+    }
+    if ($lic['status'] === 'revoked') {
+        return ['status' => 'revoked', 'message' => (string)$lic['revoke_reason']];
+    }
+    return ['status' => 'active', 'message' => '', 'code' => (string)$lic['code']];
+}
+
+/**
+ * Pošle zmenu licencie hneď všetkým inštaláciám, ktoré ju používajú
+ * (tým, ktoré sa už aspoň raz nahlásili a poslali svoju adresu).
+ * Vracia zoznam výsledkov [host => text].
+ */
+function push_license(int $licenseId): array
+{
+    portal_upgrade();
+    $lic = qone('SELECT * FROM licenses WHERE id = :i', ['i' => $licenseId]);
+    if (!$lic || !function_exists('curl_init')) {
+        return [];
+    }
+    $out = [];
+    foreach (qall("SELECT * FROM installs WHERE license_id = :l AND push_url <> ''
+                    AND last_seen > DATE_SUB(NOW(), INTERVAL 90 DAY)", ['l' => $licenseId]) as $i) {
+        $data = json_encode(['kind' => 'push', 'install' => $i['install_id'], 'ts' => time()] + remote_state($lic),
+                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $ch = curl_init((string)$i['push_url']);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8,
+                                CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                                CURLOPT_POSTFIELDS => json_encode(['data' => $data, 'sig' => b64u(sign($data))])]);
+        $body = (string)curl_exec($ch);
+        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $r = json_decode($body, true);
+        $txt = $http === 200 && is_array($r) && !empty($r['ok'])
+            ? 'prevzaté – ' . (string)$r['message']
+            : 'neprevzaté (' . ($http ?: curl_error($ch) ?: 'bez spojenia') . (is_array($r) && !empty($r['message']) ? ': ' . $r['message'] : '')
+              . ') – prevezme sa pri najbližšom hlásení (do hodiny)';
+        q('UPDATE installs SET push_result = :r WHERE id = :i', ['r' => mb_substr(date('d.m. H:i') . ' ' . $txt, 0, 255), 'i' => (int)$i['id']]);
+        $out[(string)($i['host'] ?: substr((string)$i['install_id'], 0, 8))] = $txt;
+    }
+    return $out;
+}
+
+/** Výsledok odoslania pre hlásenie v portáli. */
+function push_summary(array $res): string
+{
+    if (!$res) {
+        return 'Žiadna inštalácia zatiaľ neposlala svoju adresu – zmenu si prevezme pri najbližšom hlásení (do hodiny), '
+             . 'alebo zákazník zadá kód ručne.';
+    }
+    $t = [];
+    foreach ($res as $host => $txt) {
+        $t[] = $host . ': ' . $txt;
+    }
+    return 'Odoslané inštaláciám – ' . implode('; ', $t) . '.';
+}
+
 function fmt_d(?string $d): string
 {
     return $d ? date('d.m.Y', strtotime($d)) : '';

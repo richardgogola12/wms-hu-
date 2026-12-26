@@ -4,7 +4,7 @@
 KONTROLA KONZISTENCIE: databázová schéma vs. SQL dotazy v PHP kóde.
 
 Postup:
-  1. naparsuje install/schema.sql -> mapa tabuľka => zoznam stĺpcov
+  1. naparsuje tools/sql/schema.sql -> mapa tabuľka => zoznam stĺpcov
   2. pre každý PHP súbor vytiahne všetky SQL reťazce
   3. PRVÝ PRIECHOD: zo všetkých SQL v súbore zozbiera mapu alias -> tabuľka
      (dotazy sú často skladané z viacerých PHP reťazcov, napr. $base . " ORDER BY ...",
@@ -22,7 +22,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = os.path.join(ROOT, 'install', 'schema.sql')
+SCHEMA = os.path.join(ROOT, 'tools', 'sql', 'schema.sql')
 
 # tabuľky mimo našej schémy (systémové katalógy MySQL)
 TOOLS_WITH_SQL = {'selftest.php'}
@@ -430,7 +430,7 @@ def main():
             print(f'   CHYBA {p_}')
         print()
 
-    errors = [('install/schema.sql', 'STĹPEC', f'{t}.{c}',
+    errors = [('tools/sql/schema.sql', 'STĹPEC', f'{t}.{c}',
                'je v schéme definovaný dvakrát', '') for t, c in dups]
     errors += [(p_.split(': ', 1)[0], 'KĽÚČ',
                 p_.split('„')[1].split('"')[0] if '„' in p_ else '?',
@@ -442,7 +442,7 @@ def main():
     files = sql_count = 0
 
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in ('.git', 'node_modules')]
+        dirnames[:] = [d for d in dirnames if d not in ('.git', 'node_modules', 'portal')]
         for fn in sorted(filenames):
             if not fn.endswith('.php'):
                 continue

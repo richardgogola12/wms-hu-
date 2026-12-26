@@ -68,12 +68,51 @@ final class Scanners
         return array_values(array_intersect(array_keys(self::FUNCTIONS), $list));
     }
 
-    /** „Na príjem v skeneri nemáte povolenie." – so správnym pádom. */
-    public static function denyText(string $fn): string
+    /** Právo roly, ktoré funkcia skenera potrebuje (prvé = hlavné). */
+    public const ROLE_PERMS = [
+        'PR'  => ['doc.in.view'],
+        'VY'  => ['doc.out.view'],
+        'PP'  => ['doc.transfer.edit'],
+        'KO'  => ['stock.view'],
+        'INV' => ['inventory.edit'],
+        'MAN' => [],
+    ];
+
+    /**
+     * Presný dôvod, prečo funkcia skenera nie je dostupná – prázdny
+     * reťazec, keď dostupná je. Poradie zodpovedá tomu, čo treba opraviť
+     * ako prvé: licencia → nastavenie skenera používateľa → právo roly.
+     */
+    public static function why(string $fn): string
     {
         $acc = ['PR' => 'príjem', 'VY' => 'výdaj', 'PP' => 'zmenu umiestnenia',
                 'KO' => 'kontrolu', 'INV' => 'inventúru', 'MAN' => 'ručné zadanie kódu'][$fn] ?? 'túto činnosť';
-        return 'Na ' . $acc . ' v skeneri nemáte povolenie.';
+        if (License::blocked()) {
+            return 'Licencia systému neplatí: ' . License::current()['warn'];
+        }
+        if (!License::has('SCANNER')) {
+            return License::denyReason('SCANNER');
+        }
+        if ($fn === 'INV' && !License::has('INVENTORY')) {
+            return License::denyReason('INVENTORY');
+        }
+        if (!in_array($fn, self::rightsOf(Auth::id(), Auth::companyId()), true)) {
+            return 'Na ' . $acc . ' v skeneri nemáte povolenie – správca ho vypol vo vašom nastavení skenera '
+                 . '(Správa systému → Používatelia → Skener).';
+        }
+        if (!self::can($fn)) {
+            $perm = self::ROLE_PERMS[$fn][0] ?? '';
+            $name = $perm !== '' ? (string)DB::val('SELECT name FROM permissions WHERE code = :c', ['c' => $perm], $perm) : '';
+            return 'Na ' . $acc . ' v skeneri nemáte povolenie – vaša rola „' . Auth::roleName() . '“ nemá právo'
+                 . ($name !== '' ? ' „' . $name . '“ (' . $perm . ')' : '') . '. Pridá ho správca v Správa systému → Roly.';
+        }
+        return '';
+    }
+
+    /** Spätná kompatibilita – text zamietnutia. */
+    public static function denyText(string $fn): string
+    {
+        return self::why($fn) ?: 'Na túto činnosť v skeneri nemáte povolenie.';
     }
 
     /** Je nastavenie „podľa roly" (NULL)? */
@@ -200,8 +239,12 @@ final class Scanners
      * Pustí toto zariadenie na sklad? Pri prvom použití ho zaregistruje.
      * Vráti '' = áno, inak text pre obsluhu.
      */
+    /** Druh poslednej chyby z admit(): device_blocked, wh_limit, license_limit, ''. */
+    public static string $admitCode = '';
+
     public static function admit(int $warehouseId): string
     {
+        self::$admitCode = '';
         if (!self::ready() || $warehouseId <= 0) {
             return '';
         }
@@ -210,8 +253,15 @@ final class Scanners
         $row = DB::one('SELECT id, is_blocked, name FROM scanner_devices WHERE device_uid = :d AND warehouse_id = :w',
                        ['d' => $uid, 'w' => $warehouseId]);
         if ($row) {
-            if ((int)$row['is_blocked'] === 1) {
-                return 'Toto zariadenie má správca na tomto sklade zablokované.';
+            if ((int)($row['is_blocked'] ?? 0) === 1) {
+                self::$admitCode = 'device_blocked';
+                return 'Toto zariadenie (' . $row['name'] . ') má správca na tomto sklade zablokované '
+                     . '(Sklad → Skenery).';
+            }
+            /* licencia znížená pod počet už zaregistrovaných zariadení */
+            if (($licErr = License::deviceAllowed((int)$row['id'])) !== '') {
+                self::$admitCode = 'license_limit';
+                return $licErr;
             }
             /* zápis „naposledy" stačí raz za minútu */
             if (time() - (int)($_SESSION['scd_seen'][$warehouseId] ?? 0) >= 60) {
@@ -231,13 +281,16 @@ final class Scanners
         if ($wh['max_scanners'] !== null) {
             $count = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0);
             if ($count >= (int)$wh['max_scanners']) {
+                self::$admitCode = 'wh_limit';
                 return 'Sklad ' . $wh['code'] . ' má povolených ' . (int)$wh['max_scanners'] . ' skenerov a všetky sú obsadené. '
                      . 'Správca môže v systéme (Sklad → Skenery) uvoľniť miesto alebo limit zvýšiť.';
             }
         }
         /* licencia: celkový počet skenerov inštalácie */
         if (($licErr = License::canAdd('scanners')) !== '') {
-            return $licErr;
+            self::$admitCode = 'license_limit';
+            return $licErr . ' (Toto zariadenie je nové a už sa nezmestí – správca môže v Sklad → Skenery '
+                 . 'odstrániť nepoužívané zariadenia.)';
         }
         $n = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0) + 1;
         DB::insert('scanner_devices', [

@@ -121,6 +121,17 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
                 <td class="text-end"><?= $lim > 0 ? $lim : 'bez obmedzenia' ?></td></tr>
           <?php endforeach; ?>
         </table>
+        <?php if ($licOver = License::overLimits()): ?>
+          <div class="alert alert-warning py-2 small">
+            <b>Prekročený limit:</b> <?= h(implode(' ', $licOver)) ?><br>
+            Prihlásiť sa môže len toľko používateľov, koľko licencia dovoľuje (správcovia systému vždy, ostatní
+            v poradí, ako boli založení); skenery nad limit nedostanú prístup. Deaktivujte nepoužívané účty
+            (<a href="<?= url('users') ?>">Používatelia</a>) a zariadenia (<a href="<?= url('scanners') ?>">Skenery</a>),
+            alebo rozšírte licenciu.
+          </div>
+        <?php endif; ?>
+        <p class="text-muted small mb-2">Zmenu licencie v licenčnom portáli systém prevezme hneď (portál ju sem pošle);
+          inak pri hlásení portálu, ktoré prebieha každú hodinu.</p>
 
         <form method="post" class="d-inline"><?= csrf_field() ?><input type="hidden" name="act" value="checkin">
           <button class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-arrows-rotate"></i> Nahlásiť sa portálu teraz</button>

@@ -3,7 +3,7 @@
 """
 Kontrola jediného inštalačného súboru `install/wms.sql`.
 
-Súbor sa generuje z `install/schema.sql` (tools/build_sql.py) a spúšťa
+Súbor sa generuje z `tools/sql/schema.sql` (tools/build_sql.py) a spúšťa
 sa priamo na databáze zákazníka. Chyba v ňom sa prejaví až tam, uprostred
 inštalácie, s databázou v polovičnom stave – preto sa overuje tu.
 
@@ -26,7 +26,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WMS = os.path.join(ROOT, 'install', 'wms.sql')
-SCHEMA = os.path.join(ROOT, 'install', 'schema.sql')
+SCHEMA = os.path.join(ROOT, 'tools', 'sql', 'schema.sql')
 
 problemy = []
 

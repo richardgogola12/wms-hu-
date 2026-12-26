@@ -13,7 +13,8 @@ if ($type !== '') {
         http_response_code(403);
         $PAGE_TITLE = 'Prístup zamietnutý';
         include __DIR__ . '/../views/header.php';
-        include __DIR__ . '/../views/403.php';
+        $DENY_PERM = $DENY_PERM ?? Auth::docPerm($type ?? 'PR', 'view');
+    include __DIR__ . '/../views/403.php';
         include __DIR__ . '/../views/footer.php';
         return;
     }
@@ -21,6 +22,7 @@ if ($type !== '') {
     http_response_code(403);
     $PAGE_TITLE = 'Prístup zamietnutý';
     include __DIR__ . '/../views/header.php';
+    $DENY_PERM = $DENY_PERM ?? Auth::docPerm($type ?? 'PR', 'view');
     include __DIR__ . '/../views/403.php';
     include __DIR__ . '/../views/footer.php';
     return;

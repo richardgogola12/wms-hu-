@@ -29,6 +29,7 @@ if (!Auth::canDoc($type, 'edit')) {
     http_response_code(403);
     $PAGE_TITLE = 'Prístup zamietnutý';
     include __DIR__ . '/../views/header.php';
+    $DENY_PERM = $DENY_PERM ?? Auth::docPerm($type ?? 'PR', 'edit');
     include __DIR__ . '/../views/403.php';
     include __DIR__ . '/../views/footer.php';
     return;

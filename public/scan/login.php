@@ -19,15 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . surl('menu'));
         exit;
     } else {
-        if (Auth::ipBlocked()) {
-            $error = 'Z tejto siete prišlo priveľa neúspešných pokusov. Skúste o '
-                . Auth::IP_WINDOW_MIN . ' minút.';
-        } else {
-            $lock = Auth::lockedUntil($login);
-            $error = $lock !== null
-                ? 'Účet je dočasne zablokovaný. Skúste po ' . h(date('H:i', (int)strtotime($lock))) . '.'
-                : 'Nesprávne meno alebo heslo.';
-        }
+        $error = Auth::$failReason ?: 'Nesprávne meno alebo heslo.';
         usleep(400000);
     }
 }

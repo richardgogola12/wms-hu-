@@ -208,6 +208,10 @@ include __DIR__ . '/../views/header.php';
                                <?= (int)$edit['is_system'] ? 'disabled' : '' ?>>
                         <label class="form-check-label" for="perm<?= (int)$p['id'] ?>" style="font-size:12px">
                           <?= h($p['name']) ?><br><small class="text-muted"><?= h($p['code']) ?></small>
+                          <?php if (!License::permAllowed((string)$p['code'])): ?>
+                            <span class="hx-status st-draft" title="Právo je v role uložené, ale nič nedovolí, kým licencia modul neobsahuje">
+                              nie je v licencii – modul <?= h(License::moduleName(License::moduleOfPerm((string)$p['code']))) ?></span>
+                          <?php endif; ?>
                         </label>
                       </div>
                     </div>

@@ -85,16 +85,29 @@ $scanStop = static function (string $title, string $msg, bool $canSwitch): never
     include __DIR__ . '/../../views/scan_footer.php';
     exit;
 };
-if (!Scanners::anyRight()) {
-    $scanStop('Skener nie je povolený',
-        'Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu, aby vám ju nastavil '
-        . '(Používatelia → Skener).', false);
+/* poradie ako v aplikácii: licencia → zariadenie → práva; vždy jeden presný dôvod */
+if (License::blocked()) {
+    $scanStop('Licencia systému neplatí', License::current()['warn'] . ' Obráťte sa na správcu systému.', false);
+}
+if (!License::has('SCANNER')) {
+    $scanStop('Licencia neobsahuje skener', License::denyReason('SCANNER'), false);
 }
 if ($p !== 'warehouse') {
     $admitErr = Scanners::admit(scan_wh());
     if ($admitErr !== '') {
-        $scanStop('Skener nemá prístup', $admitErr, true);
+        $scanStop(['device_blocked' => 'Zariadenie je zablokované', 'wh_limit' => 'Sklad má obsadené všetky skenery',
+                   'license_limit' => 'Limit skenerov v licencii'][Scanners::$admitCode] ?? 'Skener nemá prístup', $admitErr, true);
     }
+}
+if (!Scanners::anyRight()) {
+    $whyAll = [];
+    foreach (array_keys(Scanners::FUNCTIONS) as $fnK) {
+        if ($fnK !== 'MAN' && ($w = Scanners::why($fnK)) !== '') {
+            $whyAll[$w][] = Scanners::FUNCTIONS[$fnK][0];
+        }
+    }
+    $scanStop('Žiadna povolená činnosť', count($whyAll) === 1 ? (string)array_key_first($whyAll)
+        : implode(' ', array_map(static fn($w, $f) => implode(', ', $f) . ': ' . $w, array_keys($whyAll), $whyAll)), false);
 }
 $needFn = Scanners::pageFunction($p);
 if ($p === 'tasks' && get_str('t') !== '') {
@@ -107,15 +120,8 @@ if ($p === 'task' && get_int('id') > 0) {
         $needFn = Scanners::docFunction($tType);
     }
 }
-if (License::blocked() || !License::has('SCANNER')) {
-    http_response_code(402);
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-       . '<p style="font:18px system-ui;padding:24px">' . h(License::blocked() ? 'Licencia systému neplatí. ' . License::current()['warn']
-            : 'Licencia systému neobsahuje modul Skener.') . ' Obráťte sa na správcu.</p>';
-    exit;
-}
 if ($needFn !== null && !Scanners::can($needFn)) {
-    flash('danger', Scanners::denyText($needFn));
+    flash('danger', h(Scanners::denyText($needFn)));
     header('Location: ' . surl('menu'));
     exit;
 }

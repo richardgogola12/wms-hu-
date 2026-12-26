@@ -1,15 +1,18 @@
 -- =====================================================================
 --  WMS – jediný inštalačný súbor
 --
---  Spustenie:
---      mysql -u root -p < install/wms.sql
+--  Najjednoduchšie: webový inštalátor  https://vas-server/wms/install.php
+--  (databázu len vytvorte prázdnu, inštalátor tento súbor spustí sám).
 --
---  Na prázdnom serveri vytvorí databázu aj všetky tabuľky. Na existujúcej
+--  Ručne:  mysql -u POUZIVATEL -p NAZOV_DATABAZY < install/wms.sql
+--          alebo phpMyAdmin → vybrať databázu → Import → tento súbor
+--
+--  Na prázdnej databáze vytvorí všetky tabuľky a základné údaje. Na existujúcej
 --  databáze dorovná, čo chýba – stĺpce, indexy, cudzie kľúče aj zmenené
 --  typy. Dá sa spustiť opakovane; druhé spustenie neurobí nič.
 --
 --  TENTO SÚBOR SA NEUPRAVUJE RUČNE. Generuje ho `tools/build_sql.py`
---  z `install/schema.sql`, ktorý je jediným zdrojom pravdy. Keby sa
+--  z `tools/sql/schema.sql`, ktorý je jediným zdrojom pravdy. Keby sa
 --  upravoval tu, obe podoby databázy by sa opäť rozišli – presne to
 --  sa stalo starým migráciám.
 -- =====================================================================

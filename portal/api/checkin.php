@@ -21,27 +21,20 @@ $lic = $num !== '' ? qone('SELECT l.*, c.name AS cust_name FROM licenses l JOIN 
                            WHERE l.number = :n', ['n' => $num]) : null;
 
 $usage = is_array($in['usage'] ?? null) ? $in['usage'] : [];
-q('INSERT INTO installs (license_id, lic_number, install_id, host, brand, version, mode, modules, usage_json, php, ip, checkins)
-   VALUES (:l, :n, :i, :h, :b, :v, :m, :mo, :u, :p, :ip, 1)
-   ON DUPLICATE KEY UPDATE license_id = VALUES(license_id), host = VALUES(host), brand = VALUES(brand), version = VALUES(version),
+portal_upgrade();
+$push = (string)($in['push'] ?? '');
+$push = preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
+q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, brand, version, mode, modules, usage_json, php, ip, checkins)
+   VALUES (:l, :n, :i, :h, :pu, :b, :v, :m, :mo, :u, :p, :ip, 1)
+   ON DUPLICATE KEY UPDATE license_id = VALUES(license_id), host = VALUES(host), push_url = VALUES(push_url), brand = VALUES(brand), version = VALUES(version),
      mode = VALUES(mode), modules = VALUES(modules), usage_json = VALUES(usage_json), php = VALUES(php), ip = VALUES(ip),
      checkins = checkins + 1, last_seen = NOW()',
   ['l' => $lic ? (int)$lic['id'] : null, 'n' => $num, 'i' => (string)$in['install'],
-   'h' => mb_substr((string)($in['host'] ?? ''), 0, 190), 'b' => mb_substr((string)($in['brand'] ?? ''), 0, 80),
+   'h' => mb_substr((string)($in['host'] ?? ''), 0, 190), 'pu' => $push, 'b' => mb_substr((string)($in['brand'] ?? ''), 0, 80),
    'v' => mb_substr((string)($in['version'] ?? ''), 0, 20), 'm' => mb_substr((string)($in['mode'] ?? ''), 0, 20),
    'mo' => json_encode($in['modules'] ?? []), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
    'ip' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
 
-$out = ['install' => (string)$in['install'], 'ts' => time(), 'status' => 'unknown', 'message' => ''];
-if ($lic) {
-    if ($lic['status'] === 'revoked') {
-        $out['status'] = 'revoked';
-        $out['message'] = (string)$lic['revoke_reason'];
-    } else {
-        $out['status'] = 'active';
-        /* obnovená / rozšírená licencia – inštalácia dostane nový kód sama */
-        $out['code'] = (string)$lic['code'];
-    }
-}
+$out = ['install' => (string)$in['install'], 'ts' => time()] + remote_state($lic);
 $data = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 echo json_encode(['data' => $data, 'sig' => b64u(sign($data))]);

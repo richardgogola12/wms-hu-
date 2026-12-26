@@ -8,7 +8,7 @@ v poradí a len raz, a `schema.sql` sa od nich postupne rozišiel – časť
 cudzích kľúčov existovala iba v migráciách, takže čerstvá inštalácia
 mala inú databázu než aktualizovaná.
 
-Tu je jediný zdroj pravdy `install/schema.sql`. Z neho sa vygeneruje
+Tu je jediný zdroj pravdy `tools/sql/schema.sql`. Z neho sa vygeneruje
 súbor, ktorý:
 
   * na prázdnej databáze vytvorí všetko naraz,
@@ -28,7 +28,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCHEMA = os.path.join(ROOT, 'install', 'schema.sql')
+SCHEMA = os.path.join(ROOT, 'tools', 'sql', 'schema.sql')
 OUT = os.path.join(ROOT, 'install', 'wms.sql')
 
 # riadok definície stĺpca:  `kod` TYP ...
@@ -202,15 +202,18 @@ def main():
     von.append("""-- =====================================================================
 --  WMS – jediný inštalačný súbor
 --
---  Spustenie:
---      mysql -u root -p < install/wms.sql
+--  Najjednoduchšie: webový inštalátor  https://vas-server/wms/install.php
+--  (databázu len vytvorte prázdnu, inštalátor tento súbor spustí sám).
 --
---  Na prázdnom serveri vytvorí databázu aj všetky tabuľky. Na existujúcej
+--  Ručne:  mysql -u POUZIVATEL -p NAZOV_DATABAZY < install/wms.sql
+--          alebo phpMyAdmin → vybrať databázu → Import → tento súbor
+--
+--  Na prázdnej databáze vytvorí všetky tabuľky a základné údaje. Na existujúcej
 --  databáze dorovná, čo chýba – stĺpce, indexy, cudzie kľúče aj zmenené
 --  typy. Dá sa spustiť opakovane; druhé spustenie neurobí nič.
 --
 --  TENTO SÚBOR SA NEUPRAVUJE RUČNE. Generuje ho `tools/build_sql.py`
---  z `install/schema.sql`, ktorý je jediným zdrojom pravdy. Keby sa
+--  z `tools/sql/schema.sql`, ktorý je jediným zdrojom pravdy. Keby sa
 --  upravoval tu, obe podoby databázy by sa opäť rozišli – presne to
 --  sa stalo starým migráciám.
 -- =====================================================================
@@ -276,10 +279,10 @@ def main():
 
     # dátové kroky zo starých migrácií
     migr = []
-    for f in sorted(os.listdir(os.path.join(ROOT, 'install'))):
+    for f in sorted(os.listdir(os.path.dirname(SCHEMA))):
         if not f.startswith('migrate_') or not f.endswith('.sql'):
             continue
-        txt = open(os.path.join(ROOT, 'install', f), encoding='utf-8').read()
+        txt = open(os.path.join(os.path.dirname(SCHEMA), f), encoding='utf-8').read()
         # DELETE d FROM … – len cielené čistenie (zdvojené systémové role)
         for st in re.findall(r'^(?:INSERT IGNORE INTO|UPDATE|DELETE \w+ FROM)\s.*?;\s*$', txt, re.S | re.M):
             if 'wms_add' in st or 'PROCEDURE' in st:

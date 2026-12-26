@@ -109,7 +109,18 @@ if (!isset($ROUTES[$page])) {
 }
 [$file, $perm] = $ROUTES[$page];
 
-if ($perm !== null && !Auth::can($perm)) {
+/* Presný dôvod zamietnutia: licencia (modul) alebo rola (právo). */
+$DENY_REASON = '';
+if (!License::blocked()) {
+    $mod = License::PAGE_MODULES[$page] ?? ($perm !== null ? License::moduleOfPerm($perm) : 'CORE');
+    if (!License::has($mod)) {
+        $DENY_REASON = License::denyReason($mod);
+    }
+}
+if ($DENY_REASON === '' && $perm !== null && !Auth::can($perm)) {
+    $DENY_PERM = $perm;
+}
+if ($DENY_REASON !== '' || isset($DENY_PERM)) {
     http_response_code(403);
     $PAGE_TITLE = 'Prístup zamietnutý';
     include __DIR__ . '/../views/header.php';

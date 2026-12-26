@@ -369,13 +369,22 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             finish();
             return;
         }
-        if (!r.optBoolean("ok", false) && "device".equals(code)) {
-            new Sheet(this)
-                    .title("Skener nemá prístup")
-                    .text(r.optString("error"))
-                    .secondary("Zavrieť", null)
-                    .primary("Zmeniť sklad", () -> startActivity(new Intent(this, WarehouseActivity.class)))
-                    .show();
+        /* licencia, zariadenie, sklad, právo – presný nadpis a text zo servera */
+        if (!r.optBoolean("ok", false) && ("device".equals(code) || "license".equals(code)
+                || "warehouse".equals(code) || "right".equals(code))) {
+            String title = r.optString("title", "");
+            if (title.isEmpty()) {
+                title = "license".equals(code) ? "Licencia" : "right".equals(code) ? "Nemáte povolenie" : "Skener nemá prístup";
+            }
+            Sheet sh = new Sheet(this).title(title).text(r.optString("error"));
+            if ("device".equals(code) || "warehouse".equals(code)) {
+                sh.secondary("Zavrieť", null)
+                  .primary("Zmeniť sklad", () -> startActivity(new Intent(this, WarehouseActivity.class)));
+            } else {
+                sh.primary("Rozumiem", null);
+            }
+            sh.show();
+            msgErr(r.optString("error"));
             beep("err");
             return;
         }

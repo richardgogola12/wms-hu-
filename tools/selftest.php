@@ -74,7 +74,7 @@ $uid = 0;
 try {
     $uid = (int)DB::val('SELECT id FROM users ORDER BY id LIMIT 1', [], 0);
     if (!$uid) {
-        die("V databáze nie je žiadny používateľ – spustite najprv install/schema.sql.\n");
+        die("V databáze nie je žiadny používateľ – spustite najprv tools/sql/schema.sql.\n");
     }
 
     $cid = DB::insert('companies', [

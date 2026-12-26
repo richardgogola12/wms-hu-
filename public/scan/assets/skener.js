@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.7';
+  var VERSION = '1.8';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -245,10 +245,16 @@
           setScreen(new LoginScreen(r.error || 'Prihláste sa znova.'), true);
           return;
         }
-        if (!r.ok && r.code === 'device') {
+        /* licencia, zariadenie, sklad, právo – vždy s presným nadpisom zo servera */
+        if (!r.ok && (r.code === 'device' || r.code === 'license' || r.code === 'warehouse' || r.code === 'right')) {
           beep('err');
-          dialog({ title: 'Skener nemá prístup', message: r.error,
-            buttons: [['Zavrieť', null], ['Zmeniť sklad', function () { push(new WarehouseScreen()); }]] });
+          var btns = [['Zavrieť', null]];
+          if (r.code === 'device' || r.code === 'warehouse') {
+            btns.push(['Zmeniť sklad', function () { push(new WarehouseScreen()); }]);
+          }
+          dialog({ title: r.title || (r.code === 'license' ? 'Licencia' : r.code === 'right' ? 'Nemáte povolenie' : 'Skener nemá prístup'),
+            message: r.error, buttons: btns });
+          s.msgErr(r.error);
           return;
         }
         ok(r);
@@ -1290,11 +1296,16 @@
       P.set('userName', r.name || '');
       P.set('manual', !r.rights || r.rights.MAN !== false);
       s.setTitles(brandName(), (r.name || '') + (wh ? ' · sklad ' + wh : ''));
-      var dev = r.device_error || '';
-      if (dev) { s.msgErr(dev); } else if (!r.any_right) {
-        s.msgErr('Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu (Používatelia → Skener).');
-      } else { s.msgClear(); }
-      s.build(dev ? null : r);
+      var pr = r.problem || null;
+      if (pr) {
+        s.msgErr(pr.title + ': ' + pr.text);
+        if (s.lastProblem !== pr.code + pr.text) {
+          s.lastProblem = pr.code + pr.text;
+          dialog({ title: pr.title, message: pr.text, buttons: [['Rozumiem', null]] });
+        }
+      } else if (r.device_error) { s.msgErr(r.device_error); } else { s.lastProblem = ''; s.msgClear(); }
+      /* pri probléme s licenciou alebo zariadením sa nedá robiť nič; pri chýbajúcich právach len zmeniť sklad */
+      s.build(pr && pr.code !== 'no_rights' && pr.code !== 'warehouse' ? null : (pr ? null : r));
     });
   };
   MenuScreen.prototype.build = function (me) {

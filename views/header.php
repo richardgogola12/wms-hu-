@@ -243,7 +243,9 @@ if (is_fragment()) {
       <?php foreach ($TREE as [$trGid, $trGname, $trGicon, $trItems]):
           $trVis = [];
           foreach ($trItems as $trIt) {
-              if ($treeCan($trIt[3] ?? null)) {
+              /* položka modulu, ktorý licencia nemá, sa neukáže ani pri bežnom práve (napr. Montáž sád) */
+              $trPage = explode('?', (string)$trIt[0], 2)[0];
+              if ($treeCan($trIt[3] ?? null) && License::pageAllowed($trPage)) {
                   $trVis[] = $trIt;
               }
           }
@@ -325,6 +327,12 @@ if (is_fragment()) {
       <div class="alert <?= $hdrLic['mode'] === 'trial' ? 'alert-info' : 'alert-warning' ?> hx-alert py-2">
         <i class="fa-solid fa-key"></i> <?= h($hdrLic['warn']) ?>
         <a href="<?= url('license') ?>" class="ms-2">Licencia a značka</a>
+      </div>
+    <?php endif; ?>
+    <?php if (($CURRENT_PAGE ?? '') !== 'license' && Auth::can('admin.license') && ($hdrOver = License::overLimits())): ?>
+      <div class="alert alert-warning hx-alert py-2">
+        <i class="fa-solid fa-triangle-exclamation"></i> Prekročený limit licencie: <?= h(implode(' ', $hdrOver)) ?>
+        Ľudia a skenery nad limit sa neprihlásia. <a href="<?= url('license') ?>" class="ms-1">Licencia a značka</a>
       </div>
     <?php endif; ?>
     <?php foreach (flash_take() as $hdrFlash): ?>

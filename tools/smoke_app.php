@@ -16,7 +16,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   /* len z príkazov�
  *     php tools/smoke_app.php --dump     uloží HTML stránok do kópie
  *
  * V prísnom režime náhradná databáza vráti len tie stĺpce, ktoré si dotaz
- * vyžiadal – `SELECT t.*` sa rozbalí podľa install/schema.sql. Odhalí to
+ * vyžiadal – `SELECT t.*` sa rozbalí podľa tools/sql/schema.sql. Odhalí to
  * stránky, ktoré čítajú stĺpec, čo v dotaze nie je.
  */
 

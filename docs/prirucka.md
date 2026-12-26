@@ -94,7 +94,7 @@ Sprievodca:
 4. založí spoločnosť a účet **správcu systému** (s príznakom
    `is_superadmin`),
 5. nastaví **názov a logo systému** (kapitola 21.11),
-6. prijme **licenčný kód** – bez neho beží systém 30 dní v skúšobnom
+6. prijme **licenčný kód** – bez neho beží systém 5 dní v skúšobnom
    režime so všetkými modulmi.
 
 Keď je hotovo, inštalácia sa natrvalo vypne (`storage/install.lock`) –
@@ -2076,8 +2076,19 @@ alebo trvalá) a prípadne **doménu**, na ktorej smie systém bežať.
 - **Limity** sa strážia pri pridávaní: nový používateľ, odblokovanie
   používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť,
   registrácia nového skenera. Keď je limit plný, systém to povie a nič
-  nepridá. Existujúci používatelia pracujú ďalej.
-- **Skúšobný režim:** bez licencie beží systém 30 dní so všetkými modulmi
+  nepridá.
+- **Prekročený limit** (napr. licenciu predajca znížil): prihlásiť sa
+  môže len toľko ľudí, koľko licencia dovoľuje – správcovia systému vždy,
+  ostatní v poradí, ako boli založení; ostatní dostanú presnú správu
+  „Váš účet je nad limit licencie". Rovnako skenery: pracuje len toľko
+  zaregistrovaných zariadení, koľko dovoľuje licencia. Správca vidí
+  prekročenie v žltom pruhu a na stránke licencie.
+- **Moduly a roly spolupracujú:** právo z modulu, ktorý licencia nemá,
+  nedovolí nič nikomu (ani správcovi). V *Rolách* je pri ňom značka
+  *nie je v licencii*. Položky menu takého modulu sa skryjú a pri
+  priamom otvorení stránky sa ukáže „Nie je v licencii" – na rozdiel od
+  „Vaša rola nemá právo …", keď chýba právo roly.
+- **Skúšobný režim:** bez licencie beží systém 5 dní so všetkými modulmi
   (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).
 - **Koniec platnosti:** 30 dní vopred upozornenie, po skončení ešte
   **14 dní lehota** s upozornením, potom sa systém zastaví na stránke
@@ -2088,17 +2099,43 @@ alebo trvalá) a prípadne **doménu**, na ktorej smie systém bežať.
 
 ### Online hlásenie
 
-Ak má server prístup na internet, raz denne sa nahlási licenčnému portálu
+Ak má server prístup na internet, každú hodinu sa nahlási licenčnému portálu
 predajcu (číslo licencie, ID inštalácie, doména, verzia, počty
 používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú
 odpoveď:
 
-- **obnovená alebo rozšírená licencia** sa nainštaluje sama,
+- **zmenená, obnovená alebo rozšírená licencia** sa nainštaluje sama,
 - **zrušená licencia** (napr. neuhradená) – systém ukáže upozornenie a po
   7 dňoch sa zastaví.
 
+**Okamžitá zmena:** keď predajca licenciu v portáli zmení alebo zruší,
+portál ju pošle na server hneď (adresa `…/license_push.php`, ktorú
+server portálu oznámil pri hlásení). Správa je podpísaná kľúčom
+predajcu, platí len pre túto inštaláciu a len 10 minút – podvrhnutú
+server odmietne. Ak server nie je z internetu dostupný (beží len v
+sklade), zmena príde pri najbližšom hodinovom hlásení.
+
 Bez internetu sa nič nedeje – licencia platí ďalej podľa kódu. Ručne sa
 dá nahlásiť tlačidlom *Nahlásiť sa portálu teraz*.
+
+### Keď skener nepustí – presné hlásenie
+
+Skener (aplikácia aj prehliadač) vždy povie jeden konkrétny dôvod,
+v poradí, v akom ho treba riešiť:
+
+| Nadpis | Čo robiť |
+|---|---|
+| Licencia systému neplatí | vypršala, zrušená, iná doména – správca licencie |
+| Licencia neobsahuje skener | dokúpiť modul Skener |
+| Nemáte pridelený sklad | Používatelia → Sklady |
+| Zariadenie je zablokované | Sklad → Skenery – odblokovať |
+| Sklad má obsadené všetky skenery | limit skladu – uvoľniť alebo zvýšiť |
+| Limit skenerov v licencii | odstrániť staré zariadenia alebo rozšíriť licenciu |
+| Žiadna povolená činnosť | povie, či chýba nastavenie skenera používateľa alebo právo roly (s názvom práva) |
+
+Práva sa overujú pri **každej** požiadavke – na webe, v skeneri
+v prehliadači aj v aplikácii. Zmena roly, práv, deaktivácia účtu či
+odobratie správcu platí okamžite, nie až po odhlásení.
 
 ### Názov a logo
 

@@ -147,8 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $set = implode(', ', array_map(static fn($k) => "$k = :$k", array_keys($row)));
                 q("UPDATE licenses SET $set WHERE id = :id", $row + ['id' => $id]);
                 plog('LICENSE_UPDATE', $old['number'] . ' rev ' . $row['revision']);
-                flash('ok', 'Licencia ' . $old['number'] . ' je zmenená (verzia ' . $row['revision'] . '). Inštalácia si nový kód '
-                          . 'stiahne sama pri najbližšom hlásení, alebo ho zákazník zadá ručne.');
+                flash('ok', 'Licencia ' . $old['number'] . ' je zmenená (verzia ' . $row['revision'] . '). ' . push_summary(push_license($id)));
             } else {
                 $row['number'] = next_license_number();
                 $row['revision'] = 1;
@@ -165,14 +164,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go('index.php?p=lic&id=' . $id);
     }
 
+    if ($act === 'push') {
+        $id = (int)($_POST['id'] ?? 0);
+        flash('ok', push_summary(push_license($id)));
+        go('index.php?p=lic&id=' . $id);
+    }
+
     if ($act === 'revoke' || $act === 'restore') {
         $id = (int)($_POST['id'] ?? 0);
         q('UPDATE licenses SET status = :s, revoke_reason = :r WHERE id = :i',
           ['s' => $act === 'revoke' ? 'revoked' : 'active', 'r' => $act === 'revoke' ? mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255) : '',
            'i' => $id]);
         plog(strtoupper($act), (string)qval('SELECT number FROM licenses WHERE id = :i', ['i' => $id], ''));
-        flash('ok', $act === 'revoke' ? 'Licencia je zrušená – inštalácia sa to dozvie pri najbližšom hlásení (do 24 h) '
-                                      . 'a po 7 dňoch sa zastaví.' : 'Licencia je opäť aktívna.');
+        flash('ok', ($act === 'revoke' ? 'Licencia je zrušená – inštalácia sa po 7 dňoch zastaví. '
+                                       : 'Licencia je opäť aktívna. ') . push_summary(push_license($id)));
         go('index.php?p=lic&id=' . $id);
     }
 
@@ -265,7 +270,9 @@ switch ($p) {
                 foreach ($unknown as $i) {
                     echo '<tr><td>' . h($i['host']) . '</td><td>' . h($i['brand']) . '</td><td>' . h($i['mode']) . '</td><td>'
                        . h($i['lic_number'] ?: '—') . '</td><td>' . h($i['version']) . '</td><td class="small">' . $usageText($i['usage_json'])
-                       . '</td><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$i['last_seen']))) . '</td></tr>';
+                       . '</td><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$i['last_seen']))) . '</td><td class="small">'
+                       . h((string)($i['push_result'] ?? '') ?: (($i['push_url'] ?? '') === '' ? 'inštalácia ešte neposlala adresu (staršia verzia WMS)' : '–'))
+                       . '</td></tr>';
                 }
                 echo '</tbody></table>';
             }
@@ -388,7 +395,10 @@ switch ($p) {
                 if (count($inst) > 1) {
                     echo '<div class="err">Licencia beží na ' . count($inst) . ' inštaláciách – overte, či je to v poriadku.</div>';
                 }
-                echo '<table><thead><tr><th>Doména</th><th>Názov systému</th><th>Verzia</th><th>Využitie</th><th>Hlásení</th><th>Prvé</th><th>Posledné</th></tr></thead><tbody>';
+                echo '<form method="post" style="margin:0 0 8px">' . csrf() . '<input type="hidden" name="act" value="push">'
+                   . '<input type="hidden" name="id" value="' . (int)$l['id'] . '"><button class="sec">Poslať licenciu inštaláciám hneď</button>'
+                   . ' <span class="muted small">Zmena licencie sa posiela automaticky pri uložení; inštalácie sa okrem toho hlásia každú hodinu.</span></form>';
+                echo '<table><thead><tr><th>Doména</th><th>Názov systému</th><th>Verzia</th><th>Využitie</th><th>Hlásení</th><th>Prvé</th><th>Posledné</th><th>Posledné odoslanie</th></tr></thead><tbody>';
                 foreach ($inst as $i) {
                     echo '<tr><td>' . h($i['host']) . '<div class="muted small">' . h($i['install_id']) . '</div></td><td>' . h($i['brand'])
                        . '</td><td>' . h($i['version']) . '</td><td class="small">' . $usageText($i['usage_json'], $l) . '</td><td>'

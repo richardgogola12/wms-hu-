@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS installs (
   lic_number  VARCHAR(20)  NOT NULL DEFAULT '',
   install_id  VARCHAR(40)  NOT NULL,
   host        VARCHAR(190) NOT NULL DEFAULT '',
+  push_url    VARCHAR(255) NOT NULL DEFAULT '',
+  push_result VARCHAR(255) NOT NULL DEFAULT '',
   brand       VARCHAR(80)  NOT NULL DEFAULT '',
   version     VARCHAR(20)  NOT NULL DEFAULT '',
   mode        VARCHAR(20)  NOT NULL DEFAULT '',

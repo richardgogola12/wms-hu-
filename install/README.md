@@ -1,6 +1,14 @@
 # Inštalácia a aktualizácia
 
-## Jeden súbor
+## Webový inštalátor (odporúčané)
+
+1. Nahrajte súbory na hosting a vytvorte **prázdnu** databázu.
+2. Otvorte `https://vas-server/wms/install.php`.
+3. Zadajte prístup k databáze, prvú spoločnosť, správcu, názov a logo,
+   prípadne licenčný kód. Inštalátor sám spustí `install/wms.sql`
+   a zapíše `config.php`.
+
+## Ručne – jeden súbor
 
 ```
 mysql -u root -p NAZOV_DATABAZY < install/wms.sql
@@ -34,9 +42,10 @@ Keby hosting nedovolil zakladať procedúry (`CREATE ROUTINE`), ozvite sa
 
 ## Prečo nie migrácie
 
-Súbory `migrate_0NN_*.sql` sú história. Zostávajú v repozitári kvôli
-dohľadaniu, čo kedy pribudlo, ale spúšťať ich netreba – `wms.sql` ich
-obsah pokrýva celý.
+V priečinku `install/` je **jediný SQL súbor – `wms.sql`**. Staré
+migrácie `migrate_0NN_*.sql` a zdrojová schéma sú len v repozitári
+v `tools/sql/` (pre vývoj); spúšťať ich netreba – `wms.sql` ich obsah
+pokrýva celý.
 
 Mali jednu nepríjemnú vlastnosť: `schema.sql` sa písal ručne vedľa nich
 a časom sa rozišli. Dvanásť cudzích kľúčov a indexov existovalo len
@@ -46,7 +55,7 @@ nedala zopakovať.
 
 ## Ako vzniká wms.sql
 
-Generuje ho `tools/build_sql.py` z `install/schema.sql`, ktorý je
+Generuje ho `tools/build_sql.py` z `tools/sql/schema.sql`, ktorý je
 jediným zdrojom pravdy. **Nikdy ho neupravujte ručne** – pri najbližšom
 generovaní by sa zmena stratila.
 

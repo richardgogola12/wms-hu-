@@ -141,7 +141,7 @@ function smoke_rm(string $dir): void
 
 /** Náhradná trieda DB – nikdy sa nedostane do prevádzky */
 /**
- * Stĺpce tabuliek zo `install/schema.sql`.
+ * Stĺpce tabuliek zo `tools/sql/schema.sql`.
  *
  * Náhradná databáza ich potrebuje, aby vedela rozbaliť `SELECT t.*` na
  * skutočné stĺpce tabuľky. Bez toho by v prísnom režime každý taký dotaz
@@ -150,7 +150,7 @@ function smoke_rm(string $dir): void
  */
 function smoke_schema_columns(): array
 {
-    $sql = (string)@file_get_contents(__DIR__ . '/../install/schema.sql');
+    $sql = (string)@file_get_contents(__DIR__ . '/sql/schema.sql');
     $out = [];
     if (preg_match_all('/CREATE TABLE `(\w+)`\s*\((.*?)\n\)\s*ENGINE/s', $sql, $m, PREG_SET_ORDER)) {
         foreach ($m as $t) {
@@ -192,7 +192,7 @@ final class DB
     public static function insert(string $t, array $d): int { return 1; }
     public static function update(string $t, array $d, string $w, array $wp = []): int { return 1; }
 
-    /** Stĺpce tabuliek podľa install/schema.sql (vkladá sa pri generovaní). */
+    /** Stĺpce tabuliek podľa tools/sql/schema.sql (vkladá sa pri generovaní). */
     private static function schemaCols(): array
     {
         static $c = null;

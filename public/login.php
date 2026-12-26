@@ -16,18 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (Auth::attempt($login, $pass)) {
         redirect(url('dashboard'));
     } else {
-        if (Auth::ipBlocked()) {
-            $error = 'Z tejto siete prišlo priveľa neúspešných pokusov. '
-                . 'Skúste znova o ' . Auth::IP_WINDOW_MIN . ' minút.';
-        } else {
-        $lock = Auth::lockedUntil($login);
-        if ($lock !== null) {
-            $error = 'Účet je dočasne zablokovaný po opakovaných neúspešných pokusoch. '
-                . 'Skúste znova po ' . h(date('H:i', (int)strtotime($lock))) . '.';
-        } else {
-            $error = 'Nesprávne prihlasovacie údaje alebo je účet zablokovaný.';
-        }
-        }
+        $error = Auth::$failReason ?: 'Nesprávne prihlasovacie údaje.';
         usleep(400000);
     }
 }

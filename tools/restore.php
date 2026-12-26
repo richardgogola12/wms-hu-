@@ -188,7 +188,7 @@ if (in_array('--verify', $flags, true) || $flags === []) {
     }
 
     /* Porovnanie so schémou: tabuľky, ktoré má aplikácia, musia v zálohe byť. */
-    $schema = __DIR__ . '/../install/schema.sql';
+    $schema = __DIR__ . '/sql/schema.sql';
     if (is_file($schema)) {
         $want = [];
         preg_match_all('/CREATE TABLE `(\w+)`/', (string)file_get_contents($schema), $m);

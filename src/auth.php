@@ -118,9 +118,14 @@ final class Auth
         return null;
     }
 
+    /** Prečo posledné prihlásenie zlyhalo – presný text pre používateľa. */
+    public static string $failReason = '';
+
     public static function attempt(string $login, string $password): bool
     {
+        self::$failReason = '';
         if (self::ipBlocked()) {
+            self::$failReason = 'Z tejto siete prišlo priveľa neúspešných pokusov. Skúste to znova o ' . self::IP_WINDOW_MIN . ' minút.';
             self::logAttempt($login, false);
             Audit::log('USER', 0, 'IP_BLOCKED',
                        'Prihlasovanie z tejto adresy je dočasne zablokované');
@@ -134,12 +139,15 @@ final class Auth
 
         /* dočasné zablokovanie po opakovaných neúspešných pokusoch */
         if ($u && $u['locked_until'] && strtotime((string)$u['locked_until']) > time()) {
+            self::$failReason = 'Účet je dočasne zablokovaný po opakovaných neúspešných pokusoch – skúste znova po '
+                . date('H:i', (int)strtotime((string)$u['locked_until'])) . '.';
             Audit::log('USER', (int)$u['id'], 'LOGIN_BLOCKED',
                        'Pokus o prihlásenie počas blokovania účtu', null, (int)$u['id'], (string)$u['username']);
             return false;
         }
 
         if (!$u || !password_verify($password, (string)$u['password_hash'])) {
+            self::$failReason = 'Nesprávne prihlasovacie meno alebo heslo.';
             self::logAttempt($login, false);
             if ($u) {
                 $fails = (int)$u['failed_logins'] + 1;
@@ -160,7 +168,15 @@ final class Auth
             return false;
         }
         if ((int)$u['is_active'] !== 1) {
+            self::$failReason = 'Účet je deaktivovaný. Obráťte sa na správcu.';
             self::logAttempt($login, false);
+            return false;
+        }
+        /* limit používateľov z licencie */
+        if (($licErr = License::userAllowed((int)$u['id'])) !== '') {
+            self::$failReason = $licErr;
+            Audit::log('USER', (int)$u['id'], 'LOGIN_LICENSE', 'Prihlásenie odmietnuté – limit licencie', null,
+                       (int)$u['id'], (string)$u['username']);
             return false;
         }
         self::logAttempt($login, true);
@@ -441,16 +457,25 @@ final class Auth
         }
         /* Zablokovaný účet alebo zmenené heslo (napr. ho správca resetoval)
            ukončí aj už otvorené prihlásenia – nie až po vypršaní relácie. */
-        $acc = DB::one('SELECT is_active, password_hash FROM users WHERE id = :u', ['u' => self::id()]);
-        if (!$acc || (int)$acc['is_active'] !== 1
-            || (isset($_SESSION['pw_sig']) && $_SESSION['pw_sig'] !== self::sigOf((string)$acc['password_hash']))) {
+        $acc = DB::one('SELECT is_active, is_superadmin, password_hash FROM users WHERE id = :u', ['u' => self::id()]);
+        $why = '';
+        if (!$acc || (int)$acc['is_active'] !== 1) {
+            $why = 'Boli ste odhlásený – správca váš účet deaktivoval.';
+        } elseif (isset($_SESSION['pw_sig']) && $_SESSION['pw_sig'] !== self::sigOf((string)$acc['password_hash'])) {
+            $why = 'Boli ste odhlásený – heslo k účtu sa zmenilo.';
+        } elseif (($licErr = License::userAllowed(self::id())) !== '') {
+            $why = 'Boli ste odhlásený. ' . $licErr;
+        }
+        if ($why !== '') {
             self::logout();
             if (session_status() !== PHP_SESSION_ACTIVE) {
                 session_start();
             }
-            flash('warning', 'Boli ste odhlásený – účet bol zablokovaný alebo sa zmenilo heslo.');
+            flash('warning', $why);
             redirect('login.php');   /* relatívne – platí pre kanceláriu aj terminál */
         }
+        /* odobratý príznak správcu systému platí hneď */
+        $_SESSION['is_superadmin'] = (int)$acc['is_superadmin'] === 1 ? 1 : 0;
         /* Toto zariadenie mohol používateľ odhlásiť z iného (Profil →
            Prihlásené zariadenia). */
         if (!Sessions::check(self::id())) {
@@ -464,9 +489,10 @@ final class Auth
             return;
         }
         $row = DB::one(
-            'SELECT uc.role_id, r.perms_version
+            'SELECT uc.role_id, r.perms_version, r.code AS role_code, r.name AS role_name
              FROM user_companies uc
              JOIN roles r ON r.id = uc.role_id
+             JOIN companies c ON c.id = uc.company_id AND c.is_active = 1
              WHERE uc.user_id = :u AND uc.company_id = :c',
             ['u' => self::id(), 'c' => self::companyId()]
         );
@@ -475,10 +501,12 @@ final class Auth
             unset($_SESSION['company_id'], $_SESSION['perms']);
             return;
         }
+        /* Práva sa načítajú pri každej požiadavke – zmena roly, práv roly
+           alebo priradenia platí hneď, aj keď by ju niečo obišlo bez
+           zvýšenia perms_version. Je to jeden malý dotaz. */
         $sig = (int)$row['role_id'] . ':' . (int)$row['perms_version'];
-        if (($_SESSION['perms_sig'] ?? '') === $sig) {
-            return;
-        }
+        $_SESSION['role_code'] = (string)($row['role_code'] ?? ($_SESSION['role_code'] ?? ''));
+        $_SESSION['role_name'] = (string)($row['role_name'] ?? ($_SESSION['role_name'] ?? ''));
         $_SESSION['perms'] = array_map(
             static fn($p) => (string)$p['code'],
             DB::all('SELECT p.code FROM role_permissions rp
@@ -486,8 +514,10 @@ final class Auth
                      WHERE rp.role_id = :r', ['r' => (int)$row['role_id']])
         );
         $_SESSION['role_id']   = (int)$row['role_id'];
-        $_SESSION['perms_sig'] = $sig;
-        self::clearWarehouseCache();
+        if (($_SESSION['perms_sig'] ?? '') !== $sig) {
+            $_SESSION['perms_sig'] = $sig;
+            self::clearWarehouseCache();
+        }
     }
 
     /** Odtlačok hesla do relácie – zmena hesla ukončí ostatné prihlásenia. */
@@ -548,9 +578,31 @@ final class Auth
     {
         if (!self::can($perm)) {
             http_response_code(403);
+            $PAGE_TITLE = 'Prístup zamietnutý';
+            if (class_exists('License', false) && !License::permAllowed($perm)) {
+                $DENY_REASON = License::denyReason(License::moduleOfPerm($perm));
+            } else {
+                $DENY_PERM = $perm;
+            }
+            if (($_GET['p'] ?? '') === 'api' || headers_sent()) {
+                if (!headers_sent()) {
+                    header('Content-Type: application/json; charset=utf-8');
+                }
+                echo json_encode(['ok' => false, 'error' => $DENY_REASON ?? ('Vaša rola nemá právo ' . $perm . '.')],
+                                 JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            include __DIR__ . '/../views/header.php';
             include __DIR__ . '/../views/403.php';
+            include __DIR__ . '/../views/footer.php';
             exit;
         }
+    }
+
+    /** Kód práva pre typ dokladu a akciu (doc.in.view …). */
+    public static function docPerm(string $docType, string $action): string
+    {
+        return 'doc.' . doc_type_dir($docType) . '.' . $action;
     }
 
     /** Práva podľa typu dokladu: PR/VY/PP + akcia view|edit|post|cancel */

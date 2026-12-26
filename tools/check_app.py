@@ -133,7 +133,7 @@ if not (scan_pages - known):
     print('   OK   všetky surl() odkazy smerujú na existujúce routy')
 
 # --------------------------------------------------- 2. práva
-schema = read('install/schema.sql')
+schema = read('tools/sql/schema.sql')
 schema_perms = set(re.findall(r"^\('([\w.]+)','[^']*','[^']*'\)", schema, re.M))
 schema_perms |= set(re.findall(r"\('([\w.]+)','[^']+','(?:Systém|Číselníky|Doklady|Sklad|Inventúra|Prehľady|Správa)'\)", schema))
 

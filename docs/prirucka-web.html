@@ -284,7 +284,7 @@
 <li>vytvorí všetky tabuľky (<code>install/wms.sql</code>),</li>
 <li>založí spoločnosť a účet <strong>správcu systému</strong> (s príznakom <code>is_superadmin</code>),</li>
 <li>nastaví <strong>názov a logo systému</strong> (kapitola 21.11),</li>
-<li>prijme <strong>licenčný kód</strong> – bez neho beží systém 30 dní v skúšobnom režime so všetkými modulmi.</li>
+<li>prijme <strong>licenčný kód</strong> – bez neho beží systém 5 dní v skúšobnom režime so všetkými modulmi.</li>
 </ol>
 <p>Keď je hotovo, inštalácia sa natrvalo vypne (<code>storage/install.lock</code>) – nedá sa ňou nič prepísať.</p>
 <p><strong>Ručne (bez sprievodcu).</strong> Spustite v pripravenej databáze</p>
@@ -2235,18 +2235,66 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <p>Licenčný kód vydáva predajca (licenčný portál) a je v PDF potvrdení o predaji licencie. Vložte celý kód do poľa <em>Zadať licenčný kód</em> a zvoľte <em>Aktivovať licenciu</em>. Kód je digitálne podpísaný – systém ho overí <strong>bez internetu</strong> a zmeniť v ňom čokoľvek sa nedá.</p>
 <p>Licencia obsahuje: číslo, zákazníka, moduly, <strong>limity</strong> (aktívni používatelia, skenery, aktívne sklady, spoločnosti), <strong>platnosť</strong> (dátum alebo trvalá) a prípadne <strong>doménu</strong>, na ktorej smie systém bežať.</p>
 <ul>
-<li><strong>Limity</strong> sa strážia pri pridávaní: nový používateľ, odblokovanie používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť, registrácia nového skenera. Keď je limit plný, systém to povie a nič nepridá. Existujúci používatelia pracujú ďalej.</li>
-<li><strong>Skúšobný režim:</strong> bez licencie beží systém 30 dní so všetkými modulmi (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).</li>
+<li><strong>Limity</strong> sa strážia pri pridávaní: nový používateľ, odblokovanie používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť, registrácia nového skenera. Keď je limit plný, systém to povie a nič nepridá.</li>
+<li><strong>Prekročený limit</strong> (napr. licenciu predajca znížil): prihlásiť sa môže len toľko ľudí, koľko licencia dovoľuje – správcovia systému vždy, ostatní v poradí, ako boli založení; ostatní dostanú presnú správu „Váš účet je nad limit licencie”. Rovnako skenery: pracuje len toľko zaregistrovaných zariadení, koľko dovoľuje licencia. Správca vidí prekročenie v žltom pruhu a na stránke licencie.</li>
+<li><strong>Moduly a roly spolupracujú:</strong> právo z modulu, ktorý licencia nemá, nedovolí nič nikomu (ani správcovi). V <em>Rolách</em> je pri ňom značka <em>nie je v licencii</em>. Položky menu takého modulu sa skryjú a pri priamom otvorení stránky sa ukáže „Nie je v licencii” – na rozdiel od „Vaša rola nemá právo …“, keď chýba právo roly.</li>
+<li><strong>Skúšobný režim:</strong> bez licencie beží systém 5 dní so všetkými modulmi (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).</li>
 <li><strong>Koniec platnosti:</strong> 30 dní vopred upozornenie, po skončení ešte <strong>14 dní lehota</strong> s upozornením, potom sa systém zastaví na stránke licencie (ostatní používatelia uvidia „Licencia systému neplatí”). Skener sa zastaví tiež.</li>
 <li><strong>ID inštalácie</strong> (na stránke licencie) pošlite predajcovi pri objednávke – podľa neho vie, ktorá inštalácia je vaša.</li>
 </ul>
 <h3 id="online-hlásenie">Online hlásenie</h3>
-<p>Ak má server prístup na internet, raz denne sa nahlási licenčnému portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú odpoveď:</p>
+<p>Ak má server prístup na internet, každú hodinu sa nahlási licenčnému portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú odpoveď:</p>
 <ul>
-<li><strong>obnovená alebo rozšírená licencia</strong> sa nainštaluje sama,</li>
+<li><strong>zmenená, obnovená alebo rozšírená licencia</strong> sa nainštaluje sama,</li>
 <li><strong>zrušená licencia</strong> (napr. neuhradená) – systém ukáže upozornenie a po 7 dňoch sa zastaví.</li>
 </ul>
+<p><strong>Okamžitá zmena:</strong> keď predajca licenciu v portáli zmení alebo zruší, portál ju pošle na server hneď (adresa <code>…/license_push.php</code>, ktorú server portálu oznámil pri hlásení). Správa je podpísaná kľúčom predajcu, platí len pre túto inštaláciu a len 10 minút – podvrhnutú server odmietne. Ak server nie je z internetu dostupný (beží len v sklade), zmena príde pri najbližšom hodinovom hlásení.</p>
 <p>Bez internetu sa nič nedeje – licencia platí ďalej podľa kódu. Ručne sa dá nahlásiť tlačidlom <em>Nahlásiť sa portálu teraz</em>.</p>
+<h3 id="keď-skener-nepustí-presné-hlásenie">Keď skener nepustí – presné hlásenie</h3>
+<p>Skener (aplikácia aj prehliadač) vždy povie jeden konkrétny dôvod, v poradí, v akom ho treba riešiť:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Nadpis</th>
+<th>Čo robiť</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Licencia systému neplatí</td>
+<td>vypršala, zrušená, iná doména – správca licencie</td>
+</tr>
+<tr class="even">
+<td>Licencia neobsahuje skener</td>
+<td>dokúpiť modul Skener</td>
+</tr>
+<tr class="odd">
+<td>Nemáte pridelený sklad</td>
+<td>Používatelia → Sklady</td>
+</tr>
+<tr class="even">
+<td>Zariadenie je zablokované</td>
+<td>Sklad → Skenery – odblokovať</td>
+</tr>
+<tr class="odd">
+<td>Sklad má obsadené všetky skenery</td>
+<td>limit skladu – uvoľniť alebo zvýšiť</td>
+</tr>
+<tr class="even">
+<td>Limit skenerov v licencii</td>
+<td>odstrániť staré zariadenia alebo rozšíriť licenciu</td>
+</tr>
+<tr class="odd">
+<td>Žiadna povolená činnosť</td>
+<td>povie, či chýba nastavenie skenera používateľa alebo právo roly (s názvom práva)</td>
+</tr>
+</tbody>
+</table>
+<p>Práva sa overujú pri <strong>každej</strong> požiadavke – na webe, v skeneri v prehliadači aj v aplikácii. Zmena roly, práv, deaktivácia účtu či odobratie správcu platí okamžite, nie až po odhlásení.</p>
 <h3 id="názov-a-logo">Názov a logo</h3>
 <p>V paneli <em>Názov a logo systému</em> nastavíte <strong>názov</strong> (predvolene „WMS”) a <strong>logo</strong> (PNG, JPG, WEBP alebo SVG do 300 kB, najlepšie štvorcové). Ukazujú sa v hlavičke, na prihlásení, v záložke prehliadača, na tlačových dokladoch, v skeneri v prehliadači aj v aplikácii pre Android (tá si ich stiahne zo servera). Nastavujú sa aj pri inštalácii. Sú v databáze, takže ich aktualizácia neprepíše a sú v zálohe.</p>
 

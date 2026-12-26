@@ -2,7 +2,7 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   /* len z príkazového riadka */
 /**
- * Porovná živú databázu so súborom install/schema.sql a dorovná rozdiel.
+ * Porovná živú databázu so súborom tools/sql/schema.sql a dorovná rozdiel.
  *
  * Načo to je: migrácia v MySQL je jeden veľký ALTER. Keď v ňom čo i len
  * jeden stĺpec už existuje, zlyhá celý príkaz a ostatné stĺpce sa
@@ -24,10 +24,10 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }   /* len z príkazov�
 require __DIR__ . '/../src/bootstrap.php';
 
 $apply = in_array('--apply', $argv, true);
-$schemaFile = __DIR__ . '/../install/schema.sql';
+$schemaFile = __DIR__ . '/sql/schema.sql';
 
 if (!is_file($schemaFile)) {
-    fwrite(STDERR, "Nenašiel som install/schema.sql\n");
+    fwrite(STDERR, "Nenašiel som tools/sql/schema.sql\n");
     exit(2);
 }
 

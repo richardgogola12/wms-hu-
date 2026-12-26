@@ -88,18 +88,27 @@ public class MenuActivity extends BaseActivity {
             prefs.manual(rts == null || rts.optBoolean("MAN", true));
             Brand.apply(prefs, r);
             setTitles(prefs.brandName(), r.optString("name") + (wh.isEmpty() ? "" : " · sklad " + wh));
+            JSONObject pr = r.optJSONObject("problem");
             String dev = r.optString("device_error", "");
-            if (!dev.isEmpty()) {
+            if (pr != null) {
+                String key = pr.optString("code") + pr.optString("text");
+                msgErr(pr.optString("title") + ": " + pr.optString("text"));
+                if (!key.equals(lastProblem)) {
+                    lastProblem = key;
+                    new Sheet(this).title(pr.optString("title")).text(pr.optString("text")).primary("Rozumiem", null).show();
+                }
+            } else if (!dev.isEmpty()) {
                 msgErr(dev);
-            } else if (!r.optBoolean("any_right")) {
-                msgErr("Váš účet nemá v skeneri povolenú žiadnu činnosť. Požiadajte správcu "
-                        + "(Používatelia → Skener).");
             } else {
+                lastProblem = "";
                 msgClear();
             }
-            build(dev.isEmpty() ? r : null);
+            build(pr == null && dev.isEmpty() ? r : null);
         });
     }
+
+    /** Naposledy ukázaný problém – aby sa okno neotváralo pri každom návrate do menu. */
+    private String lastProblem = "";
 
     private void build(JSONObject me) {
         grid.removeAllViews();

@@ -238,7 +238,9 @@ final class Sheet {
     Sheet primary(String label, Runnable r) {
         return primary(label, Ui.INK, s -> {
             s.close();
-            r.run();
+            if (r != null) {
+                r.run();
+            }
         });
     }
 

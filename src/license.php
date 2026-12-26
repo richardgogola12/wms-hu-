@@ -21,13 +21,13 @@ require_once __DIR__ . '/license_key.php';
  *   srv       adresa licenčného portálu na online hlásenie (nepovinné)
  *   issued    dátum vydania
  *
- * Bez licencie beží inštalácia 30 dní v skúšobnom režime so všetkými
+ * Bez licencie beží inštalácia 5 dní v skúšobnom režime so všetkými
  * modulmi. Po skončení platnosti je ešte 14 dní lehota s upozornením,
  * potom sa systém zastaví na stránke licencie.
  */
 final class License
 {
-    public const TRIAL_DAYS = 30;
+    public const TRIAL_DAYS = 5;
     public const GRACE_DAYS = 14;
 
     /** Moduly systému: kľúč => [názov, popis]. CORE je vždy. */
@@ -49,6 +49,10 @@ final class License
     private const TRIAL_LIMITS = ['users' => 5, 'scanners' => 3, 'warehouses' => 2, 'companies' => 1];
 
     private static ?array $cur = null;
+
+    /** Ako často sa inštalácia sama ozve portálu (zmenu licencie portál
+        navyše pošle hneď – pozri public/license_push.php). */
+    public const CHECKIN_EVERY = 3600;
 
     /* ============================ MODULY A PRÁVA ============================ */
 
@@ -89,6 +93,42 @@ final class License
     public static function permAllowed(string $perm): bool
     {
         return self::has(self::moduleOfPerm($perm));
+    }
+
+    /** Stránky, ktoré patria modulu, hoci sa otvárajú bežným právom. */
+    public const PAGE_MODULES = [
+        'blocked' => 'QUALITY', 'serials_item' => 'QUALITY', 'serials' => 'QUALITY', 'claims' => 'QUALITY',
+        'claim_view' => 'QUALITY', 'kits' => 'KITS', 'orders' => 'PURCHASE', 'order_form' => 'PURCHASE',
+        'order_view' => 'PURCHASE', 'order_print' => 'PURCHASE', 'sales' => 'SALES', 'sales_form' => 'SALES',
+        'sales_view' => 'SALES', 'sales_print' => 'SALES', 'waves' => 'EXPEDITION', 'wave_print' => 'EXPEDITION',
+        'pallets' => 'EXPEDITION', 'pallet_label' => 'EXPEDITION', 'shipments' => 'EXPEDITION',
+        'shipment_view' => 'EXPEDITION', 'shipment_print' => 'EXPEDITION', 'carriers' => 'EXPEDITION',
+        'inventory' => 'INVENTORY', 'inventory_form' => 'INVENTORY', 'pricelevels' => 'PRICING',
+        'currencies' => 'PRICING', 'reports' => 'REPORTS', 'accounting' => 'ACCOUNTING',
+    ];
+
+    public static function moduleName(string $module): string
+    {
+        return self::MODULES[$module][0] ?? $module;
+    }
+
+    /** Smie sa stránka otvoriť podľa licencie? */
+    public static function pageAllowed(string $page): bool
+    {
+        return self::has(self::PAGE_MODULES[$page] ?? 'CORE');
+    }
+
+    /** Prečo licencia nepustí: text pre používateľa (prázdny = pustí). */
+    public static function denyReason(string $module): string
+    {
+        if (self::blocked()) {
+            return 'Licencia systému neplatí: ' . self::current()['warn'];
+        }
+        if (!self::has($module)) {
+            return 'Táto funkcia patrí do modulu „' . self::moduleName($module) . '“, ktorý licencia systému neobsahuje. '
+                 . 'Modul sa dá dokúpiť u predajcu.';
+        }
+        return '';
     }
 
     /** Funkcia skenera (PR/VY/PP/KO/INV/MAN) → potrebné moduly. */
@@ -315,6 +355,77 @@ final class License
              . 'Rozšírte licenciu alebo niektoré deaktivujte.';
     }
 
+    /**
+     * Smie sa tento používateľ prihlásiť? Keď je aktívnych viac ľudí, než
+     * licencia dovoľuje (napr. licenciu znížili), pustí sa len toľko, koľko
+     * dovoľuje – správcovia systému prví, potom podľa poradia založenia.
+     * Vracia prázdny reťazec, keď áno, inak presný dôvod.
+     */
+    public static function userAllowed(int $userId): string
+    {
+        $lim = (int)(self::current()['limits']['users'] ?? 0);
+        if ($lim <= 0 || $userId <= 0) {
+            return '';
+        }
+        try {
+            $u = DB::one('SELECT is_superadmin FROM users WHERE id = :u', ['u' => $userId]);
+            if (!$u || (int)$u['is_superadmin'] === 1) {
+                return '';
+            }
+            $before = (int)DB::val('SELECT COUNT(*) FROM users WHERE is_active = 1 AND id <> :u
+                                     AND (is_superadmin = 1 OR id < :u2)', ['u' => $userId, 'u2' => $userId], 0);
+        } catch (Throwable) {
+            return '';
+        }
+        if ($before < $lim) {
+            return '';
+        }
+        $used = self::usage()['users'];
+        return 'Licencia dovoľuje ' . $lim . ' aktívnych používateľov, v systéme ich je ' . $used . '. '
+             . 'Váš účet je nad limit licencie. Správca musí niektorý účet deaktivovať (Správa systému → Používatelia) '
+             . 'alebo rozšíriť licenciu.';
+    }
+
+    /**
+     * Smie toto zaregistrované zariadenie skenovať? Rovnako ako pri
+     * používateľoch: nad limit licencie sa pustí len prvých N zariadení.
+     */
+    public static function deviceAllowed(int $deviceId): string
+    {
+        $lim = (int)(self::current()['limits']['scanners'] ?? 0);
+        if ($lim <= 0 || $deviceId <= 0) {
+            return '';
+        }
+        try {
+            $before = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE is_blocked = 0 AND id < :i', ['i' => $deviceId], 0);
+        } catch (Throwable) {
+            return '';
+        }
+        if ($before < $lim) {
+            return '';
+        }
+        return 'Licencia dovoľuje ' . $lim . ' skenerov (zariadení), zaregistrovaných je ' . self::usage()['scanners'] . '. '
+             . 'Toto zariadenie je nad limit licencie. Správca môže v Sklad → Skenery staré zariadenie odstrániť '
+             . 'alebo zablokovať, alebo rozšíriť licenciu.';
+    }
+
+    /** Prekročené limity (napr. po znížení licencie) – pre správcu. */
+    public static function overLimits(): array
+    {
+        $c = self::current();
+        $u = self::usage();
+        $names = ['users' => 'aktívnych používateľov', 'scanners' => 'skenerov', 'warehouses' => 'aktívnych skladov',
+                  'companies' => 'spoločností'];
+        $out = [];
+        foreach ($names as $k => $n) {
+            $lim = (int)($c['limits'][$k] ?? 0);
+            if ($lim > 0 && ($u[$k] ?? 0) > $lim) {
+                $out[$k] = 'Licencia dovoľuje ' . $lim . ' ' . $n . ', je ich ' . $u[$k] . '.';
+            }
+        }
+        return $out;
+    }
+
     /* ============================ ONLINE HLÁSENIE ============================ */
 
     /**
@@ -332,7 +443,7 @@ final class License
             return ['ok' => false, 'message' => 'Licenčný portál nie je nastavený.'];
         }
         $last = SysConf::get('license.last_checkin');
-        if (!$force && $last !== '' && strtotime($last) > time() - 86400) {
+        if (!$force && $last !== '' && strtotime($last) > time() - self::CHECKIN_EVERY) {
             return ['ok' => true, 'message' => 'Hlásenie prebehlo ' . $last . '.'];
         }
         try {
@@ -344,6 +455,7 @@ final class License
             'lic' => $c['lic'], 'install' => SysConf::installId(), 'host' => self::host(),
             'version' => app_version(), 'brand' => app_name(), 'usage' => self::usage(),
             'modules' => $c['modules'], 'mode' => $c['mode'], 'php' => PHP_VERSION,
+            'push' => self::pushUrl(),
         ], JSON_UNESCAPED_UNICODE);
         $ch = curl_init(rtrim($srv, '/') . '/api/checkin.php');
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true,
@@ -367,10 +479,23 @@ final class License
         if (($d['install'] ?? '') !== SysConf::installId() || abs(time() - (int)($d['ts'] ?? 0)) > 3600) {
             return ['ok' => false, 'message' => 'Odpoveď licenčného portálu nepatrí tejto inštalácii.'];
         }
+        $status = self::applyRemote($d);
+        self::forget();
+        return ['ok' => true, 'message' => 'Hlásenie prebehlo, stav: ' . $status . '.'];
+    }
+
+    /**
+     * Prevezme stav licencie z portálu (odpoveď na hlásenie alebo okamžité
+     * oznámenie po zmene licencie). Údaje musia byť už overené podpisom.
+     * Vracia stav (active / revoked / unknown).
+     */
+    public static function applyRemote(array $d): string
+    {
         $status = (string)($d['status'] ?? 'active');
         if ($status === 'revoked') {
             if (SysConf::get('license.remote_status') !== 'revoked') {
                 SysConf::set('license.revoked_at', date('Y-m-d'));
+                Audit::log('SYSTEM', 0, 'LICENSE', 'Predajca licenciu zrušil: ' . (string)($d['message'] ?? ''));
             }
             SysConf::set('license.remote_status', 'revoked');
         } else {
@@ -378,16 +503,37 @@ final class License
             SysConf::set('license.revoked_at', null);
         }
         SysConf::set('license.remote_msg', mb_substr((string)($d['message'] ?? ''), 0, 300));
-        /* obnovená / rozšírená licencia príde sama */
-        if (!empty($d['code']) && (string)$d['code'] !== SysConf::get('license.code')) {
-            $new = self::decode((string)$d['code']);
-            if ($new['ok']) {
-                SysConf::set('license.code', preg_replace('/\s+/', '', (string)$d['code']));
-                Audit::log('SYSTEM', 0, 'LICENSE', 'Licencia obnovená z portálu: ' . $new['data']['lic']);
+        /* zmenená / obnovená / rozšírená licencia príde sama */
+        $code = preg_replace('/\s+/', '', (string)($d['code'] ?? '')) ?? '';
+        if ($code !== '' && $code !== SysConf::get('license.code')) {
+            $new = self::decode($code);
+            $dom = strtolower(trim((string)($new['data']['domain'] ?? '')));
+            if ($new['ok'] && ($dom === '' || self::domainMatches($dom))) {
+                $old = self::current();
+                SysConf::set('license.code', $code);
+                self::forget();
+                Audit::log('SYSTEM', 0, 'LICENSE', 'Licencia zmenená z portálu: ' . $new['data']['lic']
+                    . ' (moduly ' . implode(', ', (array)($new['data']['mod'] ?? [])) . ')'
+                    . ($old['lic'] !== '' && $old['lic'] !== $new['data']['lic'] ? ', predtým ' . $old['lic'] : ''));
             }
         }
         self::forget();
-        return ['ok' => true, 'message' => 'Hlásenie prebehlo, stav: ' . $status . '.'];
+        return $status;
+    }
+
+    /** Adresa, na ktorú portál pošle zmenu licencie hneď (bez čakania na hlásenie). */
+    public static function pushUrl(): string
+    {
+        try {
+            $base = PasswordReset::baseUrl();
+        } catch (Throwable) {
+            return '';
+        }
+        /* volá sa z public/index.php alebo public/install.php – obe ležia vedľa license_push.php */
+        $base = preg_replace('#/(scan|api)$#', '', rtrim($base, '/')) ?? $base;
+        /* koreňový .htaccess prepisuje /wms/x na /wms/public/x – adresa bez „/public“ funguje vždy */
+        $base = preg_replace('#/public$#', '', $base) ?? $base;
+        return $base . '/license_push.php';
     }
 
     /* ============================ POMOCNÉ ============================ */
@@ -401,7 +547,7 @@ final class License
         return preg_replace('/:\d+$/', '', $h) ?? $h;
     }
 
-    private static function domainMatches(string $dom): bool
+    public static function domainMatches(string $dom): bool
     {
         $h = self::host();
         if ($h === '' || $h === 'localhost' || $h === '127.0.0.1' || PHP_SAPI === 'cli') {

@@ -4,7 +4,9 @@ require __DIR__ . '/../../src/bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-if (!Auth::check() || !Auth::can('product.view')) {
+/* práva, deaktivácia účtu a licencia sa overia pri každej požiadavke */
+Auth::refreshPermissions();
+if (!Auth::check() || License::blocked() || !Auth::can('product.view')) {
     http_response_code(403);
     echo json_encode(['error' => 'Nemáte oprávnenie.'], JSON_UNESCAPED_UNICODE);
     exit;

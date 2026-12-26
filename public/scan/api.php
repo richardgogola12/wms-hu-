@@ -73,10 +73,11 @@ if ($a === 'login') {
     if (Auth::ipBlocked()) {
         api_err('Príliš veľa neúspešných pokusov z tejto siete. Skúste to neskôr.', 'auth');
     }
-    if ($login === '' || $pass === '' || !Auth::attempt($login, $pass)) {
-        $until = Auth::lockedUntil($login);
-        api_err($until ? 'Účet je dočasne zablokovaný do ' . fmt_datetime($until) . '.'
-                       : 'Nesprávne meno alebo heslo.', 'auth');
+    if ($login === '' || $pass === '') {
+        api_err('Zadajte meno a heslo.', 'auth');
+    }
+    if (!Auth::attempt($login, $pass)) {
+        api_err(Auth::$failReason ?: 'Nesprávne meno alebo heslo.', 'auth');
     }
     if (empty($_SESSION['skey'])) {
         api_err('Prihlásenie sa nepodarilo uložiť.', 'server');
@@ -102,11 +103,21 @@ $token = preg_match('/^Bearer\s+([a-f0-9]{64})$/i', trim($hdr), $m) ? strtolower
 if ($token === '') {
     api_err('Prihláste sa.', 'auth', 401);
 }
-$sess = DB::one('SELECT s.id, s.user_id, s.revoked_at, s.last_seen_at, u.is_active, u.username, u.full_name
+$sess = DB::one('SELECT s.id, s.user_id, s.revoked_at, s.last_seen_at, u.is_active, u.is_superadmin, u.username, u.full_name
                    FROM user_sessions s JOIN users u ON u.id = s.user_id
                   WHERE s.key_hash = :k', ['k' => hash('sha256', $token)]);
-if (!$sess || $sess['revoked_at'] !== null || (int)$sess['is_active'] !== 1) {
+if (!$sess) {
     api_err('Prihlásenie skončilo – prihláste sa znova.', 'auth', 401);
+}
+if ((int)$sess['is_active'] !== 1) {
+    api_err('Správca váš účet deaktivoval. Obráťte sa na neho.', 'auth', 401);
+}
+if ($sess['revoked_at'] !== null) {
+    api_err('Toto zariadenie bolo odhlásené (z profilu alebo správcom, alebo sa zmenilo heslo). Prihláste sa znova.', 'auth', 401);
+}
+/* limit používateľov z licencie – platí pri každej požiadavke, nielen pri prihlásení */
+if (($licUser = License::userAllowed((int)$sess['user_id'])) !== '') {
+    api_err($licUser, 'auth', 401);
 }
 if (strtotime((string)$sess['last_seen_at']) < time() - 30 * 86400) {
     api_err('Prihlásenie vypršalo – prihláste sa znova.', 'auth', 401);
@@ -118,6 +129,7 @@ if (strtotime((string)$sess['last_seen_at']) < time() - 60) {
 $_SESSION['uid']       = (int)$sess['user_id'];
 $_SESSION['username']  = (string)$sess['username'];
 $_SESSION['full_name'] = (string)$sess['full_name'];
+$_SESSION['is_superadmin'] = (int)$sess['is_superadmin'] === 1 ? 1 : 0;   /* vždy podľa databázy */
 $_SESSION['skey']      = $token;
 $uid = Auth::id();
 
@@ -162,16 +174,36 @@ if ($whId) {
     scan_set_wh($whId);
 }
 
-/* licencia: bez modulu Skener (alebo s neplatnou licenciou) skener nefunguje */
+/* -------- čo bráni práci: vždy jeden presný dôvod, v poradí, v akom ho treba riešiť --------
+   licencia → modul Skener → sklad → zariadenie (zablokované / limit skladu / limit licencie) → práva */
+$problem = null;
 if (License::blocked()) {
-    api_err('Licencia systému neplatí: ' . License::current()['warn'] . ' Obráťte sa na správcu.', 'license');
-}
-if (!License::has('SCANNER') && !in_array($a, ['me', 'diag', 'report', 'brand'], true)) {
-    api_err('Licencia systému neobsahuje modul Skener. Obráťte sa na správcu.', 'license');
+    $problem = ['code' => 'license', 'title' => 'Licencia systému neplatí',
+                'text' => License::current()['warn'] . ' Obráťte sa na správcu systému.'];
+} elseif (!License::has('SCANNER')) {
+    $problem = ['code' => 'license_module', 'title' => 'Licencia neobsahuje skener', 'text' => License::denyReason('SCANNER')];
+} elseif (!$whId) {
+    $problem = ['code' => 'warehouse', 'title' => 'Nemáte pridelený sklad',
+                'text' => 'Váš účet nemá pridelený žiadny sklad. Správca ho pridelí v Správa systému → Používatelia → Sklady.'];
+} elseif (($admit = Scanners::admit($whId)) !== '') {
+    $titles = ['device_blocked' => 'Zariadenie je zablokované', 'wh_limit' => 'Sklad má obsadené všetky skenery',
+               'license_limit' => 'Limit skenerov v licencii'];
+    $problem = ['code' => Scanners::$admitCode ?: 'device', 'title' => $titles[Scanners::$admitCode] ?? 'Skener nemá prístup',
+                'text' => $admit];
 }
 $rights = [];
+$why = [];
 foreach (array_keys(Scanners::FUNCTIONS) as $fn) {
-    $rights[$fn] = Scanners::can($fn) && License::scannerFunctionAllowed($fn);
+    $why[$fn] = Scanners::why($fn);
+    $rights[$fn] = $why[$fn] === '';
+}
+$anyRight = (bool)array_filter($rights, static fn($v, $k) => $v && $k !== 'MAN', ARRAY_FILTER_USE_BOTH);
+if (!$problem && !$anyRight) {
+    $txt = array_values(array_unique(array_filter(array_diff_key($why, ['MAN' => 1]))));
+    $problem = ['code' => 'no_rights', 'title' => 'Žiadna povolená činnosť',
+                'text' => count($txt) === 1 ? $txt[0] : implode("\n", array_map(
+                    static fn($fn) => Scanners::FUNCTIONS[$fn][0] . ': ' . $why[$fn],
+                    array_keys(array_filter(array_diff_key($why, ['MAN' => 1])))))];
 }
 $invRunning = $whId > 0 && (int)DB::val(
     "SELECT COUNT(*) FROM inventories WHERE company_id = :c AND warehouse_id = :w AND status IN ('OPEN','COUNTING')",
@@ -179,7 +211,6 @@ $invRunning = $whId > 0 && (int)DB::val(
 
 /* ======================= KTO SOM, ČO SMIEM ======================= */
 if ($a === 'me') {
-    $admit = $whId ? Scanners::admit($whId) : 'Nemáte pridelený žiadny sklad.';
     api_out([
         'ok'          => true,
         'name'        => (string)$sess['full_name'],
@@ -189,9 +220,12 @@ if ($a === 'me') {
         'warehouses'  => array_map(static fn($w) => ['id' => (int)$w['id'], 'code' => (string)$w['code'],
                                                     'name' => (string)$w['name']], $whList),
         'rights'      => $rights,
-        'any_right'   => (bool)array_filter($rights, static fn($v, $k) => $v && $k !== 'MAN', ARRAY_FILTER_USE_BOTH),
+        'why'         => $why,
+        'any_right'   => $anyRight,
         'inv_running' => $invRunning,
-        'device_error'=> $admit,
+        /* staršie aplikácie ukazujú len device_error – dostanú tam ten istý presný dôvod */
+        'device_error'=> $problem ? $problem['title'] . ': ' . $problem['text'] : '',
+        'problem'     => $problem,
         'system'      => app_name() . ' ' . app_version(),
         'brand'       => api_brand(),
     ]);
@@ -242,17 +276,15 @@ if ($a === 'report') {
     api_out(['ok' => true, 'message' => 'Hlásenie odoslané správcovi (číslo ' . $id . ').']);
 }
 
-/* Odtiaľto ďalej treba sklad a povolené zariadenie. */
-if (!$whId) {
-    api_err('Nemáte pridelený žiadny sklad.', 'warehouse');
+/* Odtiaľto ďalej treba platnú licenciu, sklad a povolené zariadenie. */
+if ($problem && $problem['code'] !== 'no_rights') {
+    $legacy = ['license' => 'license', 'license_module' => 'license', 'warehouse' => 'warehouse'][$problem['code']] ?? 'device';
+    api_out(['ok' => false, 'code' => $legacy, 'reason' => $problem['code'], 'title' => $problem['title'],
+             'error' => $problem['text']]);
 }
-$admit = Scanners::admit($whId);
-if ($admit !== '') {
-    api_err($admit, 'device');
-}
-$need = static function (string $fn) use ($rights): void {
-    if (empty($rights[$fn])) {
-        api_err(Scanners::denyText($fn), 'right');
+$need = static function (string $fn) use ($why): void {
+    if ($why[$fn] !== '') {
+        api_out(['ok' => false, 'code' => 'right', 'reason' => 'right', 'title' => 'Nemáte povolenie', 'error' => $why[$fn]]);
     }
 };
 
