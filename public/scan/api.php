@@ -376,9 +376,19 @@ $taskOut = static function (array $doc) use ($cid, $whId, $canAdd): array {
                 $sql .= ' AND si.batch_no = :b';
                 $par['b'] = $batch;
             }
-            $sql .= ' GROUP BY si.location_id, l.code ORDER BY (exp IS NULL), exp, sid';
+            /* v ORDER BY priamo agregáty – MySQL alias súhrnnej funkcie vo výraze
+               odmieta („reference to group function") */
+            $sql .= ' GROUP BY si.location_id, l.code
+                      ORDER BY (MIN(si.expiry_date) IS NULL), MIN(si.expiry_date), MIN(si.id)';
             $avail[$k] = [];
-            foreach (DB::all($sql, $par) as $r) {
+            try {
+                $stockRows = DB::all($sql, $par);
+            } catch (Throwable $e) {
+                /* rozpis je pomôcka – keď zlyhá, doklad sa musí dať otvoriť aj tak */
+                error_log('[WMS] skener – rozpis výdaja: ' . $e->getMessage());   // bez zápisu do DB – môže bežať v transakcii
+                $stockRows = [];
+            }
+            foreach ($stockRows as $r) {
                 $avail[$k][(int)$r['location_id']] = ['loc' => (string)$r['code'], 'q' => (float)$r['q']];
             }
             /* už naskenované z regála na tomto doklade */
