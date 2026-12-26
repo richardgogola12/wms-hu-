@@ -312,6 +312,10 @@ switch ($act) {
     /* ---------------- merné jednotky karty ----------------
        Doklad sa po výbere tovaru pýta, v čom sa dá vydávať:
        v kusoch, v balení, na palety… aj s prepočtom na základnú MJ. */
+    /* ---------------- znamenie „stránka je otvorená" (drží miesto v licencii) ---------------- */
+    case 'ping':
+        $send(['ok' => true]);
+
     /* ---------------- hľadanie lokácie (výbery pri veľkých skladoch) ---------------- */
     case 'locsearch':
         $lwh = get_int('wh');

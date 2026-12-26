@@ -341,9 +341,9 @@ final class License
             }
         };
         return [
-            'users'      => $n('SELECT COUNT(*) FROM users WHERE is_active = 1'),
-            /* zariadenie (telefón, prehliadač) sa počíta raz, aj keď je zaregistrované na viacerých skladoch */
-            'scanners'   => $n('SELECT COUNT(DISTINCT device_uid) FROM scanner_devices WHERE is_blocked = 0'),
+            /* súčasne pracujúci ľudia (nie účty ani zariadenia) – pozri seatAllowed() */
+            'users'      => count(Sessions::liveUsers('PC')),
+            'scanners'   => count(Sessions::liveUsers('TERMINAL')),
             'warehouses' => $n('SELECT COUNT(*) FROM warehouses WHERE is_active = 1'),
             'companies'  => $n('SELECT COUNT(*) FROM companies'),
         ];
@@ -371,61 +371,45 @@ final class License
     }
 
     /**
-     * Smie sa tento používateľ prihlásiť? Keď je aktívnych viac ľudí, než
-     * licencia dovoľuje (napr. licenciu znížili), pustí sa len toľko, koľko
-     * dovoľuje – správcovia systému prví, potom podľa poradia založenia.
+     * Je pre používateľa voľné miesto v licencii?
+     *
+     * Limity „používatelia" a „skenery" sú SÚČASNÉ: ráta sa, koľko rôznych
+     * ľudí práve pracuje na počítači (PC) a koľko v skeneri (TERMINAL –
+     * aplikácia aj skener v prehliadači). Jeden človek na viacerých
+     * zariadeniach je jedno miesto. Zatvorený prehliadač či aplikácia miesto
+     * uvoľní do 3 minút. Správca systému sa prihlási vždy.
      * Vracia prázdny reťazec, keď áno, inak presný dôvod.
      */
-    public static function userAllowed(int $userId): string
+    public static function seatAllowed(int $userId, string $kind): string
     {
-        $lim = (int)(self::current()['limits']['users'] ?? 0);
+        $key = $kind === 'TERMINAL' ? 'scanners' : 'users';
+        $lim = (int)(self::current()['limits'][$key] ?? 0);
         if ($lim <= 0 || $userId <= 0) {
             return '';
         }
         try {
-            $u = DB::one('SELECT is_superadmin FROM users WHERE id = :u', ['u' => $userId]);
-            if (!$u || (int)$u['is_superadmin'] === 1) {
+            if ((int)DB::val('SELECT is_superadmin FROM users WHERE id = :u', ['u' => $userId], 0) === 1) {
                 return '';
             }
-            $before = (int)DB::val('SELECT COUNT(*) FROM users WHERE is_active = 1 AND id <> :u
-                                     AND (is_superadmin = 1 OR id < :u2)', ['u' => $userId, 'u2' => $userId], 0);
         } catch (Throwable) {
             return '';
         }
-        if ($before < $lim) {
+        $others = Sessions::liveUsers($kind, $userId);
+        if (count($others) < $lim) {
             return '';
         }
-        $used = self::usage()['users'];
-        return 'Licencia dovoľuje ' . $lim . ' aktívnych používateľov, v systéme ich je ' . $used . '. '
-             . 'Váš účet je nad limit licencie. Správca musí niektorý účet deaktivovať (Správa systému → Používatelia) '
-             . 'alebo rozšíriť licenciu.';
+        $names = implode(', ', array_slice($others, 0, 8)) . (count($others) > 8 ? ' …' : '');
+        return ($kind === 'TERMINAL'
+                ? 'Licencia dovoľuje ' . $lim . ' súčasne pracujúcich v skeneri a všetky miesta sú obsadené'
+                : 'Licencia dovoľuje ' . $lim . ' súčasne prihlásených používateľov a všetky miesta sú obsadené')
+             . ' (práve pracujú: ' . $names . '). Miesto sa uvoľní, keď sa niekto odhlási alebo zatvorí '
+             . ($kind === 'TERMINAL' ? 'aplikáciu' : 'prehliadač') . ' (do 3 minút).';
     }
 
-    /**
-     * Smie toto zaregistrované zariadenie skenovať? Rovnako ako pri
-     * používateľoch: nad limit licencie sa pustí len prvých N zariadení.
-     */
-    public static function deviceAllowed(int $deviceId): string
+    /** Spätná kompatibilita: miesto pre aktuálny druh prihlásenia. */
+    public static function userAllowed(int $userId): string
     {
-        $lim = (int)(self::current()['limits']['scanners'] ?? 0);
-        if ($lim <= 0 || $deviceId <= 0) {
-            return '';
-        }
-        try {
-            /* poradie zariadenia = jeho prvá registrácia (na ktoromkoľvek sklade) */
-            $first = (int)DB::val('SELECT MIN(d2.id) FROM scanner_devices d1 JOIN scanner_devices d2 ON d2.device_uid = d1.device_uid
-                                    WHERE d1.id = :i', ['i' => $deviceId], 0);
-            $before = (int)DB::val('SELECT COUNT(*) FROM (SELECT device_uid, MIN(id) AS f FROM scanner_devices WHERE is_blocked = 0
-                                     GROUP BY device_uid) t WHERE t.f < :f', ['f' => $first], 0);
-        } catch (Throwable) {
-            return '';
-        }
-        if ($before < $lim) {
-            return '';
-        }
-        return 'Licencia dovoľuje ' . $lim . ' skenerov (zariadení), zaregistrovaných je ' . self::usage()['scanners'] . '. '
-             . 'Toto zariadenie je nad limit licencie. Správca môže v Sklad → Skenery staré zariadenie odstrániť '
-             . 'alebo zablokovať, alebo rozšíriť licenciu.';
+        return self::seatAllowed($userId, Sessions::kind());
     }
 
     /** Prekročené limity (napr. po znížení licencie) – pre správcu. */
@@ -433,7 +417,7 @@ final class License
     {
         $c = self::current();
         $u = self::usage();
-        $names = ['users' => 'aktívnych používateľov', 'scanners' => 'skenerov', 'warehouses' => 'aktívnych skladov',
+        $names = ['users' => 'súčasne prihlásených používateľov', 'scanners' => 'súčasne pracujúcich v skeneri', 'warehouses' => 'aktívnych skladov',
                   'companies' => 'spoločností'];
         $out = [];
         foreach ($names as $k => $n) {

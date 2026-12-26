@@ -417,6 +417,18 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
 
     /* ---------------- životný cyklus ---------------- */
 
+    /** Znamenie „aplikácia je otvorená" každú minútu – drží miesto v licencii.
+        Po zatvorení aplikácie sa miesto uvoľní do 3 minút, po 30 minútach sa odhlási. */
+    private final Runnable pinger = new Runnable() {
+        @Override
+        public void run() {
+            if (prefs != null && !prefs.token().isEmpty() && api != null) {
+                api.get("ping", new JSONObject(), r -> { });
+            }
+            ui.postDelayed(this, 60_000);
+        }
+    };
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -438,6 +450,8 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             registerReceiver(hw, f);
         }
         ui.postDelayed(this::focusScan, 150);
+        ui.removeCallbacks(pinger);
+        ui.postDelayed(pinger, 60_000);
         AppUpdater.current = this;
         AppUpdater.showPending(this);
         if (bubble != null) {
@@ -464,6 +478,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        ui.removeCallbacks(pinger);
         AppUpdater.hide(this);
         if (AppUpdater.current == this) {
             AppUpdater.current = null;

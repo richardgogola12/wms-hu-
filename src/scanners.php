@@ -258,11 +258,6 @@ final class Scanners
                 return 'Toto zariadenie (' . $row['name'] . ') má správca na tomto sklade zablokované '
                      . '(Sklad → Skenery).';
             }
-            /* licencia znížená pod počet už zaregistrovaných zariadení */
-            if (($licErr = License::deviceAllowed((int)$row['id'])) !== '') {
-                self::$admitCode = 'license_limit';
-                return $licErr;
-            }
             /* zápis „naposledy" stačí raz za minútu */
             if (time() - (int)($_SESSION['scd_seen'][$warehouseId] ?? 0) >= 60) {
                 DB::q('UPDATE scanner_devices SET last_seen_at = NOW(), last_user_id = :u, kind = :k,
@@ -287,13 +282,7 @@ final class Scanners
             }
         }
         /* licencia: celkový počet skenerov inštalácie */
-        /* to isté zariadenie na ďalšom sklade nie je nový skener – licencia ho už počíta */
-        $known = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE device_uid = :d', ['d' => $uid], 0) > 0;
-        if (!$known && ($licErr = License::canAdd('scanners')) !== '') {
-            self::$admitCode = 'license_limit';
-            return $licErr . ' (Toto zariadenie je nové a už sa nezmestí – správca môže v Sklad → Skenery '
-                 . 'odstrániť nepoužívané zariadenia.)';
-        }
+        /* do licencie sa nerátajú zariadenia, ale súčasne pracujúci ľudia (License::seatAllowed) */
         $n = (int)DB::val('SELECT COUNT(*) FROM scanner_devices WHERE warehouse_id = :w', ['w' => $warehouseId], 0) + 1;
         DB::insert('scanner_devices', [
             'company_id'   => (int)$wh['company_id'],

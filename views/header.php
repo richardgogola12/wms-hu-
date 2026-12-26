@@ -332,7 +332,7 @@ if (is_fragment()) {
     <?php if (($CURRENT_PAGE ?? '') !== 'license' && Auth::can('admin.license') && ($hdrOver = License::overLimits())): ?>
       <div class="alert alert-warning hx-alert py-2">
         <i class="fa-solid fa-triangle-exclamation"></i> Prekročený limit licencie: <?= h(implode(' ', $hdrOver)) ?>
-        Ľudia a skenery nad limit sa neprihlásia. <a href="<?= url('license') ?>" class="ms-1">Licencia a značka</a>
+        Ďalší sa prihlási, keď sa miesto uvoľní. <a href="<?= url('license') ?>" class="ms-1">Licencia a značka</a>
       </div>
     <?php endif; ?>
     <?php foreach (flash_take() as $hdrFlash): ?>

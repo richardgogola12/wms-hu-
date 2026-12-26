@@ -115,16 +115,27 @@ if ((int)$sess['is_active'] !== 1) {
 if ($sess['revoked_at'] !== null) {
     api_err('Toto zariadenie bolo odhlásené (z profilu alebo správcom, alebo sa zmenilo heslo). Prihláste sa znova.', 'auth', 401);
 }
-/* limit používateľov z licencie – platí pri každej požiadavke, nielen pri prihlásení */
-if (($licUser = License::userAllowed((int)$sess['user_id'])) !== '') {
-    api_err($licUser, 'auth', 401);
+/* aplikácia / skener bez znamenia dlhšie ako 30 minút (zatvorené) = odhlásený */
+if (strtotime((string)$sess['last_seen_at']) < time() - Sessions::SCAN_IDLE) {
+    DB::q('UPDATE user_sessions SET revoked_at = NOW() WHERE id = :i AND revoked_at IS NULL', ['i' => (int)$sess['id']]);
+    api_err('Boli ste odhlásený – skener bol dlhšie zatvorený. Prihláste sa znova.', 'auth', 401);
 }
-if (strtotime((string)$sess['last_seen_at']) < time() - 30 * 86400) {
-    api_err('Prihlásenie vypršalo – prihláste sa znova.', 'auth', 401);
+/* aplikácia sa zatvára (späť z hlavnej obrazovky): miesto v licencii sa uvoľní hneď,
+   prihlásenie platí ďalej (do 30 minút sa dá vrátiť bez prihlasovania) */
+if ($a === 'release') {
+    DB::q('UPDATE user_sessions SET last_seen_at = DATE_SUB(NOW(), INTERVAL ' . (Sessions::LIVE + 5) . ' SECOND) WHERE id = :i',
+          ['i' => (int)$sess['id']]);
+    api_out(['ok' => true]);
 }
-if (strtotime((string)$sess['last_seen_at']) < time() - 60) {
+/* voľné miesto v licencii (súčasne pracujúci v skeneri) – kto nemá miesto, neobsadí ho ani týmto dotazom */
+$seatErr = License::seatAllowed((int)$sess['user_id'], 'TERMINAL');
+if ($seatErr === '' && strtotime((string)$sess['last_seen_at']) < time() - 50) {
     DB::q('UPDATE user_sessions SET last_seen_at = NOW(), ip_address = :ip WHERE id = :i',
           ['i' => (int)$sess['id'], 'ip' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+}
+/* znamenie „aplikácia je otvorená" (každú minútu) – drží miesto v licencii */
+if ($a === 'ping') {
+    api_out(['ok' => $seatErr === '', 'seat' => $seatErr]);
 }
 $_SESSION['uid']       = (int)$sess['user_id'];
 $_SESSION['username']  = (string)$sess['username'];
@@ -185,6 +196,8 @@ if (License::blocked()) {
 } elseif (!$whId) {
     $problem = ['code' => 'warehouse', 'title' => 'Nemáte pridelený sklad',
                 'text' => 'Váš účet nemá pridelený žiadny sklad. Správca ho pridelí v Správa systému → Používatelia → Sklady.'];
+} elseif ($seatErr !== '') {
+    $problem = ['code' => 'license_limit', 'title' => 'Všetky miesta v skeneri sú obsadené', 'text' => $seatErr];
 } elseif (($admit = Scanners::admit($whId)) !== '') {
     $titles = ['device_blocked' => 'Zariadenie je zablokované', 'wh_limit' => 'Sklad má obsadené všetky skenery',
                'license_limit' => 'Limit skenerov v licencii'];
@@ -278,7 +291,8 @@ if ($a === 'report') {
 
 /* Odtiaľto ďalej treba platnú licenciu, sklad a povolené zariadenie. */
 if ($problem && $problem['code'] !== 'no_rights') {
-    $legacy = ['license' => 'license', 'license_module' => 'license', 'warehouse' => 'warehouse'][$problem['code']] ?? 'device';
+    $legacy = ['license' => 'license', 'license_module' => 'license', 'license_limit' => 'license',
+               'warehouse' => 'warehouse'][$problem['code']] ?? 'device';
     api_out(['ok' => false, 'code' => $legacy, 'reason' => $problem['code'], 'title' => $problem['title'],
              'error' => $problem['text']]);
 }

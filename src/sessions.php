@@ -14,7 +14,12 @@ declare(strict_types=1);
  */
 final class Sessions
 {
-    private const SEEN_EVERY = 60;     // ako často zapisovať „naposledy aktívne" (s)
+    private const SEEN_EVERY = 50;     // ako často zapisovať „naposledy aktívne" (s)
+    /** Prihlásenie „žije", kým otvorená stránka / aplikácia posiela znamenie (každú minútu).
+        Po zatvorení prehliadača či aplikácie sa miesto v licencii uvoľní do 3 minút. */
+    public const LIVE = 180;
+    /** Skener (aplikácia, skener v prehliadači) bez znamenia takto dlho = odhlásený. */
+    public const SCAN_IDLE = 1800;
     private const KEEP_DAYS  = 30;     // potom sa záznam zmaže
 
     private static ?bool $ready = null;
@@ -38,7 +43,7 @@ final class Sessions
         return hash('sha256', $key);
     }
 
-    private static function kind(): string
+    public static function kind(): string
     {
         return str_contains(str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '')), '/scan/') ? 'TERMINAL' : 'PC';
     }
@@ -87,7 +92,34 @@ final class Sessions
             $t = max(300, (int)cfg('app.session_timeout', 28800)) + self::SEEN_EVERY;
             DB::q("UPDATE user_sessions SET revoked_at = NOW()
                     WHERE kind = 'PC' AND revoked_at IS NULL AND last_seen_at < DATE_SUB(NOW(), INTERVAL " . $t . " SECOND)");
+            DB::q("UPDATE user_sessions SET revoked_at = NOW()
+                    WHERE kind = 'TERMINAL' AND revoked_at IS NULL AND last_seen_at < DATE_SUB(NOW(), INTERVAL " . self::SCAN_IDLE . " SECOND)");
         } catch (Throwable) {
+        }
+    }
+
+    /**
+     * Kto práve pracuje (živé prihlásenie – stránka alebo aplikácia je otvorená).
+     * Jeden používateľ = jedno miesto, nech je prihlásený z koľkých zariadení chce.
+     *
+     * @return array<int,string>  user_id => meno
+     */
+    public static function liveUsers(string $kind, int $exceptUser = 0): array
+    {
+        if (!self::ready()) {
+            return [];
+        }
+        try {
+            $out = [];
+            foreach (DB::all('SELECT DISTINCT u.id, u.full_name FROM user_sessions s JOIN users u ON u.id = s.user_id
+                               WHERE s.kind = :k AND s.revoked_at IS NULL AND u.is_active = 1 AND s.user_id <> :x
+                                 AND s.last_seen_at >= DATE_SUB(NOW(), INTERVAL ' . self::LIVE . ' SECOND)',
+                             ['k' => $kind, 'x' => $exceptUser]) as $r) {
+                $out[(int)$r['id']] = (string)$r['full_name'];
+            }
+            return $out;
+        } catch (Throwable) {
+            return [];
         }
     }
 

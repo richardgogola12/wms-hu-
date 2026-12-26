@@ -37,5 +37,15 @@
 <script src="<?= asset('assets/js/grid.js') ?>"></script>
 <script src="<?= asset('assets/js/search.js') ?>"></script>
 <?= Legal::banner() ?>
+<script>
+/* Znamenie „stránka je otvorená" každú minútu – drží miesto v licencii.
+   Po zatvorení prehliadača sa miesto uvoľní do 3 minút. Nečinnosť nepredlžuje. */
+(function () {
+  if (window.hxPing) { return; }
+  window.hxPing = setInterval(function () {
+    fetch('index.php?p=api&act=ping', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {});
+  }, 60000);
+}());
+</script>
 </body>
 </html>

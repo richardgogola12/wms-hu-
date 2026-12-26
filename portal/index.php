@@ -372,8 +372,8 @@ switch ($p) {
                    . ($k === 'CORE' ? ' disabled' : '') . '> <b>' . h($nm) . '</b><span>' . h($desc) . '</span></label>';
             }
             echo '</div><h2>Limity <span class="muted small">(0 = bez obmedzenia)</span></h2><div class="g4">'
-               . '<label>Používatelia<input type="number" min="0" name="max_users" value="' . (int)$l['max_users'] . '"></label>'
-               . '<label>Skenery<input type="number" min="0" name="max_scanners" value="' . (int)$l['max_scanners'] . '"></label>'
+               . '<label>Súčasne prihlásení (počítač)<input type="number" min="0" name="max_users" value="' . (int)$l['max_users'] . '"></label>'
+               . '<label>Súčasne v skeneri<input type="number" min="0" name="max_scanners" value="' . (int)$l['max_scanners'] . '"></label>'
                . '<label>Sklady<input type="number" min="0" name="max_warehouses" value="' . (int)$l['max_warehouses'] . '"></label>'
                . '<label>Spoločnosti<input type="number" min="0" name="max_companies" value="' . (int)$l['max_companies'] . '"></label></div>'
                . '<h2>Platnosť a predaj</h2><div class="g4">'

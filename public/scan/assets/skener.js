@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.8';
+  var VERSION = '1.9';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -2447,6 +2447,11 @@
   } else {
     setScreen(new LoginScreen(), true);
   }
+  /* znamenie „skener je otvorený" každú minútu – drží miesto v licencii; po zatvorení
+     sa miesto uvoľní do 3 minút, po 30 minútach sa skener odhlási */
+  setInterval(function () {
+    if (P.get('token', '') && document.visibilityState !== 'hidden') { request('ping', 'GET', {}).catch(function () {}); }
+  }, 60000);
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* bez offline vzhľadu */ });
   }

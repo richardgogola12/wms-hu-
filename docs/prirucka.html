@@ -1986,7 +1986,7 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 <tbody>
 <tr class="odd">
 <td>Stav</td>
-<td>zelené <em>teraz aktívny</em> (do 5 minút), <em>pred 12 min</em>, <em>pred 3 h</em></td>
+<td>zelené <em>teraz pracuje</em> (stránka či aplikácia je otvorená), <em>pred 12 min</em>, <em>pred 3 h</em></td>
 </tr>
 <tr class="even">
 <td>Používateľ</td>
@@ -2400,8 +2400,8 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <p>Licenčný kód vydáva predajca (licenčný portál) a je v PDF potvrdení o predaji licencie. Vložte celý kód do poľa <em>Zadať licenčný kód</em> a zvoľte <em>Aktivovať licenciu</em>. Kód je digitálne podpísaný – systém ho overí <strong>bez internetu</strong> a zmeniť v ňom čokoľvek sa nedá.</p>
 <p>Licencia obsahuje: číslo, zákazníka, moduly, <strong>limity</strong> (aktívni používatelia, skenery, aktívne sklady, spoločnosti), <strong>platnosť</strong> (dátum alebo trvalá) a prípadne <strong>doménu</strong>, na ktorej smie systém bežať.</p>
 <ul>
-<li><strong>Limity</strong> sa strážia pri pridávaní: nový používateľ, odblokovanie používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť, registrácia nového skenera. Keď je limit plný, systém to povie a nič nepridá.</li>
-<li><strong>Prekročený limit</strong> (napr. licenciu predajca znížil): prihlásiť sa môže len toľko ľudí, koľko licencia dovoľuje – správcovia systému vždy, ostatní v poradí, ako boli založení; ostatní dostanú presnú správu „Váš účet je nad limit licencie”. Rovnako skenery: pracuje len toľko zaregistrovaných zariadení, koľko dovoľuje licencia. Správca vidí prekročenie v žltom pruhu a na stránke licencie.</li>
+<li><strong>Používatelia a skenery = súčasne pracujúci ľudia.</strong> Licencia ráta človeka, nie zariadenie ani účet: kto je prihlásený na troch počítačoch, zaberá jedno miesto; skener (aplikácia aj skener v prehliadači) má vlastný počet. Účtov aj zariadení môže byť koľkokoľvek. Keď sú miesta plné, ďalší sa neprihlási a dozvie sa, kto práve pracuje. Otvorená stránka aj aplikácia každú minútu pošle znamenie; po zatvorení prehliadača či aplikácie sa miesto uvoľní do 3 minút (aplikácia tlačidlom Späť z hlavnej obrazovky hneď) a skener sa po 30 minútach bez znamenia odhlási. Správca systému sa prihlási vždy.</li>
+<li><strong>Sklady a spoločnosti</strong> sa strážia pri pridávaní – keď je limit plný, systém to povie a nič nepridá.</li>
 <li><strong>Moduly a roly spolupracujú:</strong> právo z modulu, ktorý licencia nemá, nedovolí nič nikomu (ani správcovi). V <em>Rolách</em> je pri ňom značka <em>nie je v licencii</em>. Položky menu takého modulu sa skryjú a pri priamom otvorení stránky sa ukáže „Nie je v licencii” – na rozdiel od „Vaša rola nemá právo …“, keď chýba právo roly.</li>
 <li><strong>Skúšobný režim:</strong> bez licencie beží systém 5 dní so všetkými modulmi (limity 5 používateľov, 3 skenery, 2 sklady, 1 spoločnosť).</li>
 <li><strong>Koniec platnosti:</strong> 30 dní vopred upozornenie, po skončení ešte <strong>14 dní lehota</strong> s upozornením, potom sa systém zastaví na stránke licencie (ostatní používatelia uvidia „Licencia systému neplatí”). Skener sa zastaví tiež.</li>
@@ -2450,8 +2450,8 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td>limit skladu – uvoľniť alebo zvýšiť</td>
 </tr>
 <tr class="even">
-<td>Limit skenerov v licencii</td>
-<td>odstrániť staré zariadenia alebo rozšíriť licenciu</td>
+<td>Všetky miesta v skeneri sú obsadené</td>
+<td>počkať, kým niekto zatvorí skener (do 3 minút), alebo rozšíriť licenciu</td>
 </tr>
 <tr class="odd">
 <td>Žiadna povolená činnosť</td>

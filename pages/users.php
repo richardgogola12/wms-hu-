@@ -32,9 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('danger', 'Prihlasovacie meno je už obsadené.');
         } elseif ((int)DB::val('SELECT COUNT(*) FROM users WHERE email = :e', ['e' => $email]) > 0) {
             flash('danger', 'E-mail je už registrovaný.');
-        } elseif (($licErr = License::canAdd('users')) !== '') {
-            flash('danger', h($licErr));
-        } else {
+        } else {   /* účtov môže byť koľkokoľvek – licencia ráta súčasne prihlásených */
             DB::begin();
             try {
                 $newId = DB::insert('users', [
@@ -135,11 +133,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($member && !Auth::isSuperadmin() && ((int)($tUser['is_superadmin'] ?? 0) === 1 || $others > 0)) {
                 flash('danger', 'Používateľ pracuje aj v inej firme – zablokovať ho môže len správca systému. '
                     . 'Z vašej firmy ho môžete odobrať.');
-                redirect(url('users'));
-            }
-            if ($member && !(int)DB::val('SELECT is_active FROM users WHERE id = :u', ['u' => $userId], 0)
-                && ($licErr = License::canAdd('users')) !== '') {
-                flash('danger', h($licErr));     // odblokovanie by prekročilo licenciu
                 redirect(url('users'));
             }
             if ($member) {

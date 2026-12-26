@@ -1780,7 +1780,7 @@ inde*, ktoré nechá prihlásené len to zariadenie, pri ktorom sedíte.
 
 | Stĺpec | Čo ukazuje |
 |---|---|
-| Stav | zelené *teraz aktívny* (do 5 minút), *pred 12 min*, *pred 3 h* |
+| Stav | zelené *teraz pracuje* (stránka či aplikácia je otvorená), *pred 12 min*, *pred 3 h* |
 | Používateľ | meno a prihlasovacie meno |
 | Zariadenie | *Počítač* (prehliadač a systém), *Skener v prehliadači*, *Aplikácia Skener 1.0.120* s menom zariadenia a skladu zo stránky Skenery |
 | IP adresa, prihlásený od, naposledy | odkiaľ a kedy |
@@ -2105,16 +2105,18 @@ Licencia obsahuje: číslo, zákazníka, moduly, **limity** (aktívni
 používatelia, skenery, aktívne sklady, spoločnosti), **platnosť** (dátum
 alebo trvalá) a prípadne **doménu**, na ktorej smie systém bežať.
 
-- **Limity** sa strážia pri pridávaní: nový používateľ, odblokovanie
-  používateľa, nový alebo znovu aktivovaný sklad, nová spoločnosť,
-  registrácia nového skenera. Keď je limit plný, systém to povie a nič
-  nepridá.
-- **Prekročený limit** (napr. licenciu predajca znížil): prihlásiť sa
-  môže len toľko ľudí, koľko licencia dovoľuje – správcovia systému vždy,
-  ostatní v poradí, ako boli založení; ostatní dostanú presnú správu
-  „Váš účet je nad limit licencie". Rovnako skenery: pracuje len toľko
-  zaregistrovaných zariadení, koľko dovoľuje licencia. Správca vidí
-  prekročenie v žltom pruhu a na stránke licencie.
+- **Používatelia a skenery = súčasne pracujúci ľudia.** Licencia ráta
+  človeka, nie zariadenie ani účet: kto je prihlásený na troch
+  počítačoch, zaberá jedno miesto; skener (aplikácia aj skener
+  v prehliadači) má vlastný počet. Účtov aj zariadení môže byť
+  koľkokoľvek. Keď sú miesta plné, ďalší sa neprihlási a dozvie sa, kto
+  práve pracuje. Otvorená stránka aj aplikácia každú minútu pošle
+  znamenie; po zatvorení prehliadača či aplikácie sa miesto uvoľní do
+  3 minút (aplikácia tlačidlom Späť z hlavnej obrazovky hneď) a skener
+  sa po 30 minútach bez znamenia odhlási. Správca systému sa prihlási
+  vždy.
+- **Sklady a spoločnosti** sa strážia pri pridávaní – keď je limit plný,
+  systém to povie a nič nepridá.
 - **Moduly a roly spolupracujú:** právo z modulu, ktorý licencia nemá,
   nedovolí nič nikomu (ani správcovi). V *Rolách* je pri ňom značka
   *nie je v licencii*. Položky menu takého modulu sa skryjú a pri
@@ -2162,7 +2164,7 @@ v poradí, v akom ho treba riešiť:
 | Nemáte pridelený sklad | Používatelia → Sklady |
 | Zariadenie je zablokované | Sklad → Skenery – odblokovať |
 | Sklad má obsadené všetky skenery | limit skladu – uvoľniť alebo zvýšiť |
-| Limit skenerov v licencii | odstrániť staré zariadenia alebo rozšíriť licenciu |
+| Všetky miesta v skeneri sú obsadené | počkať, kým niekto zatvorí skener (do 3 minút), alebo rozšíriť licenciu |
 | Žiadna povolená činnosť | povie, či chýba nastavenie skenera používateľa alebo právo roly (s názvom práva) |
 
 Práva sa overujú pri **každej** požiadavke – na webe, v skeneri

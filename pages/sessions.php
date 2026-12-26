@@ -54,8 +54,8 @@ $me = Sessions::currentId();
 $now = time();
 $state = static function (string $seen) use ($now): array {
     $age = $now - strtotime($seen);
-    if ($age < 5 * 60) {
-        return ['online', 'teraz aktívny', 'st-posted'];
+    if ($age < Sessions::LIVE) {
+        return ['online', 'teraz pracuje', 'st-posted'];
     }
     if ($age < 30 * 60) {
         return ['idle', 'pred ' . max(1, (int)round($age / 60)) . ' min', 'st-confirmed'];
@@ -75,16 +75,15 @@ $what = static function (array $r) use ($devices): array {
     return [preg_match('/Android|iPhone|iPad/', $ua) ? 'mobile-screen' : 'desktop', 'Počítač', $b];
 };
 
+/* miesta v licencii: jeden človek = jedno miesto, nech je prihlásený z koľkých zariadení chce */
+$seatPc   = Sessions::liveUsers('PC');
+$seatScan = Sessions::liveUsers('TERMINAL');
+$limPc    = (int)(License::current()['limits']['users'] ?? 0);
+$limScan  = (int)(License::current()['limits']['scanners'] ?? 0);
 $online = 0;
-$scan = 0;
-$people = [];
 foreach ($rows as $r) {
-    if ($now - strtotime((string)$r['last_seen_at']) < 5 * 60) {
+    if ($now - strtotime((string)$r['last_seen_at']) < Sessions::LIVE) {
         $online++;
-        $people[(int)$r['user_id']] = true;
-        if ($r['kind'] === 'TERMINAL') {
-            $scan++;
-        }
     }
 }
 
@@ -95,12 +94,12 @@ include __DIR__ . '/../views/header.php';
 ?>
 
 <div class="row g-2 mb-2">
-  <div class="col-6 col-md-3"><div class="hx-kpi k-green"><span class="k-label">Ľudia práve aktívni</span>
-    <span class="k-value"><?= count($people) ?></span></div></div>
-  <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Zariadenia aktívne (5 min)</span>
+  <div class="col-6 col-md-3"><div class="hx-kpi k-green"><span class="k-label">Pracujú na počítači (licencia)</span>
+    <span class="k-value"><?= count($seatPc) ?><?= $limPc > 0 ? ' / ' . $limPc : '' ?></span></div></div>
+  <div class="col-6 col-md-3"><div class="hx-kpi k-green"><span class="k-label">Pracujú v skeneri (licencia)</span>
+    <span class="k-value"><?= count($seatScan) ?><?= $limScan > 0 ? ' / ' . $limScan : '' ?></span></div></div>
+  <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Otvorené zariadenia (teraz)</span>
     <span class="k-value"><?= $online ?></span></div></div>
-  <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Z toho skenery</span>
-    <span class="k-value"><?= $scan ?></span></div></div>
   <div class="col-6 col-md-3"><div class="hx-kpi"><span class="k-label">Prihlásené zariadenia <?= $all ? '(30 dní)' : '(8 hodín)' ?></span>
     <span class="k-value"><?= count($rows) ?></span></div></div>
 </div>
@@ -149,10 +148,10 @@ include __DIR__ . '/../views/header.php';
     </table>
   </div>
   <div class="hx-panel-body text-muted small">
-    Tu sú <b>prihlásenia</b>. <b>Zaregistrované skenery</b> (každý telefón či prehliadač, ktorý kedy otvoril skener),
-    ktoré sa rátajú do licencie, sú v <a href="<?= url('scanners') ?>">Sklad → Skenery</a> – nepoužívané tam odstráňte
-    alebo zablokujte.
-    „Naposledy" sa zapisuje najviac raz za minútu. Zelené = aktívny za posledných 5 minút. Prihlásenie bez práce vyprší
+    Do licencie sa ráta <b>človek, nie zariadenie</b>: kto je prihlásený na troch počítačoch, zaberá jedno miesto.
+    Otvorená stránka aj aplikácia každú minútu pošle znamenie; po zatvorení prehliadača či aplikácie sa miesto
+    uvoľní do 3 minút (aplikácia tlačidlom Späť hneď) a skener sa po 30 minútach odhlási.
+    „Naposledy" sa zapisuje najviac raz za minútu. Zelené = práve pracuje. Prihlásenie bez práce vyprší
     na počítači po čase z nastavenia (session_timeout), na skeneri po 30 dňoch nečinnosti. Skener z aplikácie sa ukazuje
     s menom zariadenia zo stránky <a href="<?= url('scanners') ?>">Skenery</a>.
   </div>

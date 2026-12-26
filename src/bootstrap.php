@@ -203,6 +203,8 @@ if (PHP_SAPI !== 'cli' && !defined('WMS_API') && ($_SERVER['REQUEST_METHOD'] ?? 
 // automatické odhlásenie po nečinnosti
 if (!defined('WMS_API') && !empty($_SESSION['uid'])) {
     $timeout = (int)$CONFIG['app']['session_timeout'];
+    /* znamenie otvorenej stránky (každú minútu) nie je práca – nečinnosť nepredlžuje */
+    $isPing = (($_GET['p'] ?? '') === 'api' && ($_GET['act'] ?? '') === 'ping') || (($_GET['p'] ?? '') === 'ping');
     if (isset($_SESSION['last_seen']) && (time() - (int)$_SESSION['last_seen']) > $timeout) {
         Auth::logout();
         session_start();
@@ -210,7 +212,9 @@ if (!defined('WMS_API') && !empty($_SESSION['uid'])) {
         header('Location: login.php');
         exit;
     }
-    $_SESSION['last_seen'] = time();
+    if (!$isPing) {
+        $_SESSION['last_seen'] = time();
+    }
 }
 
 /* ---------------------------------------------------------------------

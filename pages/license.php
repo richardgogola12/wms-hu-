@@ -115,7 +115,7 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
         <h6 class="mb-2">Limity a využitie</h6>
         <table class="table table-sm" style="max-width:520px">
           <thead><tr><th></th><th class="text-end">Využité</th><th class="text-end">Licencia</th></tr></thead>
-          <?php foreach (['users' => 'Aktívni používatelia', 'scanners' => 'Skenery (zariadenia)',
+          <?php foreach (['users' => 'Súčasne prihlásení (počítač)', 'scanners' => 'Súčasne pracujúci v skeneri',
                           'warehouses' => 'Aktívne sklady', 'companies' => 'Spoločnosti'] as $k => $nm):
               $lim = (int)($lic['limits'][$k] ?? 0); $u = (int)($usage[$k] ?? 0); ?>
             <tr><td><?= h($nm) ?></td>
@@ -126,10 +126,8 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
         <?php if ($licOver = License::overLimits()): ?>
           <div class="alert alert-warning py-2 small">
             <b>Prekročený limit:</b> <?= h(implode(' ', $licOver)) ?><br>
-            Prihlásiť sa môže len toľko používateľov, koľko licencia dovoľuje (správcovia systému vždy, ostatní
-            v poradí, ako boli založení); skenery nad limit nedostanú prístup. Deaktivujte nepoužívané účty
-            (<a href="<?= url('users') ?>">Používatelia</a>) a zariadenia (<a href="<?= url('scanners') ?>">Skenery</a>),
-            alebo rozšírte licenciu.
+            Ďalší sa prihlási, až keď sa niekto odhlási alebo zatvorí prehliadač či aplikáciu (miesto sa uvoľní do
+            3 minút). Správca systému sa prihlási vždy.
           </div>
         <?php endif; ?>
         <p class="text-muted small mb-2">Zmenu licencie v licenčnom portáli systém prevezme hneď (portál ju sem pošle);

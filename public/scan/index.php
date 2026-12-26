@@ -15,6 +15,12 @@ if (!Auth::check()) {
 }
 
 Auth::refreshPermissions();
+/* znamenie „terminál je otvorený" – drží miesto v licencii, inak nič nerobí */
+if (get_str('p') === 'ping') {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    exit('{"ok":true}');
+}
 if (!Auth::companyId()) {
     $cs = Auth::companies();
     if ($cs) {

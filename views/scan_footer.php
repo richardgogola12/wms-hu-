@@ -34,5 +34,15 @@ $whRow     = scan_wh_row();
 
 <?= Legal::banner('../') ?>
 <script src="<?= scan_asset('scan.js') ?>"></script>
+<script>
+/* Znamenie „stránka je otvorená" každú minútu – drží miesto v licencii.
+   Po zatvorení prehliadača sa miesto uvoľní do 3 minút. Nečinnosť nepredlžuje. */
+(function () {
+  if (window.hxPing) { return; }
+  window.hxPing = setInterval(function () {
+    fetch('index.php?p=ping', { credentials: 'same-origin', cache: 'no-store' }).catch(function () {});
+  }, 60000);
+}());
+</script>
 </body>
 </html>

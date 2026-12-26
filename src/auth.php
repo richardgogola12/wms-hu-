@@ -172,8 +172,8 @@ final class Auth
             self::logAttempt($login, false);
             return false;
         }
-        /* limit používateľov z licencie */
-        if (($licErr = License::userAllowed((int)$u['id'])) !== '') {
+        /* voľné miesto v licencii (súčasne prihlásení na počítači / v skeneri) */
+        if (($licErr = License::seatAllowed((int)$u['id'], Sessions::kind())) !== '') {
             self::$failReason = $licErr;
             Audit::log('USER', (int)$u['id'], 'LOGIN_LICENSE', 'Prihlásenie odmietnuté – limit licencie', null,
                        (int)$u['id'], (string)$u['username']);
@@ -238,7 +238,7 @@ final class Auth
         if (!registration_open()) {
             return ['ok' => false, 'error' => 'Registrácia nie je povolená.'];
         }
-        foreach (['companies', 'users'] as $lk) {
+        foreach (['companies'] as $lk) {
             if (($licErr = License::canAdd($lk)) !== '') {
                 return ['ok' => false, 'error' => $licErr];
             }

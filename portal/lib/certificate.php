@@ -60,8 +60,8 @@ function license_pdf(array $l, callable $set, array $modules): string
         ['Dátum predaja', fmt_d((string)$l['sold_at'])],
         ['Platnosť', $l['valid_until'] ? 'do ' . fmt_d((string)$l['valid_until']) : 'trvalá (bez obmedzenia času)'],
         ['Inštalácia', $l['domain'] ? 'len na doméne ' . $l['domain'] : 'jedna inštalácia nadobúdateľa'],
-        ['Používatelia', (int)$l['max_users'] ? (int)$l['max_users'] . ' aktívnych' : 'bez obmedzenia'],
-        ['Skenery (zariadenia)', (int)$l['max_scanners'] ? (string)(int)$l['max_scanners'] : 'bez obmedzenia'],
+        ['Súčasne prihlásení používatelia (počítač)', (int)$l['max_users'] ? (string)(int)$l['max_users'] : 'bez obmedzenia'],
+        ['Súčasne pracujúci v skeneri', (int)$l['max_scanners'] ? (string)(int)$l['max_scanners'] : 'bez obmedzenia'],
         ['Sklady', (int)$l['max_warehouses'] ? (string)(int)$l['max_warehouses'] : 'bez obmedzenia'],
         ['Spoločnosti', (int)$l['max_companies'] ? (string)(int)$l['max_companies'] : 'bez obmedzenia'],
     ];

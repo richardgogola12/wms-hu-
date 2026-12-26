@@ -107,6 +107,15 @@ public class MenuActivity extends BaseActivity {
         });
     }
 
+    /** Zatvorenie aplikácie tlačidlom Späť z hlavnej obrazovky: miesto v licencii sa uvoľní hneď. */
+    @Override
+    public void onBackPressed() {
+        if (!prefs.token().isEmpty()) {
+            api.post("release", new JSONObject(), r -> { });
+        }
+        super.onBackPressed();
+    }
+
     /** Naposledy ukázaný problém – aby sa okno neotváralo pri každom návrate do menu. */
     private String lastProblem = "";
 
