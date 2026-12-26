@@ -325,7 +325,9 @@ final class License
     public static function checkin(bool $force = false): array
     {
         $c = self::current();
-        $srv = $c['srv'] ?: SysConf::get('license.portal');
+        /* adresa zadaná správcom má prednosť pred adresou v licencii
+           (portál sa mohol presťahovať, alebo licencia nesie vzorovú adresu) */
+        $srv = SysConf::get('license.portal') ?: $c['srv'];
         if ($srv === '' || !preg_match('#^https?://#i', $srv) || !function_exists('curl_init')) {
             return ['ok' => false, 'message' => 'Licenčný portál nie je nastavený.'];
         }
@@ -350,7 +352,8 @@ final class License
         $body = (string)curl_exec($ch);
         $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($http !== 200 || $body === '') {
-            return ['ok' => false, 'message' => 'Licenčný portál neodpovedá (' . $http . ').'];
+            return ['ok' => false, 'message' => 'Licenčný portál ' . $srv . ' neodpovedá ('
+                . ($http ?: curl_error($ch) ?: 'bez spojenia') . '). Skontrolujte adresu portálu.'];
         }
         $r = json_decode($body, true);
         if (!is_array($r) || empty($r['sig']) || empty($r['data'])) {

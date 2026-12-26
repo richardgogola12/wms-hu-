@@ -193,6 +193,11 @@ function next_license_number(): string
 /** Vyrobí podpísaný licenčný kód z riadku licencie a zákazníka. */
 function make_code(array $lic, array $cust): string
 {
+    $srv = rtrim((string)pcfg('portal_url', ''), '/');
+    if ($srv === '' || str_contains($srv, 'vasafirma.sk')) {
+        throw new RuntimeException('V config.php portálu nastavte portal_url na skutočnú adresu portálu '
+            . '(napr. https://rgogola-wms.eu/licencie) – dostane ju každá licencia a inštalácie sa na ňu hlásia.');
+    }
     $mods = array_values(array_unique(array_merge(['CORE'], (array)json_decode((string)$lic['modules'], true))));
     $data = [
         'v' => 1, 'lic' => $lic['number'], 'cust' => $cust['name'], 'mod' => $mods,

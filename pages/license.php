@@ -175,6 +175,10 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
           <input name="portal" class="form-control mb-2" value="<?= h(SysConf::get('license.portal')) ?>"
                  placeholder="<?= h($lic['srv'] !== '' ? $lic['srv'] . ' (z licencie)' : 'https://licencie.vasafirma.sk') ?>">
           <button class="btn btn-sm btn-outline-primary">Uložiť adresu</button>
+          <?php if ($lic['srv'] !== ''): ?>
+            <div class="mt-2" style="font-size:12px">Adresa v licencii: <code><?= h($lic['srv']) ?></code>
+              <?= SysConf::get('license.portal') !== '' ? ' – používa sa adresa zadaná tu.' : '' ?></div>
+          <?php endif; ?>
           <div class="text-muted mt-2" style="font-size:12px">Raz denne sa systém nahlási portálu predajcu (počty používateľov,
             skenerov, verzia) a ten mu vráti stav licencie alebo obnovený kód. Bez internetu licencia platí ďalej.
             Adresu netreba vypĺňať, ak je v licencii.</div>
