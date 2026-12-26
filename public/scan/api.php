@@ -557,7 +557,8 @@ switch ($a) {
                         . (in_array(doc_type_dir($type), ['in', 'out'], true)
                            ? ' Na pridávanie tovaru na doklad nemáte právo.' : ''), 'notondoc');
             }
-            if (doc_type_dir($type) === 'out' && scan_avail_for_doc((int)$prod['id'], $docId) <= 0.0000001) {
+            if (doc_type_dir($type) === 'out' && scan_avail_for_doc((int)$prod['id'], $docId) <= 0.0000001
+                && !Stock::negativeAllowed((int)$prod['id'])) {
                 $bl = scan_blocked_qty((int)$prod['id']);
                 api_err((string)$prod['code'] . ' – na sklade nie je voľná zásoba, vydať sa nedá'
                         . ($bl > 0 ? ' (blokované ' . fmt_qty($bl) . ')' : '') . '.', 'stock');
@@ -603,12 +604,17 @@ switch ($a) {
         $mode = post_str('mode', 'add') === 'set' ? 'set' : 'add';
         $new  = round(max(0, $mode === 'set' ? $qty : (float)$item['picked_quantity'] + $qty), 3);
         $dir  = doc_type_dir($type);
+        $negOk = $dir === 'out' && Stock::negativeAllowed((int)$item['product_id']);   // výdaj do mínusu
+        $negWarn = '';
         if ($dir !== 'in') {
             $onHand = scan_avail_for_doc((int)$item['product_id'], $docId);
             $otherPicked = (float)DB::val('SELECT COALESCE(SUM(picked_quantity),0) FROM document_items
                                             WHERE document_id = :d AND product_id = :p AND id <> :i',
                                           ['d' => $docId, 'p' => (int)$item['product_id'], 'i' => $itemId], 0.0);
-            if ($new + $otherPicked > $onHand + 0.0000001) {
+            if ($new + $otherPicked > $onHand + 0.0000001 && $negOk) {
+                $negWarn = 'POZOR – do mínusu: na vydanie je voľných len ' . fmt_qty(max(0, $onHand - $otherPicked))
+                         . ' ' . $item['unit_code'] . ', sklad pôjde na ' . fmt_qty($onHand - $otherPicked - $new) . '.';
+            } elseif ($new + $otherPicked > $onHand + 0.0000001) {
                 $bl = scan_blocked_qty((int)$item['product_id']);
                 api_err('Na vydanie je voľných len ' . fmt_qty(max(0, $onHand - $otherPicked)) . ' ' . $item['unit_code']
                         . ($bl > 0 ? ' (ďalších ' . fmt_qty($bl) . ' je blokovaných)' : '') . ' – toľko sa vydať nedá.', 'stock');
@@ -670,7 +676,13 @@ switch ($a) {
                                             WHERE document_id = :d AND product_id = :p AND location_id = :l AND id <> :i',
                                          ['d' => $docId, 'p' => (int)$item['product_id'], 'l' => $newLoc, 'i' => $itemId], 0.0);
             $mine = $newLoc === (int)$item['location_id'] ? $new : $addQty;
-            if ($pickedHere + $mine > $atLoc + 0.0000001) {
+            if ($pickedHere + $mine > $atLoc + 0.0000001 && $negOk) {
+                $lc = (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $newLoc], '');
+                if ($negWarn === '') {
+                    $negWarn = 'POZOR – do mínusu: na regáli ' . $lc . ' je len ' . fmt_qty(max(0, $atLoc - $pickedHere))
+                             . ' ' . $item['unit_code'] . ', regál pôjde na ' . fmt_qty($atLoc - $pickedHere - $mine) . '.';
+                }
+            } elseif ($pickedHere + $mine > $atLoc + 0.0000001) {
                 $lc = (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $newLoc], '');
                 $blHere = (float)DB::val('SELECT COALESCE(SUM(blocked_quantity),0) FROM stock_items WHERE company_id = :c
                                             AND warehouse_id = :w AND product_id = :p AND location_id = :l',
@@ -717,14 +729,20 @@ switch ($a) {
             DB::q('UPDATE document_items SET quantity = :q, line_total = :t WHERE id = :i',
                   ['q' => $new, 't' => round($new * (float)$item['unit_price'], 2), 'i' => $itemId]);
             Stock::recalcDocument($docId);
-            api_out(['ok' => true, 'message' => $item['product_code'] . ': na doklade ' . fmt_qty($new) . ' ' . $item['unit_code'],
+            api_out(['ok' => true, 'message' => ($negWarn !== '' ? $negWarn . ' ' : '')
+                         . $item['product_code'] . ': na doklade ' . fmt_qty($new) . ' ' . $item['unit_code'],
+                     'warn' => $negWarn !== '', 'negative' => $negWarn !== '',
                      'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
         }
         $msg = $new > $planned + 0.0000001
             ? $item['product_code'] . ': o ' . fmt_qty($new - $planned) . ' viac, než je na doklade.'
             : (abs($new - $planned) < 0.0000001 ? $item['product_code'] . ' vybavené.'
                 : $item['product_code'] . ': ' . fmt_qty($new) . ' z ' . fmt_qty($planned));
-        api_out(['ok' => true, 'message' => $msg, 'warn' => $new > $planned + 0.0000001,
+        if ($negWarn !== '') {
+            $msg = $negWarn . ' ' . $msg;
+        }
+        api_out(['ok' => true, 'message' => $msg, 'warn' => $new > $planned + 0.0000001 || $negWarn !== '',
+                 'negative' => $negWarn !== '',
                  'task' => $taskOut(scan_load_task($docId) ?? $doc)]);
 
     case 'task_reset':
@@ -759,6 +777,27 @@ switch ($a) {
             api_out(['ok' => false, 'code' => 'short', 'short' => $short,
                      'error' => $short . ' položiek nie je vybavených v plnom množstve. Ukončiť so skutočne '
                               . 'naskenovaným množstvom?']);
+        }
+        /* výdaj do mínusu: pred ukončením sa skladník musí výslovne potvrdiť */
+        if (doc_type_dir($type) === 'out' && empty($_POST['neg_ok'])) {
+            $byProd = [];
+            foreach ($lines as $l) {
+                $q = $adjust ? (float)$l['picked_quantity'] : max((float)$l['quantity'], (float)$l['picked_quantity']);
+                $byProd[(int)$l['product_id']] = ($byProd[(int)$l['product_id']] ?? 0) + $q;
+            }
+            $neg = [];
+            foreach ($byProd as $pid => $q) {
+                $av = scan_avail_for_doc($pid, $docId);
+                if ($q > $av + 0.0000001 && Stock::negativeAllowed($pid)) {
+                    $pr = DB::one('SELECT p.code, u.code AS unit FROM products p JOIN units u ON u.id = p.unit_id WHERE p.id = :i',
+                                  ['i' => $pid]);
+                    $neg[] = $pr['code'] . ' ' . fmt_qty($av - $q) . ' ' . $pr['unit'];
+                }
+            }
+            if ($neg) {
+                api_out(['ok' => false, 'code' => 'negconfirm',
+                         'error' => 'Doklad pôjde do mínusu: ' . implode(', ', $neg) . '. Naozaj ukončiť?']);
+            }
         }
         DB::begin();
         try {
@@ -812,7 +851,8 @@ switch ($a) {
         }
         scan_lock_release($docId);
         Audit::log('DOCUMENT', $docId, 'PICKED', 'Skener – vybavenie a realizácia dokladu');
-        api_out(['ok' => true, 'message' => 'Hotovo – doklad ' . $doc['number'] . ' je zrealizovaný.']);
+        api_out(['ok' => true, 'message' => 'Hotovo – doklad ' . $doc['number'] . ' je zrealizovaný.'
+                 . (!empty($res['negative']) ? ' POZOR – do mínusu išlo: ' . implode(', ', $res['negative']) . '.' : '')]);
 
     /* ======================= RUČNÉ ZADANIE =======================
        Keď sa kód nedá naskenovať (poškodený štítok, chýba): vyhľadanie
@@ -985,7 +1025,8 @@ switch ($a) {
             api_out(['ok' => true, 'kind' => 'product', 'title' => $prod['code'] . ' – ' . $prod['name'],
                      'total' => fmt_qty(scan_total_qty((int)$prod['id'])) . ' ' . $prod['unit_code']
                               . ' · voľné ' . fmt_qty(scan_on_hand((int)$prod['id']))
-                              . (($bl = scan_blocked_qty((int)$prod['id'])) > 0 ? ' · blokované ' . fmt_qty($bl) : ''),
+                              . (($bl = scan_blocked_qty((int)$prod['id'])) > 0 ? ' · blokované ' . fmt_qty($bl) : '')
+                              . (Stock::negativeOnCard((int)$prod['id']) ? ' · výdaj do mínusu povolený' : ''),
                      'rows' => array_map(static fn($r) => [
                          'si' => (int)$r['id'], 'title' => (string)($r['loc'] ?: 'bez lokácie'),
                          'sub' => ($r['batch_no'] !== '' ? 'šarža ' . $r['batch_no'] : '')

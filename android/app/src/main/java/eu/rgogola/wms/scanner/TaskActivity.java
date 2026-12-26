@@ -366,14 +366,29 @@ public class TaskActivity extends BaseActivity {
     }
 
     private void finishTask(boolean adjust) {
-        post("task_finish", Api.o("id", id, "adjust", adjust ? 1 : 0), r -> {
+        finishTask(adjust, false);
+    }
+
+    private void finishTask(boolean adjust, boolean negOk) {
+        post("task_finish", Api.o("id", id, "adjust", adjust ? 1 : 0, "neg_ok", negOk ? 1 : 0), r -> {
+            if ("negconfirm".equals(r.optString("code"))) {
+                new Sheet(this)
+                        .title("⚠ Výdaj do mínusu")
+                        .text(r.optString("error"))
+                        .action("▶", "Späť ku skenovaniu", "doklad zostane otvorený", Ui.INK, () -> { })
+                        .action("−", "Ukončiť aj do mínusu", "zásoba pôjde do mínusu – vyrovná ju príjem alebo inventúra",
+                                Ui.BAD, () -> finishTask(adjust, true))
+                        .show();
+                beep("err");
+                return;
+            }
             if ("short".equals(r.optString("code"))) {
                 new Sheet(this)
                         .title("Nie je všetko naskenované")
                         .text(r.optString("error"))
                         .action("▶", "Pokračovať v skenovaní", "doklad zostane otvorený", Ui.INK, () -> { })
                         .action("✓", "Ukončiť s naskenovaným", "množstvá na doklade sa prispôsobia skutočnosti",
-                                Ui.OK, () -> finishTask(true))
+                                Ui.OK, () -> finishTask(true, negOk))
                         .show();
                 beep("warn");
                 return;

@@ -921,10 +921,30 @@ chown -R www-data:www-data storage/</code></pre>
 <li><strong>balenie</strong> – koľko kusov je v kartóne</li>
 <li><strong>hlavný dodávateľ</strong> – podľa neho sa delí návrh objednávky</li>
 <li><strong>sledovanie šarží</strong> – zapnite pri tovare s expiráciou</li>
+<li><strong>povoliť výdaj do mínusu</strong> – tovar sa smie vydať aj bez zásoby (kapitola 5.3.2)</li>
 <li><strong>čiarové kódy</strong> – ľubovoľný počet, každý s údajom koľko MJ predstavuje</li>
 <li><strong>ceny dodávateľov</strong> – s históriou a množstvennými pásmami</li>
 </ul>
 <p>Pri stovkách položiek ich nezadávajte ručne – použite import z Excelu (kapitola 11).</p>
+<h3 id="hromadná-zmena-kariet">5.3.1 Hromadná zmena kariet</h3>
+<p>V zozname tovaru označte karty v prvom stĺpci (hlavička označí všetky na strane). Nad zoznamom sa otvorí panel <strong>Hromadná zmena označených kariet</strong>: zaškrtnite, čo sa má zmeniť – kategória, DPH, minimum, maximum, hlavný dodávateľ, aktívna karta, sledovanie šarží, výdaj do mínusu, zmena predajnej alebo nákupnej ceny o percento – a ťuknite na <em>Zmeniť označené karty</em>. Ostatné údaje zostanú. Potrebné je právo <em>Hromadné zmeny skladových kariet</em>; zmena sa zapíše do auditu.</p>
+<h3 id="výdaj-do-mínusu">5.3.2 Výdaj do mínusu</h3>
+<p>Bežne sa tovar, ktorý na sklade nie je, vydať nedá – doklad sa odmietne s hláškou <em>Nedostatok zásoby</em>. Pri tovare, ktorý odchádza skôr, než sa zapíše príjemka (dodávka priamo k zákazníkovi, materiál na meter, spotrebný materiál), sa dá výdaj do mínusu povoliť. Musia platiť <strong>obe</strong> podmienky:</p>
+<ol type="1">
+<li>na <strong>skladovej karte</strong> je zaškrtnuté <em>Povoliť výdaj do mínusu</em> (jednotlivo, hromadnou zmenou alebo importom – stĺpec <em>Výdaj do mínusu (1/0)</em>),</li>
+<li>používateľ má právo <strong>Výdaj do mínusu</strong> (<code>stock.negative</code>, modul <em>Sklad</em>) – správca ho zaškrtne pri role.</li>
+</ol>
+<p>Čo platí pri výdaji do mínusu:</p>
+<ul>
+<li>ide len o <strong>výdaj dokladom</strong> (výdajka, vratka dodávateľovi…); presun medzi regálmi ani prevodka do mínusu nejdú,</li>
+<li><strong>blokované</strong> ani cudzie <strong>rezervované</strong> kusy sa ani tak nevydajú,</li>
+<li>pri výdaji bez regálu sa najprv vezme všetko, čo na regáloch je, chýbajúce ide do mínusu na poslednom regáli (alebo na predvolenom regáli karty),</li>
+<li>po realizácii hláška povie <strong>POZOR – zásoba išla do mínusu: KLIESTE (A-01) −3</strong> a zapíše sa do auditu,</li>
+<li><strong>skener</strong> (aplikácia aj prehliadač) pri skenovaní ukáže oranžovo <em>POZOR – do mínusu: na vydanie je voľných len 5 ks, sklad pôjde na −3</em> a pred ukončením dokladu sa výslovne opýta <em>Doklad pôjde do mínusu… Naozaj ukončiť?</em>; v kontrole tovaru je <em>výdaj do mínusu povolený</em>,</li>
+<li>najbližší <strong>príjem</strong> mínus najprv vyrovná; do ocenenia (vrstvy FIFO) ide len to, čo stav dostane nad nulu, a priemerná cena sa vezme z ceny príjmu. Mínus sa dá vyrovnať aj inventúrou.</li>
+</ul>
+<p>Záporné stavy nájdete v <em>Číselníky → Tovar → Záporná zásoba</em> (aspoň na jednom regáli) a v kontrole dát (<code>php tools/check_integrity.php</code>) – pri karte s povoleným mínusom je to upozornenie, pri ostatných chyba.</p>
+<p>Bez zaškrtnutej karty ani s právom do mínusu nič neide; s kartou, ale bez práva hláška povie <em>Karta výdaj do mínusu povoľuje, ale na to nemáte právo.</em></p>
 <h2 id="partneri">5.4 Partneri</h2>
 <p>Dodávatelia a odberatelia, ktorí sa objavia na dokladoch. U dodávateľa je dôležitý <strong>e-mail</strong> – bez neho sa nedá odoslať objednávka.</p>
 <h2 id="číselné-rady">5.5 Číselné rady</h2>
@@ -2806,82 +2826,86 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <td>realizácia dokladu do zásob</td>
 </tr>
 <tr class="odd">
+<td><code>stock.negative</code></td>
+<td>výdaj do mínusu pri tovare, ktorý to má povolené na karte (kapitola 5.3.2)</td>
+</tr>
+<tr class="even">
 <td><code>scan.product_new</code></td>
 <td>skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>scan.location_new</code></td>
 <td>skener smie založiť regál pre neznámy kód (kapitola 13.11)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>scan.doc_items</code></td>
 <td>skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>doc.cancel</code></td>
 <td>storno zrealizovaného dokladu</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stock.view</code></td>
 <td>zásoby a pohyby</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>inventory.view</code> / <code>inventory.edit</code></td>
 <td>inventúry</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>order.view</code> / <code>order.edit</code></td>
 <td>objednávky</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>report.view</code></td>
 <td>prehľady a export</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.users</code></td>
 <td>správa používateľov</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.roles</code></td>
 <td>roly a práva</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.company</code></td>
 <td>nastavenia spoločnosti, uzávierka, integrita</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.series</code></td>
 <td>číselné rady</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>admin.audit</code></td>
 <td>auditný denník</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>admin.errors</code></td>
 <td>chyby aplikácie</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>stock.block</code></td>
 <td>blokovanie zásoby (karanténa) a vyradenie sériového kusa</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>price.purchase</code></td>
 <td>nákupné a obstarávacie ceny (bez neho sa zakryjú)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>claim.view</code> / <code>claim.edit</code></td>
 <td>reklamácie a vratky</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>serial.view</code></td>
 <td>evidencia sériových čísel</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>kit.edit</code></td>
 <td>montáž a rozobranie sád</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>shipment.view</code> / <code>shipment.edit</code></td>
 <td>expedícia, zásielky a prepravcovia</td>
 </tr>

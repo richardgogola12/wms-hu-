@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('bulk') !== '1') {
         'volume_m3'           => post_num('volume_m3'),
         'batch_tracked'       => post_int('batch_tracked') ? 1 : 0,
         'serial_tracked'      => post_int('serial_tracked') ? 1 : 0,
+        'allow_negative'      => post_int('allow_negative') ? 1 : 0,
         'default_location_id' => post_int('default_location_id') ?: null,
         'is_active'           => post_int('is_active') ? 1 : 0,
     ];
@@ -115,6 +116,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('bulk') === '1') {
     if (post_int('ch_batch')) {
         $set['batch_tracked'] = post_int('batch_tracked') ? 1 : 0;
         $what[] = 'sledovanie šarží';
+    }
+    if (post_int('ch_negative')) {
+        $set['allow_negative'] = post_int('allow_negative') ? 1 : 0;
+        $what[] = 'výdaj do mínusu';
     }
 
     /* percentuálna zmena cien – mení sa z existujúcej hodnoty, preto
@@ -248,7 +253,7 @@ if ($a === 'new' || $a === 'edit') {
         $p = ['id' => 0, 'code' => '', 'ean' => '', 'name' => '', 'description' => '', 'category_id' => null,
               'unit_id' => (int)($units[0]['id'] ?? 0), 'vat_rate' => 23, 'purchase_price' => 0, 'sale_price' => 0,
               'min_stock' => 0, 'max_stock' => 0, 'pack_size' => 0, 'default_supplier_id' => null, 'weight_kg' => 0, 'volume_m3' => 0, 'batch_tracked' => 0,
-              'serial_tracked' => 0, 'default_location_id' => null, 'is_active' => 1];
+              'serial_tracked' => 0, 'allow_negative' => 0, 'default_location_id' => null, 'is_active' => 1];
     }
     $locations = DB::all(
         'SELECT l.id, l.code, w.code AS wh_code FROM locations l
@@ -418,6 +423,14 @@ if ($a === 'new' || $a === 'edit') {
                          <?= (int)$p['serial_tracked'] ? 'checked' : '' ?>>
                   <label class="form-check-label" for="st">Sledovať sériové čísla</label></div>
               </div>
+              <div class="col-md-6 mb-r">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="allow_negative" value="1" id="an"
+                         <?= (int)($p['allow_negative'] ?? 0) ? 'checked' : '' ?>>
+                  <label class="form-check-label" for="an">Povoliť výdaj do mínusu</label></div>
+                <div class="text-muted" style="font-size:12px">Vydá sa aj bez zásoby – len používateľ s právom
+                  <i>Výdaj do mínusu</i>. Záporný stav vyrovná príjem alebo inventúra.</div>
+              </div>
             </div>
             <div class="hx-note">
               Sledovanie sa zapína pred prvým príjmom. Keď už tovar na sklade leží,
@@ -479,6 +492,10 @@ if ($stockF === 'positive') {
     $having = 'HAVING on_hand = 0';
 } elseif ($stockF === 'low') {
     $having = 'HAVING p.min_stock > 0 AND on_hand < p.min_stock';
+} elseif ($stockF === 'negative') {
+    /* záporný stav aspoň na jednom regáli (súčet môže byť kladný) */
+    $where[] = 'p.id IN (SELECT si2.product_id FROM stock_items si2 WHERE si2.company_id = :negc AND si2.quantity < 0)';
+    $params['negc'] = $cid;
 }
 /* Zásoba na karte = zásoba na sklade z pätičky (alebo na povolených). */
 $prWh     = wh_cond('si.warehouse_id');
@@ -555,7 +572,7 @@ $RIBBON['labels'] = url('product_labels', ['cat' => $catId, 'q' => $q]);
 $prKeep = ['q' => $q, 'cat' => $catId, 'active' => $active, 'stockf' => $stockF];
 $prSt = [];
 foreach (['positive' => ['boxes-stacked', 'Skladom'], 'zero' => ['box-open', 'Nulová zásoba'],
-          'low' => ['triangle-exclamation', 'Pod minimom']] as $k => [$ic, $nm]) {
+          'low' => ['triangle-exclamation', 'Pod minimom'], 'negative' => ['circle-minus', 'Záporná zásoba']] as $k => [$ic, $nm]) {
     $prSt[] = [$ic, $nm, url('products', ['stockf' => $stockF === $k ? '' : $k] + $prKeep), 'small', null,
                'on' => $stockF === $k];
 }
@@ -599,6 +616,49 @@ include __DIR__ . '/../views/grid_form.php';
 <form method="post" id="bulkForm">
 <?= csrf_field() ?>
 <input type="hidden" name="bulk" value="1">
+<?php if ($canBulk): ?>
+<details class="hx-panel mb-2" id="bulkPanel">
+  <summary class="hx-panel-head" style="cursor:pointer"><i class="fa-solid fa-pen-to-square"></i>
+    Hromadná zmena označených kariet <span class="text-muted" id="bulkCnt" style="font-weight:400"></span></summary>
+  <div class="hx-panel-body">
+    <div class="text-muted mb-2" style="font-size:12px">Zaškrtnite, čo sa má zmeniť – ostatné zostane, ako je.
+      Karty označte v prvom stĺpci zoznamu.</div>
+    <div class="row g-2 align-items-center">
+      <?php
+      $bulkRow = static function (string $ch, string $label, string $field): void { ?>
+        <div class="col-md-6 col-xl-4"><div class="input-group input-group-sm">
+          <span class="input-group-text"><input class="form-check-input mt-0 me-1" type="checkbox" name="ch_<?= h($ch) ?>" value="1"
+            id="ch_<?= h($ch) ?>"><label for="ch_<?= h($ch) ?>" style="min-width:120px"><?= h($label) ?></label></span>
+          <?= $field ?></div></div>
+      <?php };
+      $catOpt = '<option value="0">— bez kategórie —</option>';
+      foreach ($categories as $c) {
+          $catOpt .= '<option value="' . (int)$c['id'] . '">' . h((string)$c['code']) . ' – ' . h((string)$c['name']) . '</option>';
+      }
+      $supOpt = '<option value="0">— žiadny —</option>';
+      foreach (DB::all("SELECT id, code, name FROM partners WHERE company_id = :c AND is_active = 1
+                         AND partner_type IN ('SUPPLIER','BOTH') ORDER BY name", ['c' => $cid]) as $sp) {
+          $supOpt .= '<option value="' . (int)$sp['id'] . '">' . h((string)$sp['code']) . ' – ' . h((string)$sp['name']) . '</option>';
+      }
+      $yn = static fn(string $n) => '<select name="' . $n . '" class="form-select"><option value="1">áno</option><option value="0">nie</option></select>';
+      $bulkRow('category', 'Kategória', '<select name="category_id" class="form-select">' . $catOpt . '</select>');
+      $bulkRow('vat', 'DPH %', '<input name="vat_rate" class="form-control text-end" inputmode="decimal" value="23">');
+      $bulkRow('min', 'Minimum', '<input name="min_stock" class="form-control text-end" inputmode="decimal" value="0">');
+      $bulkRow('max', 'Maximum', '<input name="max_stock" class="form-control text-end" inputmode="decimal" value="0">');
+      $bulkRow('supplier', 'Hlavný dodávateľ', '<select name="default_supplier_id" class="form-select">' . $supOpt . '</select>');
+      $bulkRow('active', 'Aktívna karta', $yn('is_active'));
+      $bulkRow('batch', 'Sledovať šarže', $yn('batch_tracked'));
+      $bulkRow('negative', 'Výdaj do mínusu', $yn('allow_negative'));
+      $bulkRow('price', 'Zmena ceny o %', '<select name="price_col" class="form-select" style="max-width:120px">'
+          . '<option value="sale_price">predajná</option>' . (can_cost() ? '<option value="purchase_price">nákupná</option>' : '')
+          . '</select><input name="price_pct" class="form-control text-end" inputmode="decimal" placeholder="napr. 5 alebo -10">');
+      ?>
+    </div>
+    <button class="btn btn-primary btn-sm mt-2" data-confirm="Zmeniť označené karty?">
+      <i class="fa-solid fa-check"></i> Zmeniť označené karty</button>
+  </div>
+</details>
+<?php endif; ?>
 
 <div class="hx-grid-wrap">
   <table class="hx-grid" data-server-filter="1">
@@ -661,6 +721,21 @@ foreach ($prDel as $delId): ?>
   th.querySelector('input').addEventListener('change', function () {
     var on = this.checked;
     document.querySelectorAll('.pickOne').forEach(function (c) { c.checked = on; });
+    cnt();
+  });
+  function cnt() {
+    var n = document.querySelectorAll('.pickOne:checked').length, el = document.getElementById('bulkCnt');
+    if (el) { el.textContent = n ? '(' + n + ' označených)' : ''; }
+    var pn = document.getElementById('bulkPanel');
+    if (pn && n && !pn.open) { pn.open = true; }
+  }
+  document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('pickOne')) { cnt(); } });
+  /* pole s hodnotou zaškrtne aj „zmeniť" – nech sa nezabudne */
+  document.querySelectorAll('#bulkPanel .input-group').forEach(function (g) {
+    var ch = g.querySelector('input[type=checkbox]');
+    g.querySelectorAll('select, input:not([type=checkbox])').forEach(function (f) {
+      f.addEventListener('change', function () { ch.checked = true; });
+    });
   });
 }());
 </script>

@@ -355,6 +355,8 @@ CREATE TABLE IF NOT EXISTS `products` (
   `volume_m3`           DECIMAL(12,4) NOT NULL DEFAULT 0,
   `batch_tracked`       TINYINT(1)   NOT NULL DEFAULT 0,
   `serial_tracked`      TINYINT(1)   NOT NULL DEFAULT 0,
+  -- výdaj do mínusu: tovar sa smie vydať aj bez zásoby (s právom stock.negative)
+  `allow_negative`      TINYINT(1)   NOT NULL DEFAULT 0,
   `default_location_id` INT UNSIGNED     NULL DEFAULT NULL,  -- kam tovar patrí (riadené zakladanie)
   `is_active`           TINYINT(1)   NOT NULL DEFAULT 1,
   `created_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1573,7 +1575,8 @@ CALL wms_add_column('products', 'weight_kg', '`weight_kg` DECIMAL(12,3) NOT NULL
 CALL wms_add_column('products', 'volume_m3', '`volume_m3` DECIMAL(12,4) NOT NULL DEFAULT 0 AFTER `weight_kg`');
 CALL wms_add_column('products', 'batch_tracked', '`batch_tracked` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `volume_m3`');
 CALL wms_add_column('products', 'serial_tracked', '`serial_tracked` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `batch_tracked`');
-CALL wms_add_column('products', 'default_location_id', '`default_location_id` INT UNSIGNED     NULL DEFAULT NULL AFTER `serial_tracked`');
+CALL wms_add_column('products', 'allow_negative', '`allow_negative` TINYINT(1)   NOT NULL DEFAULT 0 AFTER `serial_tracked`');
+CALL wms_add_column('products', 'default_location_id', '`default_location_id` INT UNSIGNED     NULL DEFAULT NULL AFTER `allow_negative`');
 CALL wms_add_column('products', 'is_active', '`is_active` TINYINT(1)   NOT NULL DEFAULT 1 AFTER `default_location_id`');
 CALL wms_add_column('products', 'created_at', '`created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER `is_active`');
 CALL wms_add_column('products', 'updated_at', '`updated_at` DATETIME         NULL DEFAULT NULL AFTER `created_at`');
@@ -2606,6 +2609,7 @@ INSERT IGNORE INTO `permissions` (`code`,`name`,`module`) VALUES
 ('attach.view','Prílohy a komentáre - zobrazenie','Ostatné'),
 ('attach.edit','Prílohy a komentáre - editácia','Ostatné'),
 ('stock.block','Blokovanie zásoby (karanténa)','Sklad'),
+('stock.negative','Výdaj do mínusu (tovar s povoleným mínusom na karte)','Sklad'),
 ('claim.view','Reklamácie – prehľad','Sklad'),
 ('serial.view','Sériové čísla – vyhľadávanie','Sklad'),
 ('kit.edit','Montáž a rozobranie sád','Sklad'),

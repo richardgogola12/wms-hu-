@@ -38,6 +38,7 @@ final class Importer
                     'volume_m3'      => ['Objem (m³)', false, ['objem', 'volume', 'm3']],
                     'batch_tracked'  => ['Sledovať šarže (1/0)', false, ['sarza', 'sarze', 'batch']],
                     'serial_tracked' => ['Sledovať sériové čísla (1/0)', false, ['seriove', 'serial']],
+                    'allow_negative' => ['Výdaj do mínusu (1/0)', false, ['minus', 'zaporne', 'negative']],
                     'is_active'      => ['Aktívna karta (1/0)', false, ['aktivna', 'aktivny', 'active']],
                 ],
             ],
@@ -426,7 +427,7 @@ final class Importer
                         $data[$k] = $dflt;
                     }
                 }
-                foreach (['batch_tracked', 'serial_tracked'] as $k) {
+                foreach (['batch_tracked', 'serial_tracked', 'allow_negative'] as $k) {
                     if ($r[$k] !== '') {
                         $data[$k] = self::bool($r[$k]);
                     } elseif ($v['id'] === 0) {

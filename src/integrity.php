@@ -184,7 +184,8 @@ final class Integrity
     private static function negativeStock(int $companyId): array
     {
         $rows = DB::all(
-            'SELECT si.id, si.quantity, p.code AS product_code, w.code AS wh_code, l.code AS loc_code
+            'SELECT si.id, si.quantity, p.code AS product_code, w.code AS wh_code, l.code AS loc_code,
+                    p.allow_negative
              FROM stock_items si
              JOIN products p ON p.id = si.product_id
              JOIN warehouses w ON w.id = si.warehouse_id
@@ -197,13 +198,15 @@ final class Integrity
             $issues[] = [
                 'id'   => (int)$r['id'],
                 'what' => $r['product_code'] . ' · ' . $r['wh_code'] . ($r['loc_code'] ? ' · ' . $r['loc_code'] : ''),
-                'detail' => 'záporný stav ' . fmt_qty($r['quantity']),
+                'detail' => 'záporný stav ' . fmt_qty($r['quantity'])
+                          . ((int)($r['allow_negative'] ?? 0) === 1 ? ' (karta výdaj do mínusu povoľuje – vyrovná príjem alebo inventúra)' : ' – karta mínus nepovoľuje'),
                 'fix'  => null,
             ];
         }
         return [
             'title' => 'Záporné zásoby',
-            'desc'  => 'Systém zápornú zásobu nepovoľuje – ak sa objaví, ide o zásah mimo aplikácie.',
+            'desc'  => 'Záporná zásoba vzniká len pri karte s povoleným výdajom do mínusu (právo stock.negative). '
+                     . 'Pri ostatných kartách ide o zásah mimo aplikácie.',
             'count' => count($rows),
             'issues' => $issues,
             'fixable' => false,

@@ -498,11 +498,62 @@ a počet, aby ste si omylom nezaložili tisícky regálov.
 - **balenie** – koľko kusov je v kartóne
 - **hlavný dodávateľ** – podľa neho sa delí návrh objednávky
 - **sledovanie šarží** – zapnite pri tovare s expiráciou
+- **povoliť výdaj do mínusu** – tovar sa smie vydať aj bez zásoby (kapitola 5.3.2)
 - **čiarové kódy** – ľubovoľný počet, každý s údajom koľko MJ predstavuje
 - **ceny dodávateľov** – s históriou a množstvennými pásmami
 
 Pri stovkách položiek ich nezadávajte ručne – použite import z Excelu
 (kapitola 11).
+
+### 5.3.1 Hromadná zmena kariet
+
+V zozname tovaru označte karty v prvom stĺpci (hlavička označí všetky na
+strane). Nad zoznamom sa otvorí panel **Hromadná zmena označených
+kariet**: zaškrtnite, čo sa má zmeniť – kategória, DPH, minimum,
+maximum, hlavný dodávateľ, aktívna karta, sledovanie šarží, výdaj do
+mínusu, zmena predajnej alebo nákupnej ceny o percento – a ťuknite na
+*Zmeniť označené karty*. Ostatné údaje zostanú. Potrebné je právo
+*Hromadné zmeny skladových kariet*; zmena sa zapíše do auditu.
+
+### 5.3.2 Výdaj do mínusu
+
+Bežne sa tovar, ktorý na sklade nie je, vydať nedá – doklad sa odmietne
+s hláškou *Nedostatok zásoby*. Pri tovare, ktorý odchádza skôr, než sa
+zapíše príjemka (dodávka priamo k zákazníkovi, materiál na meter,
+spotrebný materiál), sa dá výdaj do mínusu povoliť. Musia platiť **obe**
+podmienky:
+
+1. na **skladovej karte** je zaškrtnuté *Povoliť výdaj do mínusu*
+   (jednotlivo, hromadnou zmenou alebo importom – stĺpec *Výdaj do mínusu
+   (1/0)*),
+2. používateľ má právo **Výdaj do mínusu** (`stock.negative`, modul
+   *Sklad*) – správca ho zaškrtne pri role.
+
+Čo platí pri výdaji do mínusu:
+
+- ide len o **výdaj dokladom** (výdajka, vratka dodávateľovi…); presun
+  medzi regálmi ani prevodka do mínusu nejdú,
+- **blokované** ani cudzie **rezervované** kusy sa ani tak nevydajú,
+- pri výdaji bez regálu sa najprv vezme všetko, čo na regáloch je,
+  chýbajúce ide do mínusu na poslednom regáli (alebo na predvolenom
+  regáli karty),
+- po realizácii hláška povie **POZOR – zásoba išla do mínusu: KLIESTE
+  (A-01) −3** a zapíše sa do auditu,
+- **skener** (aplikácia aj prehliadač) pri skenovaní ukáže oranžovo
+  *POZOR – do mínusu: na vydanie je voľných len 5 ks, sklad pôjde na −3*
+  a pred ukončením dokladu sa výslovne opýta *Doklad pôjde do mínusu…
+  Naozaj ukončiť?*; v kontrole tovaru je *výdaj do mínusu povolený*,
+- najbližší **príjem** mínus najprv vyrovná; do ocenenia (vrstvy FIFO)
+  ide len to, čo stav dostane nad nulu, a priemerná cena sa vezme z ceny
+  príjmu. Mínus sa dá vyrovnať aj inventúrou.
+
+Záporné stavy nájdete v *Číselníky → Tovar → Záporná zásoba* (aspoň na
+jednom regáli) a v kontrole dát (`php tools/check_integrity.php`) – pri
+karte s povoleným mínusom je to upozornenie, pri ostatných chyba.
+
+Bez zaškrtnutej karty ani s právom do mínusu nič neide; s kartou, ale
+bez práva hláška povie *Karta výdaj do mínusu povoľuje, ale na to nemáte
+právo.*
 
 ## 5.4 Partneri
 
@@ -2610,6 +2661,7 @@ naďalej – nové právo nikomu nič nezoberie.
 | `doc.out.view` / `doc.out.edit` | výdajky |
 | `doc.transfer.view` / `doc.transfer.edit` | prevodky a presun lokácií |
 | `doc.post` | realizácia dokladu do zásob |
+| `stock.negative` | výdaj do mínusu pri tovare, ktorý to má povolené na karte (kapitola 5.3.2) |
 | `scan.product_new` | skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11) |
 | `scan.location_new` | skener smie založiť regál pre neznámy kód (kapitola 13.11) |
 | `scan.doc_items` | skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera |

@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('danger', 'Nemáte právo realizovať tento typ dokladu.');
         } else {
             $res = Stock::postDocument($id, $uid);
-            flash($res['ok'] ? 'success' : 'danger', h($res['message']));
+            flash($res['ok'] ? (!empty($res['negative']) ? 'warning' : 'success') : 'danger', h($res['message']));
         }
         redirect(url('document_view', ['id' => $id]));
     }

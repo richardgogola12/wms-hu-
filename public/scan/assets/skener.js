@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.4';
+  var VERSION = '1.5';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1631,14 +1631,22 @@
       if (s.task && s.task.progress >= 100) { s.msgOk('Všetko naskenované – doklad môžete ukončiť.'); }
     });
   };
-  TaskScreen.prototype.finishTask = function (adjust) {
+  TaskScreen.prototype.finishTask = function (adjust, negOk) {
     var s = this;
-    s.post('task_finish', { id: s.id, adjust: adjust ? 1 : 0 }, function (r) {
+    s.post('task_finish', { id: s.id, adjust: adjust ? 1 : 0, neg_ok: negOk ? 1 : 0 }, function (r) {
+      if (r.code === 'negconfirm') {
+        beep('err');
+        dialog({ title: '⚠ Výdaj do mínusu', message: r.error, actions: [
+          ['▶', 'Späť ku skenovaniu', 'doklad zostane otvorený', '', function () { }],
+          ['−', 'Ukončiť aj do mínusu', 'zásoba pôjde do mínusu – vyrovná ju príjem alebo inventúra', 'bad',
+            function () { s.finishTask(adjust, true); }]] });
+        return;
+      }
       if (r.code === 'short') {
         beep('warn');
         dialog({ title: 'Nie je všetko naskenované', message: r.error, actions: [
           ['▶', 'Pokračovať v skenovaní', 'doklad zostane otvorený', '', function () { }],
-          ['✓', 'Ukončiť s naskenovaným', 'množstvá na doklade sa prispôsobia skutočnosti', 'ok', function () { s.finishTask(true); }]] });
+          ['✓', 'Ukončiť s naskenovaným', 'množstvá na doklade sa prispôsobia skutočnosti', 'ok', function () { s.finishTask(true, negOk); }]] });
         return;
       }
       if (s.failed(r)) { return; }

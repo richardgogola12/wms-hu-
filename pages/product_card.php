@@ -259,6 +259,8 @@ include __DIR__ . '/../views/header.php';
           <tr><td class="text-muted">Hmotnosť / objem</td><td><?= fmt_qty($p['weight_kg']) ?> kg / <?= fmt_qty($p['volume_m3'], 4) ?> m³</td></tr>
           <tr><td class="text-muted">Šarže / sériové č.</td>
               <td><?= (int)$p['batch_tracked'] ? 'áno' : 'nie' ?> / <?= (int)$p['serial_tracked'] ? 'áno' : 'nie' ?></td></tr>
+          <tr><td class="text-muted">Výdaj do mínusu</td>
+              <td><?= (int)($p['allow_negative'] ?? 0) ? '<b class="text-danger">povolený</b>' : 'nie' ?></td></tr>
           <tr><td class="text-muted">Stav karty</td>
               <td><?= (int)$p['is_active'] ? '<span class="hx-status st-posted">Aktívna</span>' : '<span class="hx-status st-cancelled">Neaktívna</span>' ?></td></tr>
           <tr><td class="text-muted">Vytvorená</td><td><?= h(fmt_datetime($p['created_at'])) ?></td></tr>

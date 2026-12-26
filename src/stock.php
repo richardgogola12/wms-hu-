@@ -239,6 +239,9 @@ final class Stock
     /** @var array<int,string> ocenenie firmy – aby sme sa nepýtali pri každom riadku */
     private static array $valuationCache = [];
 
+    /** Čo išlo pri poslednej realizácii do mínusu – na upozornenie v hláške. */
+    private static array $negLog = [];
+
     /** Vráti 'AVG' alebo 'FIFO' podľa nastavenia firmy. */
     public static function valuationMethod(int $companyId): string
     {
@@ -292,6 +295,22 @@ final class Stock
                 continue;
             }
             $plan = self::pickLocations($companyId, $whId, $pid, $qty, $batch);
+            if ($plan['short'] > 0.0000001 && self::negativeAllowed($pid)) {
+                /* výdaj do mínusu: čo je, vezme sa z regálov, chýbajúce ide
+                   do mínusu na poslednom z nich (alebo na predvolenom regáli
+                   karty) – nie „bez lokácie", kde by sa záporný stav stratil */
+                if ($plan['lines']) {
+                    $last = count($plan['lines']) - 1;
+                    $plan['lines'][$last]['quantity'] = round((float)$plan['lines'][$last]['quantity'] + $plan['short'], 3);
+                } else {
+                    $def = (int)DB::val('SELECT COALESCE(default_location_id,0) FROM products WHERE id = :p', ['p' => $pid], 0);
+                    if ($def <= 0) {
+                        continue;
+                    }
+                    $plan['lines'][] = ['location_id' => $def, 'batch_no' => $batch, 'expiry_date' => null, 'quantity' => $qty];
+                }
+                $plan['short'] = 0.0;
+            }
             if (!$plan['lines'] || $plan['short'] > 0.0000001) {
                 continue;   /* nie je dosť nikde – nech to povie bežná kontrola */
             }
@@ -743,6 +762,22 @@ final class Stock
         return ['ok' => $moved > 0, 'message' => $msg, 'moved' => $moved, 'skipped' => $skipped];
     }
 
+    /** Má karta zapnutý výdaj do mínusu? (Kým databáza stĺpec nemá, nie.) */
+    public static function negativeOnCard(int $productId): bool
+    {
+        try {
+            return (int)DB::val('SELECT allow_negative FROM products WHERE id = :i', ['i' => $productId], 0) === 1;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** Smie aktuálny používateľ vydať tento tovar do mínusu? */
+    public static function negativeAllowed(int $productId): bool
+    {
+        return class_exists('Auth', false) && Auth::can('stock.negative') && self::negativeOnCard($productId);
+    }
+
     /* ------------------------------------------------------------------
      * Jeden pohyb (interné) – zapíše stock_items + stock_movements
      * ------------------------------------------------------------------ */
@@ -775,6 +810,14 @@ final class Stock
 
         if ($direction === 'IN') {
             $after = $before + $qty;
+            /* Príjem po výdaji do mínusu: chýbajúce kusy sa „splatia" a do
+               vrstiev ide len to, čo stav dostane nad nulu – inak by vrstvy
+               ukazovali viac tovaru, než na sklade je. Priemer berie cenu
+               tohto príjmu, záporný stav sa do neho nemieša. */
+            $whBefore = $touchLayers ? (float)DB::val(
+                'SELECT COALESCE(SUM(quantity),0) FROM stock_items
+                  WHERE company_id = :c AND warehouse_id = :w AND product_id = :p AND batch_no = :b',
+                ['c' => $companyId, 'w' => $warehouseId, 'p' => $productId, 'b' => $batch], 0.0) : 0.0;
             /* Vážený priemer nákupnej ceny. Počíta sa aj s nulovou cenou:
                bezplatný príjem (vzorky, bonus, náhrada) je tovar, ktorý nič
                nestál, a priemer má preto klesnúť. Kedysi sa pri nule priemer
@@ -782,26 +825,36 @@ final class Stock
                vzoriek tak navýšilo hodnotu zásoby o desaťtisíce eur, ktoré
                firma nikdy nezaplatila, a v tejto podobe to išlo aj do
                podkladov pre účtovníctvo. */
-            $avg = $after > 0 ? (($before * $avg) + ($qty * $unitPrice)) / $after : $unitPrice;
+            $avg = $before < 0 ? $unitPrice
+                 : ($after > 0 ? (($before * $avg) + ($qty * $unitPrice)) / $after : $unitPrice);
             /* Vrstvu zakladáme vždy – aj pri váženom priemere. Vďaka tomu
                sa dá firma prepnúť na FIFO bez toho, aby sa musela história
                dopočítavať spätne. Presun v rámci jedného skladu vrstvy
                neberie ani nezakladá – tovar sklad neopustil a jeho
                obstarávacia cena sa meniť nemá. */
             if ($touchLayers) {
+                $layerQty = $whBefore < 0 ? max(0.0, $whBefore + $qty) : $qty;
                 self::layerAdd($companyId, $warehouseId, $productId, $batch,
-                               $qty, $unitPrice, $documentId, $movementDate);
+                               $layerQty, $unitPrice, $documentId, $movementDate);
             }
         } else {
             $after    = $before - $qty;
             $reserved = (float)($st['reserved_quantity'] ?? 0);
 
-            if ($after < -0.0000001) {
+            /* Do mínusu len výdaj dokladom (nie presun), len tovar, ktorý to
+               má na karte povolené, a len používateľ s právom stock.negative. */
+            if ($after < -0.0000001 && !($touchLayers && doc_type_dir($docType) === 'out' && self::negativeAllowed($productId))) {
                 $pName = (string)DB::val('SELECT name FROM products WHERE id = :id', ['id' => $productId], '');
                 throw new RuntimeException(
                     'Nedostatok zásoby: ' . $pName . ' – na sklade ' . fmt_qty($before)
                     . ', požadované ' . fmt_qty($qty) . '.'
+                    . (self::negativeOnCard($productId) ? ' Karta výdaj do mínusu povoľuje, ale na to nemáte právo.' : '')
                 );
+            }
+            if ($after < -0.0000001) {
+                $pc = (string)DB::val('SELECT code FROM products WHERE id = :id', ['id' => $productId], '');
+                $lc = $locationId ? (string)DB::val('SELECT code FROM locations WHERE id = :i', ['i' => $locationId], '') : 'bez lokácie';
+                self::$negLog[] = $pc . ' (' . $lc . ') ' . fmt_qty($after);
             }
 
             /* Blokované kusy (karanténa, poškodené) sa nesmú vydať ani vtedy,
@@ -935,6 +988,7 @@ final class Stock
      * ------------------------------------------------------------------ */
     public static function postDocument(int $documentId, int $userId): array
     {
+        self::$negLog = [];
         DB::begin();
         try {
             $doc = DB::one('SELECT * FROM documents WHERE id = :id FOR UPDATE', ['id' => $documentId]);
@@ -1120,7 +1174,12 @@ final class Stock
             if ($serial['warnings']) {
                 $msg .= ' Upozornenie: ' . implode(' ', $serial['warnings']);
             }
-            return ['ok' => true, 'message' => $msg];
+            if (self::$negLog) {
+                $msg .= ' POZOR – zásoba išla do mínusu: ' . implode(', ', self::$negLog)
+                      . '. Vyrovnajte ju príjmom alebo inventúrou.';
+                Audit::log('DOCUMENT', $documentId, 'NEGATIVE', 'Výdaj do mínusu: ' . implode(', ', self::$negLog));
+            }
+            return ['ok' => true, 'message' => $msg, 'negative' => self::$negLog];
         } catch (Throwable $e) {
             DB::rollback();
             return ['ok' => false, 'message' => $e->getMessage()];
