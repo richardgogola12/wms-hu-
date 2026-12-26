@@ -2951,7 +2951,10 @@ rola *Administrátor* (kapitola 21.9).
 | `php tools/notify_errors.php` | e-mail o nových chybách aplikácie |
 | `php tools/archive.php --report` | koľko starých pohybov by sa archivovalo (`--run` archivuje) |
 | `python3 tools/build_docs.py` | zostaví túto príručku do HTML a PDF |
-| `python3 tools/build_sql.py` | zostaví `install/wms.sql` zo schémy `install/schema.sql` |
+| `python3 tools/build_sql.py` | zostaví `install/wms.sql` zo schémy `tools/sql/schema.sql` |
+| `php tools/check_calls.php` | statická kontrola: každé volanie funkcie a metódy existuje a má správny počet argumentov (aj `portal`) |
+| `php tools/test_units.php` | hĺbkový test: každá funkcia a statická metóda zavolaná s nezmyselnými hodnotami (záporné, obrovské, nekonečné čísla, útočné texty, nulový bajt, polia) |
+| `php tools/test_inputs.php` | každá obrazovka a každá akcia formulára aj rozhrania skenera so zlým vstupom (ako bez JavaScriptu) |
 | `python3 tools/check_sql.py` | overí, že `install/wms.sql` je úplný, bezpečný a opakovateľný |
 
 ## Táto príručka

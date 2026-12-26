@@ -115,6 +115,9 @@ function brand_logo_store(string $tmpPath, int $size): string
     if ($size > 300 * 1024) {
         return 'Logo môže mať najviac 300 kB.';
     }
+    if ($tmpPath === '' || str_contains($tmpPath, "\0") || !is_file($tmpPath)) {
+        return 'Súbor loga sa nepodarilo prevziať – skúste ho nahrať znova.';
+    }
     $data = (string)file_get_contents($tmpPath);
     $head = substr($data, 0, 512);
     if (str_starts_with($data, "\x89PNG")) {

@@ -138,12 +138,12 @@ function flash_take(): array
 /* --------------------------- FORMÁTOVANIE --------------------------- */
 function fmt_qty(mixed $n, int $dec = 3): string
 {
-    return number_format((float)$n, $dec, ',', ' ');
+    return number_format(is_scalar($n) ? (float)$n : 0.0, max(0, min(10, $dec)), ',', ' ');
 }
 
 function fmt_money(mixed $n, int $dec = 2): string
 {
-    return number_format((float)$n, $dec, ',', ' ');
+    return number_format(is_scalar($n) ? (float)$n : 0.0, max(0, min(10, $dec)), ',', ' ');
 }
 
 /**
@@ -458,7 +458,7 @@ function movement_doc_label(string $t): string
 function col_letter(int $i): string
 {
     $s = '';
-    $i++;
+    $i = max(0, min($i, 1000000)) + 1;
     while ($i > 0) {
         $m = ($i - 1) % 26;
         $s = chr(65 + $m) . $s;
@@ -588,7 +588,8 @@ function app_version(): string
 function valid_date(?string $v): ?string
 {
     $v = trim((string)$v);
-    if ($v === '') {
+    /* len tvar RRRR-MM-DD – nulový bajt či dlhý text z adresy by inak zhodili výpočet */
+    if ($v === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
         return null;
     }
     $d = DateTime::createFromFormat('!Y-m-d', $v);

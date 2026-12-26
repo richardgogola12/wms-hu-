@@ -291,7 +291,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 if (!$hasUsers || (($_POST['act'] ?? '') === 'sql')) {
     $sql = (string)file_get_contents($ROOT . '/install/wms.sql');
     @set_time_limit(300);
-    $res = Updater::run(DB::pdo(), $sql);
+    $res = SqlScript::run(DB::pdo(), $sql);
     if (!$res['ok']) {
         install_page('Inštalácia – tabuľky', function () use ($res) {
             echo '<div class="err">Vytvorenie tabuliek zlyhalo: ' . ih($res['error']) . '</div>'

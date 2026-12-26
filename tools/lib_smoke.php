@@ -190,7 +190,14 @@ final class DB
     {
         self::sqlSanity($sql);
         self::paramCheck($sql, $p);
-        return null;
+        /* ako PDOStatement – kód smie volať rowCount(), fetch() … */
+        return new class {
+            public function rowCount(): int { return 1; }
+            public function fetch(...$a): mixed { return false; }
+            public function fetchAll(...$a): array { return []; }
+            public function fetchColumn(...$a): mixed { return false; }
+            public function closeCursor(): bool { return true; }
+        };
     }
     public static function begin(): void {}
     public static function commit(): void {}
@@ -324,6 +331,8 @@ final class DB
             'file_path' => 'src/stock.php', 'trace' => '', 'last_page' => 'stock',
             'message' => 'Nedostatok zásoby', 'last_message' => 'Chyba',
             'is_resolved' => 0, 'resolve_note' => '',
+            /* prihlásenie skenera (rozhranie aplikácie) */
+            'revoked_at' => null, 'last_seen_at' => date('Y-m-d H:i:s'), 'scan_rights' => null, 'key_hash' => str_repeat('a', 64),
             'resolved_at' => null, 'resolver' => null, 'first_seen' => '2026-03-01 08:00:00',
             'last_seen' => '2026-03-01 09:00:00', 'company_name' => 'Firma s.r.o.',
             /* blokovaná zásoba */
@@ -456,7 +465,7 @@ final class DB
         }
         $out = [];
         foreach ($cols as $c) {
-            $out[$c] = $row[$c] ?? '';
+            $out[$c] = array_key_exists($c, $row) ? $row[$c] : '';
         }
         return $out;
     }
@@ -678,6 +687,9 @@ final class DB
     {
         self::sqlSanity($sql);
         self::paramCheck($sql, $p);
+        if (str_contains($sql, 'SELECT scan_rights')) {
+            return null;      /* nastavenie skenera „podľa roly" */
+        }
         return (is_numeric($d) || $d === null) ? 2 : $d;
     }
 }

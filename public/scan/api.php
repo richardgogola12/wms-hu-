@@ -265,8 +265,8 @@ if ($a === 'diag') {
 
 if ($a === 'report') {
     $text = mb_substr(trim(post_str('text')), 0, 2000);
-    $log  = mb_substr((string)($_POST['log'] ?? ''), 0, 30000);
-    $info = mb_substr((string)($_POST['info'] ?? ''), 0, 4000);
+    $log  = mb_substr(is_scalar($_POST['log'] ?? '') ? (string)($_POST['log'] ?? '') : '', 0, 30000);
+    $info = mb_substr(is_scalar($_POST['info'] ?? '') ? (string)($_POST['info'] ?? '') : '', 0, 4000);
     if ($text === '' && $log === '') {
         api_err('Napíšte, čo sa stalo.');
     }

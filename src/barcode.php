@@ -41,6 +41,9 @@ final class Barcode
         if ($text === '') {
             return '';
         }
+        /* nezmyselné rozmery (0, záporné, obrovské) – rozumné hranice, nie delenie nulou */
+        $moduleMm = is_finite($moduleMm) ? max(0.1, min(2.0, $moduleMm)) : 0.33;
+        $heightMm = is_finite($heightMm) ? max(2.0, min(100.0, $heightMm)) : 12.0;
 
         /* hodnoty znakov v sade B */
         $values = [];

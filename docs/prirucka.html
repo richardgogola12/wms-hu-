@@ -3279,9 +3279,21 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 </tr>
 <tr class="even">
 <td><code>python3 tools/build_sql.py</code></td>
-<td>zostaví <code>install/wms.sql</code> zo schémy <code>install/schema.sql</code></td>
+<td>zostaví <code>install/wms.sql</code> zo schémy <code>tools/sql/schema.sql</code></td>
 </tr>
 <tr class="odd">
+<td><code>php tools/check_calls.php</code></td>
+<td>statická kontrola: každé volanie funkcie a metódy existuje a má správny počet argumentov (aj <code>portal</code>)</td>
+</tr>
+<tr class="even">
+<td><code>php tools/test_units.php</code></td>
+<td>hĺbkový test: každá funkcia a statická metóda zavolaná s nezmyselnými hodnotami (záporné, obrovské, nekonečné čísla, útočné texty, nulový bajt, polia)</td>
+</tr>
+<tr class="odd">
+<td><code>php tools/test_inputs.php</code></td>
+<td>každá obrazovka a každá akcia formulára aj rozhrania skenera so zlým vstupom (ako bez JavaScriptu)</td>
+</tr>
+<tr class="even">
 <td><code>python3 tools/check_sql.py</code></td>
 <td>overí, že <code>install/wms.sql</code> je úplný, bezpečný a opakovateľný</td>
 </tr>

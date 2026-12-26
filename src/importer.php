@@ -130,10 +130,13 @@ final class Importer
     public static function autoMap(string $type, array $header): array
     {
         $def = self::definition($type);
+        if ($def === null) {
+            throw new InvalidArgumentException('Neznámy druh importu.');
+        }
         $map = [];
         $normHeader = [];
         foreach ($header as $i => $h) {
-            $normHeader[$i] = self::norm((string)$h);
+            $normHeader[$i] = self::norm(is_scalar($h) ? (string)$h : '');
         }
         foreach ($def['fields'] as $key => $f) {
             $found = -1;
@@ -204,6 +207,9 @@ final class Importer
     {
         $cid = Auth::companyId();
         $def = self::definition($type);
+        if ($def === null) {
+            throw new InvalidArgumentException('Neznámy druh importu.');
+        }
         $ok = [];
         $errors = [];
         $stats = ['new' => 0, 'update' => 0, 'skip' => 0];
@@ -668,6 +674,9 @@ final class Importer
     public static function template(string $type): string
     {
         $def = self::definition($type);
+        if ($def === null) {
+            throw new InvalidArgumentException('Neznámy druh importu.');
+        }
         $head = [];
         $sample = [];
         foreach ($def['fields'] as $key => $f) {

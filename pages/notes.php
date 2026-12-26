@@ -31,40 +31,45 @@ $back = static function (): string {
     return $b;
 };
 
-switch ($act) {
-    case 'addfile':
-        Auth::require('attach.edit');
-        $r = Notes::addFile(post_str('entity'), post_int('entity_id'),
-                            (array)($_FILES['file'] ?? []), post_str('note'));
-        flash($r['ok'] ? 'success' : 'danger', $r['message']);
-        break;
+/* podvrhnutý druh záznamu či iná chyba vstupu = hlásenie, nie chybová stránka */
+try {
+    switch ($act) {
+        case 'addfile':
+            Auth::require('attach.edit');
+            $r = Notes::addFile(post_str('entity'), post_int('entity_id'),
+                                (array)($_FILES['file'] ?? []), post_str('note'));
+            flash($r['ok'] ? 'success' : 'danger', $r['message']);
+            break;
 
-    case 'delfile':
-        Auth::require('attach.edit');
-        $r = Notes::removeFile(post_int('id'));
-        flash($r['ok'] ? 'success' : 'danger', $r['message']);
-        break;
+        case 'delfile':
+            Auth::require('attach.edit');
+            $r = Notes::removeFile(post_int('id'));
+            flash($r['ok'] ? 'success' : 'danger', $r['message']);
+            break;
 
-    case 'addcomment':
-        Auth::require('attach.edit');
-        $r = Notes::addComment(post_str('entity'), post_int('entity_id'),
-                               post_str('body'), post_int('pinned') === 1);
-        flash($r['ok'] ? 'success' : 'warning', $r['message']);
-        break;
+        case 'addcomment':
+            Auth::require('attach.edit');
+            $r = Notes::addComment(post_str('entity'), post_int('entity_id'),
+                                   post_str('body'), post_int('pinned') === 1);
+            flash($r['ok'] ? 'success' : 'warning', $r['message']);
+            break;
 
-    case 'delcomment':
-        Auth::require('attach.view');
-        $r = Notes::removeComment(post_int('id'));
-        flash($r['ok'] ? 'success' : 'danger', $r['message']);
-        break;
+        case 'delcomment':
+            Auth::require('attach.view');
+            $r = Notes::removeComment(post_int('id'));
+            flash($r['ok'] ? 'success' : 'danger', $r['message']);
+            break;
 
-    case 'pin':
-        Auth::require('attach.edit');
-        Notes::pinComment(post_int('id'));
-        break;
+        case 'pin':
+            Auth::require('attach.edit');
+            Notes::pinComment(post_int('id'));
+            break;
 
-    default:
-        flash('warning', 'Neznáma akcia.');
+        default:
+            flash('warning', 'Neznáma akcia.');
+    }
+} catch (RuntimeException | InvalidArgumentException $e) {
+    flash('danger', h($e->getMessage()));
 }
 
 redirect($back());

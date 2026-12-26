@@ -186,7 +186,7 @@ final class Scanners
     public static function saveRights(int $userId, int $companyId, ?array $fns): void
     {
         if ($fns !== null) {
-            $fns = array_values(array_intersect(array_keys(self::FUNCTIONS), $fns));
+            $fns = array_values(array_intersect(array_keys(self::FUNCTIONS), array_filter($fns, 'is_string')));
             if ($fns && !in_array('MAN', $fns, true)) {
                 $fns[] = '-MAN';
             }

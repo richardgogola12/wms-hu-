@@ -3,7 +3,7 @@ declare(strict_types=1);
 defined('WMS_BOOTSTRAPPED') || exit;   /* len cez index.php, nie priamo */
 $cid    = Auth::companyId();
 $uid    = Auth::id();
-$id     = get_int('id');
+$id     = max(0, get_int('id'));   /* záporné ID z adresy = nový doklad, nie chyba */
 $type   = get_str('type', 'PR');
 
 /* ---------- načítanie dokladu ---------- */
