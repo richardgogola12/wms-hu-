@@ -388,6 +388,10 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
             return false;
         }
         msgErr(r.optString("error", "Nastala chyba."));
+        if ("notfound".equals(r.optString("code"))
+                && (r.optBoolean("new_product") || r.optBoolean("new_location"))) {
+            CreateDialog.offer(this, r);
+        }
         return true;
     }
 

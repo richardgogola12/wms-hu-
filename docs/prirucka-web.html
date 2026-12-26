@@ -1341,7 +1341,43 @@ Rezervuje: VY2026-00042.</code></pre>
 <p>Pod políčkom je napísané, kde sa hľadalo („Hľadá sa v tejto inventúre…“).</p>
 <p>Napísaný text sa <strong>pamätá zvlášť pre každú záložku</strong> – pri ďalšom otvorení v nej zostane posledné hľadanie (napr. v <em>Tovare</em> „ŠROUB”, v <em>Regáli</em> „A-0”) a výsledky sa hneď ukážu.</p>
 <p>Ručné zadanie je samostatné právo <strong>Ručné zadanie</strong> (predvolene povolené, vypína sa každému zvlášť) a <strong>každé použitie sa zapíše do auditného denníka</strong> – kto, aký kód a na ktorej obrazovke.</p>
-
+<p> ## 13.11 Neznámy kód – založenie karty alebo regálu</p>
+<p>Keď skener načíta kód, ktorý systém nepozná, ukáže chybu <em>Kód … nebol nájdený</em>. Ak má skladník práva, hneď pod ňou sa otvorí okno <strong>Kód … nepoznám – čo je to za kód?</strong> s voľbami:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Voľba</th>
+<th>Právo</th>
+<th>Čo sa vyplní</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Založiť regál</strong></td>
+<td><code>scan.location_new</code> – <em>Skener – zakladanie lokácie (regálu)</em></td>
+<td>kód (predvyplnený naskenovaným), názov nepovinne; regál vznikne na vybranom sklade</td>
+</tr>
+<tr class="even">
+<td><strong>Založiť skladovú kartu</strong></td>
+<td><code>scan.product_new</code> – <em>Skener – zakladanie skladovej karty</em></td>
+<td>kód (predvyplnený), názov, merná jednotka</td>
+</tr>
+</tbody>
+</table>
+<p>Obe práva sú v module <em>Číselníky</em>. Správca ich zaškrtne pri role (<em>Správa → Roly a práva</em>) a používateľ ich dostane cez svoju rolu.</p>
+<p>Po založení skener kód <strong>načíta znova</strong>, takže práca pokračuje: nový regál sa rovno vyberie, nový tovar sa ponúkne na zadanie množstva (napríklad pri inventúre, alebo pri príjme s právom z kapitoly 14.7).</p>
+<p>Na čo myslieť:</p>
+<ul>
+<li>Naskenovaný kód sa uloží na kartu ako <strong>EAN</strong>, keď je to EAN (8, 12, 13 alebo 14 číslic) alebo keď kód karty prepíšete – tovar sa potom dá znova naskenovať.</li>
+<li>Karta zo skenera má len kód, názov a jednotku. <strong>Cenu, DPH, kategóriu a ďalšie údaje doplní kancelária</strong> v <em>Číselníky → Tovar</em>. V audite je zapísané, že vznikla v skeneri.</li>
+<li>Keď karta alebo regál s tým kódom existuje, ale je vyradený, skener ho znova nezaloží a povie to – obnoviť ho treba v kancelárii.</li>
+<li>Ponuka sa zobrazí len tam, kde dáva zmysel: pri výdaji a pri presune len regál (nová karta nemá zásobu), pri hľadaní tovaru v inventúre len karta.</li>
+</ul>
 <div class="pagebreak"></div>
 <h1 id="príjem-a-výdaj" class="chapter">14. Príjem a výdaj</h1>
 <h2 id="výber-dokladu">14.1 Výber dokladu</h2>
@@ -2621,6 +2657,14 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <tr class="even">
 <td><code>doc.post</code></td>
 <td>realizácia dokladu do zásob</td>
+</tr>
+<tr class="odd">
+<td><code>scan.product_new</code></td>
+<td>skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11)</td>
+</tr>
+<tr class="even">
+<td><code>scan.location_new</code></td>
+<td>skener smie založiť regál pre neznámy kód (kapitola 13.11)</td>
 </tr>
 <tr class="odd">
 <td><code>scan.doc_items</code></td>

@@ -257,6 +257,24 @@ $foundHint = static function (int $invId, int $pid, int $locId): string {
 $blindInv = static fn(int $invId): bool =>
     (int)DB::val('SELECT is_blind FROM inventories WHERE id = :i', ['i' => $invId], 0) === 1;
 
+/* Neznámy kód: s právom scan.product_new / scan.location_new skener
+   ponúkne založiť skladovú kartu alebo regál priamo pri skenovaní. */
+$notFound = static function (string $code, string $msg, bool $prod = true, bool $loc = true) use ($cid, $whId): void {
+    $code = trim($code);
+    $np = $prod && $code !== '' && Auth::can('scan.product_new') && mb_strlen($code) <= 40
+        && !(int)DB::val('SELECT COUNT(*) FROM products WHERE company_id = :c AND (code = :k OR ean = :e)',
+                         ['c' => $cid, 'k' => $code, 'e' => $code], 0);
+    $nl = $loc && $code !== '' && Auth::can('scan.location_new') && mb_strlen($code) <= 30
+        && !(int)DB::val('SELECT COUNT(*) FROM locations WHERE warehouse_id = :w AND code = :k', ['w' => $whId, 'k' => $code], 0);
+    $out = ['ok' => false, 'code' => 'notfound', 'error' => $msg, 'scanned' => $code,
+            'new_product' => $np, 'new_location' => $nl];
+    if ($np) {
+        $out['units'] = array_map(static fn($u) => ['id' => (int)$u['id'], 'code' => (string)$u['code'], 'name' => (string)$u['name']],
+            DB::all("SELECT id, code, name FROM units WHERE is_active = 1 ORDER BY code = 'ks' DESC, code"));
+    }
+    api_out($out);
+};
+
 /* Pridávanie tovaru na príjemku / výdajku zo skenera (právo scan.doc_items).
    Hlavičku dokladu založí kancelária, skladník naskenuje tovar a zadá
    množstvo – riadok vznikne sám. Takýto riadok má množstvo vždy rovné
@@ -397,6 +415,57 @@ $loadTask = static function (int $id, bool $take = true) use ($need): array {
 switch ($a) {
 
     /* ======================= ÚLOHY (PRÍJEM / VÝDAJ / PRESUN) ======================= */
+    /* ======================= ZALOŽENIE KARTY / REGÁLA ======================= */
+    case 'new_product':
+        if (!Auth::can('scan.product_new')) {
+            api_err('Na zakladanie skladových kariet nemáte právo.', 'right');
+        }
+        $code    = trim(post_str('code'));
+        $name    = trim(post_str('name'));
+        $scanned = trim(post_str('scanned'));
+        $unit    = (int)DB::val('SELECT id FROM units WHERE id = :i AND is_active = 1', ['i' => post_int('unit_id')], 0);
+        if ($code === '' || $name === '') {
+            api_err('Kód a názov sú povinné.');
+        }
+        if (mb_strlen($code) > 40 || mb_strlen($name) > 200) {
+            api_err('Kód môže mať najviac 40 znakov, názov 200.');
+        }
+        if (!$unit) {
+            api_err('Vyberte mernú jednotku.');
+        }
+        $ean = '';
+        if ($scanned !== '' && mb_strlen($scanned) <= 20 && ($scanned !== $code || preg_match('/^\d{8}$|^\d{12,14}$/', $scanned))) {
+            $ean = $scanned;      // naskenovaný kód ostane na karte, aby sa dal znova načítať
+        }
+        $dup = DB::one('SELECT code, is_active FROM products WHERE company_id = :c AND (code = :k OR (:e <> \'\' AND ean = :e2))',
+                       ['c' => $cid, 'k' => $code, 'e' => $ean, 'e2' => $ean]);
+        if ($dup) {
+            api_err('Skladová karta ' . $dup['code'] . ' už existuje' . ((int)$dup['is_active'] ? '.' : ' – je vyradená, obnovte ju v kancelárii.'));
+        }
+        $id = DB::insert('products', ['company_id' => $cid, 'code' => $code, 'ean' => $ean !== '' ? $ean : null,
+                                      'name' => $name, 'unit_id' => $unit]);
+        Audit::log('PRODUCT', $id, 'CREATE', 'Vytvorenie karty ' . $code . ' – ' . $name . ' v skeneri');
+        api_out(['ok' => true, 'id' => $id, 'code' => $code,
+                 'message' => 'Skladová karta ' . $code . ' založená. Cenu a ďalšie údaje doplní kancelária.']);
+
+    case 'new_location':
+        if (!Auth::can('scan.location_new')) {
+            api_err('Na zakladanie lokácií nemáte právo.', 'right');
+        }
+        $code = trim(post_str('code'));
+        $name = trim(post_str('name'));
+        if ($code === '' || mb_strlen($code) > 30) {
+            api_err('Kód regálu je povinný (najviac 30 znakov).');
+        }
+        $dup = DB::one('SELECT is_active FROM locations WHERE warehouse_id = :w AND code = :k', ['w' => $whId, 'k' => $code]);
+        if ($dup) {
+            api_err('Regál ' . $code . ' na tomto sklade už je' . ((int)$dup['is_active'] ? '.' : ' – je vyradený, obnovte ho v kancelárii.'));
+        }
+        $id = DB::insert('locations', ['warehouse_id' => $whId, 'code' => $code,
+                                       'name' => $name !== '' ? mb_substr($name, 0, 120) : null]);
+        Audit::log('LOCATION', $id, 'CREATE', 'Vytvorenie lokácie ' . $code . ' v skeneri');
+        api_out(['ok' => true, 'id' => $id, 'code' => $code, 'message' => 'Regál ' . $code . ' založený.']);
+
     case 'tasks':
         $t = (string)($_GET['t'] ?? 'PR');
         if (!in_array($t, doc_type_manual(), true) || !Auth::canDoc($t, 'view')) {
@@ -450,7 +519,7 @@ switch ($a) {
         }
         $prod = scan_find_product($code);
         if (!$prod) {
-            api_err('Kód ' . $code . ' nebol nájdený.', 'notfound');
+            $notFound($code, 'Kód ' . $code . ' nebol nájdený.', doc_type_dir($type) === 'in');
         }
         $open = DB::all('SELECT id FROM document_items WHERE document_id = :d AND product_id = :p
                            AND picked_quantity < quantity ORDER BY line_no', ['d' => $docId, 'p' => (int)$prod['id']]);
@@ -879,7 +948,7 @@ switch ($a) {
                                 . ((float)$r['reserved_quantity'] > 0 ? ' odložené ' . fmt_qty($r['reserved_quantity']) : ''),
                          'qty' => fmt_qty($r['quantity']) . ' ' . $prod['unit_code']], $rows)]);
         }
-        api_err('Kód ' . $code . ' nie je tovar ani lokácia na tomto sklade.', 'notfound');
+        $notFound($code, 'Kód ' . $code . ' nie je tovar ani lokácia na tomto sklade.');
 
     /* ======================= ZMENA UMIESTNENIA ======================= */
     case 'move_find':
@@ -888,7 +957,7 @@ switch ($a) {
         $prod = scan_find_product($code);
         $loc  = $prod ? null : scan_find_location($code);
         if (!$prod && !$loc) {
-            api_err('Kód ' . $code . ' nie je tovar ani lokácia.', 'notfound');
+            $notFound($code, 'Kód ' . $code . ' nie je tovar ani lokácia.', false);
         }
         $rows = DB::all(
             'SELECT si.id, si.quantity, si.reserved_quantity, si.blocked_quantity, si.batch_no, l.code AS loc,
@@ -1025,12 +1094,15 @@ switch ($a) {
             api_out(['ok' => true, 'kind' => 'location', 'location_id' => $locId, 'loc' => (string)$loc['code'],
                      'items' => $items($locId)]);
         }
+        $prod = scan_find_product($code);
         if ($locId <= 0) {
+            if (!$prod) {
+                $notFound($code, 'Kód ' . $code . ' nebol nájdený.', false);
+            }
             api_err('Najprv naskenujte lokáciu (regál).', 'needloc');
         }
-        $prod = scan_find_product($code);
         if (!$prod) {
-            api_err('Kód ' . $code . ' nebol nájdený.', 'notfound');
+            $notFound($code, 'Kód ' . $code . ' nebol nájdený.');
         }
         $item = DB::one('SELECT ii.*, u.code AS unit FROM inventory_items ii JOIN products p ON p.id = ii.product_id
                            JOIN units u ON u.id = p.unit_id
@@ -1064,7 +1136,7 @@ switch ($a) {
             if (scan_find_location(trim(post_str('code')))) {
                 api_err('To je regál – najprv naskenujte tovar.', 'needprod');
             }
-            api_err('Kód ' . post_str('code') . ' nebol nájdený.', 'notfound');
+            $notFound(post_str('code'), 'Kód ' . post_str('code') . ' nebol nájdený.', true, false);
         }
         if (post_int('inv_id') > 0) {
             $inv = DB::one("SELECT * FROM inventories WHERE id = :i AND company_id = :c AND warehouse_id = :w

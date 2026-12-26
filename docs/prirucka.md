@@ -1131,6 +1131,37 @@ vypína sa každému zvlášť) a **každé použitie sa zapíše do auditného
 denníka** – kto, aký kód a na ktorej obrazovke.
 
 \newpage
+## 13.11 Neznámy kód – založenie karty alebo regálu
+
+Keď skener načíta kód, ktorý systém nepozná, ukáže chybu *Kód … nebol
+nájdený*. Ak má skladník práva, hneď pod ňou sa otvorí okno **Kód …
+nepoznám – čo je to za kód?** s voľbami:
+
+| Voľba | Právo | Čo sa vyplní |
+|---|---|---|
+| **Založiť regál** | `scan.location_new` – *Skener – zakladanie lokácie (regálu)* | kód (predvyplnený naskenovaným), názov nepovinne; regál vznikne na vybranom sklade |
+| **Založiť skladovú kartu** | `scan.product_new` – *Skener – zakladanie skladovej karty* | kód (predvyplnený), názov, merná jednotka |
+
+Obe práva sú v module *Číselníky*. Správca ich zaškrtne pri role
+(*Správa → Roly a práva*) a používateľ ich dostane cez svoju rolu.
+
+Po založení skener kód **načíta znova**, takže práca pokračuje: nový
+regál sa rovno vyberie, nový tovar sa ponúkne na zadanie množstva
+(napríklad pri inventúre, alebo pri príjme s právom z kapitoly 14.7).
+
+Na čo myslieť:
+
+- Naskenovaný kód sa uloží na kartu ako **EAN**, keď je to EAN (8, 12, 13
+  alebo 14 číslic) alebo keď kód karty prepíšete – tovar sa potom dá
+  znova naskenovať.
+- Karta zo skenera má len kód, názov a jednotku. **Cenu, DPH, kategóriu
+  a ďalšie údaje doplní kancelária** v *Číselníky → Tovar*. V audite je
+  zapísané, že vznikla v skeneri.
+- Keď karta alebo regál s tým kódom existuje, ale je vyradený, skener ho
+  znova nezaloží a povie to – obnoviť ho treba v kancelárii.
+- Ponuka sa zobrazí len tam, kde dáva zmysel: pri výdaji a pri presune
+  len regál (nová karta nemá zásobu), pri hľadaní tovaru v inventúre len
+  karta.
 
 # 14. Príjem a výdaj
 
@@ -2551,6 +2582,8 @@ naďalej – nové právo nikomu nič nezoberie.
 | `doc.out.view` / `doc.out.edit` | výdajky |
 | `doc.transfer.view` / `doc.transfer.edit` | prevodky a presun lokácií |
 | `doc.post` | realizácia dokladu do zásob |
+| `scan.product_new` | skener smie založiť skladovú kartu pre neznámy kód (kapitola 13.11) |
+| `scan.location_new` | skener smie založiť regál pre neznámy kód (kapitola 13.11) |
 | `scan.doc_items` | skener (aplikácia aj prehliadač) smie pridávať tovar na príjemku a výdajku – hlavička z kancelárie, položky zo skenera |
 | `doc.cancel` | storno zrealizovaného dokladu |
 | `stock.view` | zásoby a pohyby |

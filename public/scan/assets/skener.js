@@ -206,6 +206,7 @@
     failed: function (r) {
       if (r && r.ok) { return false; }
       this.msgErr((r && r.error) || 'Nastala chyba.');
+      if (r && r.code === 'notfound' && (r.new_product || r.new_location)) { createOffer(this, r); }
       return true;
     },
     section: function (s) { return el('div', 'sk-section', s); },
@@ -407,6 +408,82 @@
    * o.content, o.actions [[ikona, názov, popis, 'ok'|'bad'|'', fn]],
    * o.buttons [[text, fn, 'keep'?]] – posledné je hlavné (plné), červené pri mazaní.
    */
+  /* ---------------- NEZNÁMY KÓD: založiť kartu alebo regál ---------------- */
+  function createOffer(s, r) {
+    var acts = [];
+    if (r.new_location) {
+      acts.push(['▦', 'Založiť regál', 'nová lokácia na tomto sklade', '', function () { newLocDialog(s, r.scanned); }]);
+    }
+    if (r.new_product) {
+      acts.push(['＋', 'Založiť skladovú kartu', 'nový tovar – kód, názov, jednotka', '', function () { newProdDialog(s, r); }]);
+    }
+    dialog({ title: 'Kód ' + r.scanned + ' nepoznám', sub: 'Čo je to za kód?', actions: acts, buttons: [['Zrušiť', null]], single: 'sec' });
+  }
+  function dlgField(box, label, value, ph) {
+    box.appendChild(el('div', 't15 b mut', label));
+    var f = el('input', 'sk-field');
+    f.type = 'text';
+    f.value = value || '';
+    f.placeholder = ph || '';
+    f.autocomplete = 'off';
+    f.style.cssText = 'margin:4px 0 12px;font-size:19px';
+    box.appendChild(f);
+    return f;
+  }
+  function rescan(s, code) {
+    s.lastCode = '';
+    setTimeout(function () { if (cur === s) { s.onScan(code); } }, 150);
+  }
+  function newProdDialog(s, r) {
+    var box = el('div');
+    var fc = dlgField(box, 'Kód tovaru', r.scanned);
+    var fn = dlgField(box, 'Názov', '', 'napr. Kliešte kombinované 180 mm');
+    box.appendChild(el('div', 't15 b mut', 'Merná jednotka'));
+    var chips = el('div', 'sk-chipsrow');
+    chips.style.flexWrap = 'wrap';
+    var unit = (r.units && r.units.length) ? r.units[0].id : 0;
+    (r.units || []).forEach(function (u) {
+      var c = el('button', 'sk-chip' + (u.id === unit ? ' strong' : ''), u.code);
+      c.title = u.name;
+      c.onclick = function () {
+        unit = u.id;
+        Array.prototype.forEach.call(chips.childNodes, function (x) { x.className = 'sk-chip'; });
+        c.className = 'sk-chip strong';
+      };
+      chips.appendChild(c);
+    });
+    box.appendChild(chips);
+    box.appendChild(el('div', 'sk-dlg-info', 'Naskenovaný kód ' + r.scanned + ' sa uloží na kartu, aby sa dal znova načítať. Cenu, DPH a ďalšie údaje doplní kancelária.'));
+    dialog({ title: 'Nová skladová karta', content: box, buttons: [['Zrušiť', null], ['Založiť kartu', function (d) {
+      var code = fc.value.trim(), name = fn.value.trim();
+      if (!code) { fc.focus(); return; }
+      if (!name) { fn.focus(); return; }
+      s.post('new_product', { code: code, name: name, unit_id: unit, scanned: r.scanned }, function (x) {
+        if (s.failed(x)) { return; }
+        d.close();
+        s.msgOk(x.message);
+        rescan(s, r.scanned);
+      });
+    }, 'keep']] });
+    setTimeout(function () { fn.focus(); }, 60);
+  }
+  function newLocDialog(s, code0) {
+    var box = el('div');
+    var fc = dlgField(box, 'Kód regálu', code0);
+    var fn = dlgField(box, 'Názov (nepovinné)', '', 'napr. Regál A, 1. polica');
+    dialog({ title: 'Nový regál', sub: 'Na sklade, ktorý máte vybraný.', content: box, buttons: [['Zrušiť', null], ['Založiť regál', function (d) {
+      var code = fc.value.trim();
+      if (!code) { fc.focus(); return; }
+      s.post('new_location', { code: code, name: fn.value.trim() }, function (x) {
+        if (s.failed(x)) { return; }
+        d.close();
+        s.msgOk(x.message);
+        rescan(s, code);
+      });
+    }, 'keep']] });
+    setTimeout(function () { fn.focus(); }, 60);
+  }
+
   function dialog(o) {
     var ov = el('div', 'sk-ov');
     var d = el('div', 'sk-dlg');

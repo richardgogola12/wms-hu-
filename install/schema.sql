@@ -1361,6 +1361,8 @@ INSERT INTO `permissions` (`code`,`name`,`module`) VALUES
 ('product.view','Tovar - zobrazenie','Číselníky'),
 ('product.edit','Tovar - editácia','Číselníky'),
 ('product.delete','Tovar - mazanie','Číselníky'),
+('scan.product_new','Skener – zakladanie skladovej karty','Číselníky'),
+('scan.location_new','Skener – zakladanie lokácie (regálu)','Číselníky'),
 ('order.view','Objednávky - zobrazenie','Objednávky'),
 ('order.edit','Objednávky - editácia','Objednávky'),
 ('order.delete','Objednávky - mazanie','Objednávky'),
