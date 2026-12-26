@@ -11,7 +11,15 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/app.php';
 header('Content-Type: application/json; charset=utf-8');
 
-$in = json_decode((string)file_get_contents('php://input'), true);
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    exit('{"error":"POST"}');
+}
+/* hlásenie je malé – väčšie telo sa ani nečíta */
+$raw = (string)file_get_contents('php://input', false, null, 0, 32768);
+$in = strlen($raw) < 32768 ? json_decode($raw, true) : null;
 if (!is_array($in) || empty($in['install']) || !preg_match('/^[a-f0-9]{32}$/', (string)$in['install'])) {
     http_response_code(400);
     exit('{"error":"bad request"}');
@@ -20,10 +28,25 @@ $num = substr((string)($in['lic'] ?? ''), 0, 20);
 $lic = $num !== '' ? qone('SELECT l.*, c.name AS cust_name FROM licenses l JOIN customers c ON c.id = l.customer_id
                            WHERE l.number = :n', ['n' => $num]) : null;
 
+/* jednoduchá ochrana pred zahltením falošnými inštaláciami */
+try {
+    if ((int)qval('SELECT COUNT(*) FROM installs WHERE ip = :ip AND first_seen > :t',
+                  ['ip' => client_ip(), 't' => date('Y-m-d H:i:s', time() - 3600)], 0) > 30) {
+        http_response_code(429);
+        exit('{"error":"too many"}');
+    }
+} catch (Throwable) {
+}
+/* licenciu (stav, nový kód, okamžité odosielanie) dostane len inštalácia, ktorá
+   preukáže platný kód tejto licencie; ostatné sa zapíšu ako „neznáme" */
+if ($lic && !code_proves((string)($in['code'] ?? ''), (string)$lic['number'])) {
+    $lic = null;
+}
 $usage = is_array($in['usage'] ?? null) ? $in['usage'] : [];
+$usage = array_map('intval', array_intersect_key($usage, ['users' => 1, 'scanners' => 1, 'warehouses' => 1, 'companies' => 1]));
 portal_upgrade();
 $push = (string)($in['push'] ?? '');
-$push = preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
+$push = $lic && preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
 q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, brand, version, mode, modules, usage_json, php, ip, checkins)
    VALUES (:l, :n, :i, :h, :pu, :b, :v, :m, :mo, :u, :p, :ip, 1)
    ON DUPLICATE KEY UPDATE license_id = VALUES(license_id), host = VALUES(host), push_url = VALUES(push_url), brand = VALUES(brand), version = VALUES(version),
@@ -32,8 +55,8 @@ q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, bra
   ['l' => $lic ? (int)$lic['id'] : null, 'n' => $num, 'i' => (string)$in['install'],
    'h' => mb_substr((string)($in['host'] ?? ''), 0, 190), 'pu' => $push, 'b' => mb_substr((string)($in['brand'] ?? ''), 0, 80),
    'v' => mb_substr((string)($in['version'] ?? ''), 0, 20), 'm' => mb_substr((string)($in['mode'] ?? ''), 0, 20),
-   'mo' => json_encode($in['modules'] ?? []), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
-   'ip' => substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)]);
+   'mo' => json_encode(array_values(array_filter((array)($in['modules'] ?? []), static fn($m) => is_string($m) && isset(MODULES[$m])))), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
+   'ip' => client_ip()]);
 
 $out = ['install' => (string)$in['install'], 'ts' => time()] + remote_state($lic);
 $data = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

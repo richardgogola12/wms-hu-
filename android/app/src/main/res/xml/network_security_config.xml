@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sieťová bezpečnosť aplikácie WMS Skener:
+  - nikdy nešifrované spojenie (http://) – heslo ani token nejdú po sieti v čitateľnej podobe,
+  - dôveryhodné sú systémové certifikačné autority a navyše tie, ktoré do
+    zariadenia nainštaloval jeho správca (firma s vlastným serverom v sklade
+    a vlastným certifikátom). Bez certifikátu, ktorému zariadenie verí, sa
+    aplikácia k serveru nepripojí.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

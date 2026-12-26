@@ -9,9 +9,23 @@ return [
         'pass' => '',
     ],
     /* Verejná adresa portálu – dostane ju každá licencia a WMS sa sem
-       raz denne hlási (…/api/checkin.php). */
+       každú hodinu hlási (…/api/checkin.php). */
     'portal_url'  => 'https://licencie.vasafirma.sk',
     /* Súkromný kľúč na podpisovanie licencií. Mimo webu, alebo v storage/
        (je chránený .htaccess). NIKDY ho nedávajte do repozitára. */
     'private_key' => __DIR__ . '/storage/private.pem',
+
+    /* ---------------- bezpečnosť ---------------- */
+    /* Správu portálu smú otvoriť len tieto IP adresy (prázdne = odkiaľkoľvek).
+       Hlásenie inštalácií (api/checkin.php) to neobmedzuje. Odporúčané. */
+    'admin_ips' => [],
+    /* Ak portál beží za reverznou proxy (Cloudflare, nginx), jej IP adresa –
+       až potom sa verí hlavičke X-Forwarded-For. */
+    'trusted_proxies' => [],
+    /* Okamžité odoslanie zmeny licencie smie ísť aj na http:// (bez šifrovania). */
+    'allow_http_push' => true,
+    /* Smie portál posielať zmeny na neverejné adresy (192.168.x.x, 10.x…)?
+       Necháva sa vypnuté – inak by sa cez podvrhnutú adresu dalo siahnuť
+       do vnútornej siete servera portálu. */
+    'allow_private_push' => false,
 ];

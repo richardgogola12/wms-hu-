@@ -145,6 +145,9 @@ final class Api {
             String line;
             while ((line = r.readLine()) != null) {
                 sb.append(line);
+                if (sb.length() > 16 * 1024 * 1024) {      // nečakane veľká odpoveď – nečítať ďalej
+                    throw new java.io.IOException("Odpoveď servera je príliš veľká.");
+                }
             }
             return sb.toString();
         }

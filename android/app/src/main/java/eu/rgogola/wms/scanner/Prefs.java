@@ -55,7 +55,12 @@ final class Prefs {
     }
 
     void url(String v) {
-        p.edit().putString("url", normalize(v)).apply();
+        String n = normalize(v);
+        /* iný server = nové prihlásenie; token jedného servera sa nikdy nepošle inému */
+        if (!n.equals(url())) {
+            token("");
+        }
+        p.edit().putString("url", n).apply();
     }
 
     String actions() {
@@ -85,12 +90,23 @@ final class Prefs {
 
     /* ---------- prihlásenie a pracovný kontext ---------- */
 
+    /* token je zašifrovaný kľúčom v Android Keystore (TokenVault) */
+    private String tokenCache = null;
+
     String token() {
-        return p.getString("token", "");
+        if (tokenCache == null) {
+            String raw = p.getString("token", "");
+            tokenCache = TokenVault.open(raw);
+            if (!tokenCache.isEmpty() && !raw.startsWith("k1:")) {
+                token(tokenCache);          // starý nezašifrovaný token sa hneď prešifruje
+            }
+        }
+        return tokenCache;
     }
 
     void token(String v) {
-        p.edit().putString("token", v == null ? "" : v).apply();
+        tokenCache = v == null ? "" : v;
+        p.edit().putString("token", TokenVault.seal(tokenCache)).apply();
     }
 
     String userName() {

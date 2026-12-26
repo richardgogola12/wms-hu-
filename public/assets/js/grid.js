@@ -533,8 +533,8 @@
           it.type = 'button';
           var ic = a.querySelector('i');
           var txt = (a.getAttribute('title') || a.textContent || '').trim();
-          it.innerHTML = (ic ? '<i class="' + ic.className + '"></i> ' : '')
-            + (txt || 'Otvoriť');
+          it.innerHTML = (ic ? '<i class="' + esc(ic.className) + '"></i> ' : '')
+            + esc(txt || 'Otvoriť');
           it.addEventListener('click', function () { closeMenu(); a.click(); });
           menu.appendChild(it);
         });
@@ -616,7 +616,8 @@
           gr.className = 'hx-gx-grp';
           var td = document.createElement('td');
           td.colSpan = visible;
-          td.innerHTML = '<i class="fa-solid fa-caret-down"></i> ' + k
+          /* hodnota skupiny je text z bunky (zadal ho používateľ) – vždy escapovať */
+          td.innerHTML = '<i class="fa-solid fa-caret-down"></i> ' + esc(k)
             + ' <span>(' + buckets[k].length + ')</span>';
           gr.appendChild(td);
           gr.addEventListener('click', function () {
@@ -996,7 +997,7 @@
         var it = document.createElement('button');
         it.type = 'button';
         it.innerHTML = '<i class="fa-solid fa-layer-group"></i> '
-          + (plain(th) || 'stĺpec ' + (i + 1));
+          + esc(plain(th) || 'stĺpec ' + (i + 1));
         it.addEventListener('click', function () {
           state.group = i;
           store(key + ':group', i);

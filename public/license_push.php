@@ -11,6 +11,8 @@ declare(strict_types=1);
  * kľúčom v systéme. Podvrhnutá správa sa odmietne; platí len pre túto
  * inštaláciu (ID inštalácie) a len pár minút (čas v správe).
  */
+/* bez relácie a bez formulárového tokenu – správu overuje podpis predajcu */
+define('WMS_API', true);
 require __DIR__ . '/../src/bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');

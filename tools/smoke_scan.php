@@ -203,8 +203,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $_SESSION['csrf_token'] = 'smoke';
     $_POST['csrf'] = $_POST['csrf_token'] = 'smoke';
 }
+register_shutdown_function(static function (): void {
+    $html = (string)ob_get_clean();
+    if (getenv('WMS_SMOKE_XSS') === '1' && preg_match_all('/.{0,60}<svg\/onload=xss>(\w+)/s', $html, $xm)) {
+        foreach (array_unique($xm[0]) as $x) {
+            echo 'Warning: XSS – text sa vypísal bez escapovania: ' . preg_replace('/\s+/', ' ', $x) . "\n";
+        }
+    }
+    echo 'LEN:' . strlen($html) . "\n";
+});
 require $argv[3] . '/public/scan/index.php';
-echo 'LEN:' . strlen((string)ob_get_clean()) . "\n";
 RUN;
 }
 
@@ -227,6 +235,20 @@ final class DB
     public static function update(string $t, array $d, string $w, array $wp = []): int { return 1; }
 
     private static function row(): array
+    {
+        $r = self::baseRow();
+        if (getenv('WMS_SMOKE_XSS') === '1') {   /* bezpečnostný test – texty s útočným kódom */
+            foreach ($r as $k => $v) {
+                if (is_string($v) && $v !== '' && !preg_match('/(_at|_date|status|type|kind|strategy|sscc|mode)$/', $k)
+                    && !preg_match('/^\d{4}-\d\d-\d\d/', $v)) {
+                    $r[$k] = 'X"\'></script><svg/onload=xss>' . $k;
+                }
+            }
+        }
+        return $r;
+    }
+
+    private static function baseRow(): array
     {
         return [
             'id' => 1, 'company_id' => 1, 'warehouse_id' => 1, 'product_id' => 1,

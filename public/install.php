@@ -30,6 +30,10 @@ function ih(string $s): string
 /** Ochrana formulárov inštalácie (vlastná – systém ešte nebeží). */
 function inst_token(): string
 {
+    /* po načítaní systému platí jeho token (bootstrap overuje každý POST sám) */
+    if (defined('WMS_BOOTSTRAPPED')) {
+        return csrf_token();
+    }
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
@@ -41,10 +45,40 @@ function inst_token(): string
 
 function inst_check(): void
 {
+    if (defined('WMS_BOOTSTRAPPED')) {
+        csrf_verify();
+        return;
+    }
     if (!hash_equals(inst_token(), (string)($_POST['csrf'] ?? ''))) {
         http_response_code(400);
         exit('Formulár vypršal – obnovte stránku a skúste znova.');
     }
+}
+
+/**
+ * Kto inštaláciu začal, ten ju dokončí. Po zápise config.php dostane
+ * prehliadač náhodný kľúč (cookie) a na serveri ostane jeho odtlačok.
+ * Cudzí človek, ktorý by otvoril install.php medzi zápisom config.php
+ * a založením správcu, sa musí preukázať heslom k databáze.
+ */
+function inst_owner_ok(string $root): bool
+{
+    $f = $root . '/storage/install.owner';
+    $c = (string)($_COOKIE['wms_inst'] ?? '');
+    return is_file($f) && $c !== '' && hash_equals(trim((string)file_get_contents($f)), hash('sha256', $c));
+}
+
+function inst_owner_grant(string $root): void
+{
+    if (!is_dir($root . '/storage')) {
+        @mkdir($root . '/storage', 0750, true);
+    }
+    $k = bin2hex(random_bytes(24));
+    @file_put_contents($root . '/storage/install.owner', hash('sha256', $k));
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    setcookie('wms_inst', $k, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
+                               'secure' => $https]);
+    $_COOKIE['wms_inst'] = $k;
 }
 
 /* ------------------------------------------------------------------
@@ -56,6 +90,9 @@ if (!is_file($CONFIG_FILE)) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         inst_check();
         try {
+            if (!preg_match('/^[A-Za-z0-9.\-]{1,253}$/', (string)$db['host']) || (int)$db['port'] < 1 || (int)$db['port'] > 65535) {
+                throw new RuntimeException('Server databázy zadajte ako meno alebo IP adresu (napr. localhost) a port 1–65535.');
+            }
             if (!preg_match('/^[A-Za-z0-9_$-]{1,64}$/', (string)$db['name'])) {
                 throw new RuntimeException('Názov databázy môže obsahovať len písmená, čísla, _ a -.');
             }
@@ -88,11 +125,12 @@ if (!is_file($CONFIG_FILE)) {
                      . ih($cfg) . '</pre>';
             } else {
                 @chmod($CONFIG_FILE, 0640);
+                inst_owner_grant($ROOT);
                 header('Location: install.php');
                 exit;
             }
         } catch (Throwable $e) {
-            $err = 'Pripojenie k databáze zlyhalo: ' . $e->getMessage();
+            $err = 'Pripojenie k databáze zlyhalo: ' . ih($e->getMessage());
         }
     }
     install_page('Inštalácia – databáza', function () use ($db, $err, $ROOT) {
@@ -154,6 +192,27 @@ if ($users > 0) {
     @file_put_contents($LOCK, date('c'));
     http_response_code(404);
     exit('Systém je nainštalovaný.');
+}
+
+/* overenie, že inštaláciu dokončuje ten, kto ju začal (alebo kto pozná heslo k databáze) */
+if (!inst_owner_ok($ROOT)) {
+    $pw = (string)($_POST['dbpass'] ?? '');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === 'owner') {
+        usleep(700000);
+        if ($pw !== '' && hash_equals((string)cfg('db.pass', ''), $pw)) {
+            inst_owner_grant($ROOT);
+            header('Location: install.php');
+            exit;
+        }
+    }
+    install_page('Inštalácia – overenie', function () use ($pw) {
+        echo '<h2>Overenie</h2><p class="lead">Inštaláciu dokončí len ten, kto ju začal. Zadajte heslo k databáze '
+           . 'z config.php.</p>' . ($pw !== '' ? '<div class="err">Heslo nesedí.</div>' : '')
+           . '<form method="post"><input type="hidden" name="csrf" value="' . ih(inst_token()) . '">'
+           . '<input type="hidden" name="act" value="owner"><label>Heslo k databáze<input name="dbpass" type="password" '
+           . 'autocomplete="off" required></label><button>Pokračovať</button></form>';
+    });
+    exit;
 }
 
 /* tabuľky */
@@ -228,6 +287,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
             }
             Audit::log('SYSTEM', 0, 'INSTALL', 'Inštalácia systému ' . app_version(), $companyId, $userId, $username);
             @file_put_contents($LOCK, date('c'));
+            @unlink($ROOT . '/storage/install.owner');
             install_page('Hotovo', function () {
                 echo '<div class="okb">Systém je nainštalovaný.</div><p class="lead">Inštalácia sa tým vypla. Prihláste sa účtom správcu.</p>'
                    . '<p><a class="btn" href="login.php">Prihlásiť sa</a></p>'

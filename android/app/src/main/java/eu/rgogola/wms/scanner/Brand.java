@@ -42,7 +42,7 @@ final class Brand {
         }
         File f = new File(a.getCacheDir(), "brand-" + Integer.toHexString(rel.hashCode()) + ".img");
         if (f.isFile()) {
-            Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath());
+            Bitmap bm = decodeSmall(f.getAbsolutePath());
             if (bm != null) {
                 view.setImageBitmap(bm);
                 return;
@@ -52,8 +52,14 @@ final class Brand {
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
-                URL u = new URL(new URL(prefs.url()), rel);
+                URL base = new URL(prefs.url());
+                URL u = new URL(base, rel);
+                /* logo len z vlastného servera a len cez https */
+                if (!"https".equalsIgnoreCase(u.getProtocol()) || !u.getHost().equalsIgnoreCase(base.getHost())) {
+                    return;
+                }
                 c = (HttpURLConnection) u.openConnection();
+                c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(5000);
                 c.setReadTimeout(8000);
                 if (c.getResponseCode() != 200) {
@@ -72,7 +78,7 @@ final class Brand {
                         }
                     }
                 }
-                Bitmap bm = BitmapFactory.decodeFile(tmp.getAbsolutePath());
+                Bitmap bm = decodeSmall(tmp.getAbsolutePath());
                 if (bm == null) {      // SVG a iné formáty Android sám nezobrazí – ostane ikona
                     tmp.delete();
                     return;
@@ -91,5 +97,22 @@ final class Brand {
                 }
             }
         }).start();
+    }
+
+    /** Načíta obrázok zmenšený na najviac ~512 px – obrovský obrázok zo servera nezhodí aplikáciu (pamäť). */
+    private static Bitmap decodeSmall(String path) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, o);
+        if (o.outWidth <= 0 || o.outHeight <= 0 || (long) o.outWidth * o.outHeight > 40_000_000L) {
+            return null;
+        }
+        int s = 1;
+        while (o.outWidth / s > 512 || o.outHeight / s > 512) {
+            s *= 2;
+        }
+        BitmapFactory.Options d = new BitmapFactory.Options();
+        d.inSampleSize = s;
+        return BitmapFactory.decodeFile(path, d);
     }
 }

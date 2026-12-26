@@ -99,13 +99,102 @@ function setting_set(string $k, string $v): void
 }
 
 /* ============================== PRIHLÁSENIE ============================== */
+function portal_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+}
+
+/** Bezpečnostné hlavičky – portál sa nedá vložiť do cudzej stránky, nič z cudzích serverov. */
+function portal_headers(): void
+{
+    if (headers_sent()) {
+        return;
+    }
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+         . "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'");
+    header('Cache-Control: no-store');
+    if (portal_https()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
+/** IP adresa klienta (za proxy len ak je proxy v config.php uvedená ako dôveryhodná). */
+function client_ip(): string
+{
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    if (in_array($ip, (array)pcfg('trusted_proxies', []), true) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $ip = trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
+    }
+    return substr($ip, 0, 45);
+}
+
+/**
+ * Správu portálu smú otvoriť len povolené adresy (ak sú v config.php
+ * nastavené v 'admin_ips'). Hlásenie inštalácií (api/) to neobmedzuje.
+ */
+function portal_ip_guard(): void
+{
+    $allow = (array)pcfg('admin_ips', []);
+    if ($allow && !in_array(client_ip(), $allow, true)) {
+        http_response_code(403);
+        exit('Prístup z tejto adresy nie je povolený.');
+    }
+}
+
 function portal_session(): void
 {
+    portal_headers();
+    portal_ip_guard();
     if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_name('WMSPORTAL');
-        session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'path' => '/',
-                                   'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        session_name(portal_https() ? '__Host-WMSPORTAL' : 'WMSPORTAL');
+        session_set_cookie_params(['httponly' => true, 'samesite' => 'Strict', 'path' => '/', 'secure' => portal_https()]);
         session_start();
+    }
+    /* nečinnosť 30 minút alebo 12 hodín od prihlásenia = odhlásenie */
+    if (!empty($_SESSION['admin_id'])) {
+        $now = time();
+        if ($now - (int)($_SESSION['seen'] ?? $now) > 1800 || $now - (int)($_SESSION['login_at'] ?? $now) > 43200) {
+            $_SESSION = [];
+            session_regenerate_id(true);
+            flash('err', 'Boli ste odhlásený po nečinnosti.');
+        } else {
+            $_SESSION['seen'] = $now;
+        }
+    }
+}
+
+/* ---------- obmedzenie pokusov o prihlásenie (v databáze – nedá sa obísť zmazaním cookie) ---------- */
+function login_blocked(string $user): bool
+{
+    portal_upgrade();
+    try {
+        $n = (int)qval('SELECT COUNT(*) FROM login_attempts WHERE ok = 0 AND at > :t AND (ip = :ip OR username = :u)',
+                       ['t' => date('Y-m-d H:i:s', time() - 900), 'ip' => client_ip(), 'u' => mb_substr($user, 0, 60)], 0);
+    } catch (Throwable) {
+        return false;
+    }
+    return $n >= 5;
+}
+
+function login_record(string $user, bool $ok): void
+{
+    try {
+        q('INSERT INTO login_attempts (ip, username, ok, at) VALUES (:ip, :u, :ok, :t)',
+          ['ip' => client_ip(), 'u' => mb_substr($user, 0, 60), 'ok' => $ok ? 1 : 0, 't' => date('Y-m-d H:i:s')]);
+        if (random_int(1, 50) === 1) {
+            q('DELETE FROM login_attempts WHERE at < :t', ['t' => date('Y-m-d H:i:s', time() - 86400 * 30)]);
+        }
+    } catch (Throwable) {
     }
 }
 
@@ -119,7 +208,9 @@ function csrf(): string
 
 function csrf_check(): void
 {
-    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
+    $s = (string)($_SESSION['csrf'] ?? '');
+    /* prázdny token v relácii aj vo formulári sa nesmie „zhodovať" */
+    if ($s === '' || !hash_equals($s, (string)($_POST['csrf'] ?? ''))) {
         http_response_code(400);
         exit('Formulár vypršal – obnovte stránku.');
     }
@@ -210,6 +301,58 @@ function make_code(array $lic, array $cust): string
     return $body . '.' . b64u(sign($body));
 }
 
+/* ============================== DÔKAZ VLASTNÍCTVA ============================== */
+
+/**
+ * Patrí kód (WMS1.…) k tejto licencii a vydal ho tento portál?
+ * Hlásenie inštalácie musí poslať svoj platný kód – inak by ktokoľvek,
+ * kto uhádne číslo licencie (WMS-2026-0001), dostal jej kód, alebo by
+ * podvrhol falošnú inštaláciu.
+ */
+function code_proves(string $code, string $number): bool
+{
+    $code = preg_replace('/\s+/', '', $code) ?? '';
+    if (strlen($code) > 8000 || !preg_match('/^WMS1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $code, $m)) {
+        return false;
+    }
+    $det = openssl_pkey_get_details(private_key());
+    $pub = openssl_pkey_get_public((string)($det['key'] ?? ''));
+    $b64 = static fn(string $x): string => (string)base64_decode(strtr($x, '-_', '+/') . str_repeat('=', (4 - strlen($x) % 4) % 4));
+    if (!$pub || openssl_verify('WMS1.' . $m[1], $b64($m[2]), $pub, OPENSSL_ALGO_SHA256) !== 1) {
+        return false;
+    }
+    $d = json_decode($b64($m[1]), true);
+    return is_array($d) && hash_equals($number, (string)($d['lic'] ?? ''));
+}
+
+/**
+ * Smie portál poslať zmenu na túto adresu? Len http(s), bez mena a hesla
+ * v adrese a len na verejnú IP adresu – aby sa podvrhnutou adresou nedalo
+ * dostať do vnútornej siete portálu (SSRF). Vracia [host, port, ip] alebo null.
+ */
+function push_target(string $url): ?array
+{
+    $u = parse_url($url);
+    if (!is_array($u) || !in_array(strtolower((string)($u['scheme'] ?? '')), ['http', 'https'], true)
+        || empty($u['host']) || isset($u['user']) || isset($u['pass']) || strlen($url) > 250) {
+        return null;
+    }
+    if (strtolower((string)$u['scheme']) === 'http' && !pcfg('allow_http_push', true)) {
+        return null;
+    }
+    $host = strtolower((string)$u['host']);
+    $port = (int)($u['port'] ?? (strtolower((string)$u['scheme']) === 'https' ? 443 : 80));
+    $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : (string)gethostbyname($host);
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+        return null;
+    }
+    $public = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+    if (!$public && !pcfg('allow_private_push', false)) {
+        return null;
+    }
+    return [$host, $port, $ip];
+}
+
 /* ============================== OKAMŽITÉ ODOSLANIE ZMENY ============================== */
 
 /** Doplní do databázy portálu, čo pribudlo v novších verziách (dá sa volať opakovane). */
@@ -227,6 +370,11 @@ function portal_upgrade(): void
         if (!qall("SHOW COLUMNS FROM installs LIKE 'push_result'")) {
             q("ALTER TABLE installs ADD COLUMN push_result VARCHAR(255) NOT NULL DEFAULT '' AFTER push_url");
         }
+        q("CREATE TABLE IF NOT EXISTS login_attempts (
+             id INT UNSIGNED NOT NULL AUTO_INCREMENT, ip VARCHAR(45) NOT NULL DEFAULT '', username VARCHAR(60) NOT NULL DEFAULT '',
+             ok TINYINT NOT NULL DEFAULT 0, at DATETIME NOT NULL,
+             PRIMARY KEY (id), KEY idx_la_ip (ip, at), KEY idx_la_user (username, at)
+           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     } catch (Throwable) {
         /* iná databáza než MySQL (testy) – stĺpce sú už v install.sql */
     }
@@ -261,8 +409,18 @@ function push_license(int $licenseId): array
                     AND last_seen > DATE_SUB(NOW(), INTERVAL 90 DAY)", ['l' => $licenseId]) as $i) {
         $data = json_encode(['kind' => 'push', 'install' => $i['install_id'], 'ts' => time()] + remote_state($lic),
                             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $tg = push_target((string)$i['push_url']);
+        if (!$tg) {
+            $txt = 'neodoslané – adresa inštalácie nie je verejná alebo je neplatná; prevezme sa pri hlásení (do hodiny)';
+            q('UPDATE installs SET push_result = :r WHERE id = :i', ['r' => mb_substr(date('d.m. H:i') . ' ' . $txt, 0, 255), 'i' => (int)$i['id']]);
+            $out[(string)($i['host'] ?: substr((string)$i['install_id'], 0, 8))] = $txt;
+            continue;
+        }
         $ch = curl_init((string)$i['push_url']);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8,
+        curl_setopt_array($ch, [CURLOPT_RESOLVE => [$tg[0] . ':' . $tg[1] . ':' . $tg[2]],   /* žiadne podvrhnutie DNS medzi kontrolou a spojením */
+                                CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                                CURLOPT_MAXFILESIZE => 65536,
+                                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8,
                                 CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                                 CURLOPT_POSTFIELDS => json_encode(['data' => $data, 'sig' => b64u(sign($data))])]);
         $body = (string)curl_exec($ch);

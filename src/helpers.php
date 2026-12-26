@@ -194,7 +194,12 @@ function post_num(string $key, float $default = 0.0): float
     if (is_string($v)) {
         $v = str_replace([' ', ','], ['', '.'], trim($v));
     }
-    return is_numeric($v) ? (float)$v : $default;
+    if (!is_numeric($v)) {
+        return $default;
+    }
+    $f = (float)$v;
+    /* „1e999" je pre PHP číslo, ale nekonečné – do databázy ani výpočtov sa nesmie dostať */
+    return is_finite($f) && abs($f) <= 1e12 ? $f : $default;
 }
 
 function post_str(string $key, string $default = ''): string

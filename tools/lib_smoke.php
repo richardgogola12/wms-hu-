@@ -47,6 +47,7 @@ function smoke_run_app(string $tmp, string $page, array $get, bool $dump = false
         return false;
     }
     preg_match('/LEN:(\d+)/', $out, $m);
+    if (preg_match('/XSSESC:(\d+)/', $out, $xe)) { $label .= ' [xss-escaped ' . $xe[1] . ']'; }
     echo '   OK    ' . str_pad($label, 34) . ' '
        . str_pad((string)($m[1] ?? '?'), 7, ' ', STR_PAD_LEFT) . " B\n";
     return true;
@@ -100,6 +101,12 @@ register_shutdown_function(function () use ($argv) {
             $argv[1] . '_' . http_build_query(json_decode($argv[2], true)));
         file_put_contents($argv[3] . '/public/_dump_' . $name . '.html', $html);
     }
+    if (getenv('WMS_SMOKE_XSS') === '1' && preg_match_all('/.{0,60}<svg\/onload=xss>(\w+)/s', $html, $xm)) {
+        foreach (array_unique($xm[0]) as $x) {
+            echo 'SMOKE-FATAL: XSS – text sa vypísal bez escapovania: ' . preg_replace('/\s+/', ' ', $x) . "\n";
+        }
+    }
+    if (getenv('WMS_SMOKE_XSS') === '1') { echo 'XSSESC:' . substr_count($html, '&lt;svg/onload=xss&gt;') . "\n"; }
     echo 'LEN:' . strlen($html) . "\n";
 });
 require $argv[3] . '/public/index.php';
@@ -239,6 +246,27 @@ final class DB
     }
 
     private static function row(): array
+    {
+        $r = self::baseRow();
+        /* Bezpečnostný test (WMS_SMOKE_XSS=1): všetky texty, ktoré môže zadať
+           používateľ, obsahujú útočný kód. Stránka, ktorá ho vypíše bez
+           escapovania, sa ohlási ako chyba. */
+        if (getenv('WMS_SMOKE_XSS') === '1') {
+            foreach (['name', 'title', 'description', 'note', 'code', 'number', 'product_code', 'product_name', 'partner_name',
+                      'full_name', 'username', 'category_name', 'company_name', 'reference', 'external_number', 'creator',
+                      'unit_name', 'wh_name', 'warehouse_name', 'role_name', 'picker', 'owner_name', 'message', 'body',
+                      'defect', 'file_name', 'delivery_address', 'ext_number', 'resolve_note', 'last_message', 'batch_no',
+                      'serial_no', 'loc_code', 'wh_code', 'location_code', 'unit_code', 'doc_number', 'in_number',
+                      'ean', 'email', 'zone'] as $k) {
+                if (array_key_exists($k, $r)) {
+                    $r[$k] = 'X"\'></script><svg/onload=xss>' . $k;
+                }
+            }
+        }
+        return $r;
+    }
+
+    private static function baseRow(): array
     {
         return [
             'id' => 1, 'company_id' => 1, 'warehouse_id' => 1, 'product_id' => 1,

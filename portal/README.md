@@ -56,3 +56,23 @@ portálu, dátum vydania, verzia kódu. Moduly musia sedieť so zoznamom vo WMS
 podpísaná súkromným kľúčom (falošný server licenciu nezruší ani nepridá)
 a obsahuje stav licencie (`active` / `revoked` / `unknown`), správu
 a aktuálny licenčný kód.
+
+## Bezpečnosť
+
+- **HTTPS** – portál prevádzkujte len cez https. Kód licencie posiela
+  inštalácia ako dôkaz vlastníctva iba cez https (alebo na localhost).
+- **Súkromný kľúč** dajte mimo webový priečinok (`private_key` v config.php).
+  `storage/.htaccess` ho chráni len na Apache – na nginx musí byť mimo webu.
+- **admin_ips** – obmedzte správu portálu na svoje IP adresy.
+- Prihlásenie: po 5 neúspešných pokusoch z jednej adresy alebo na jedno
+  meno sa na 15 minút zablokuje (v databáze – zmazanie cookie nepomôže).
+  Odhlásenie po 30 minútach nečinnosti, najneskôr po 12 hodinách; zmena
+  hesla ukončí ostatné prihlásenia.
+- Prvého správcu založí len ten, kto pozná heslo k databáze portálu.
+- **Hlásenie inštalácie** dostane stav licencie a nový kód, len keď pošle
+  platný (portálom podpísaný) kód tej istej licencie. Kto pozná len číslo
+  licencie, nedostane nič a jeho „inštalácia" sa ukáže ako neznáma.
+- Okamžité odoslanie zmeny ide len na verejné adresy (ochrana vnútornej
+  siete), bez presmerovaní; správa je podpísaná a platí 10 minút.
+- Všetky formuláre majú ochranu CSRF, výstupy sú escapované, SQL len
+  s parametrami, hlavičky CSP / X-Frame-Options / HSTS.

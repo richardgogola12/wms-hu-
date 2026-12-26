@@ -122,9 +122,9 @@ final class Notes
         $stored = date('Ymd') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
         $target = $dir . '/' . $stored;
 
+        /* len skutočne nahraný súbor – nikdy nie ľubovoľná cesta na serveri */
         $moved = is_uploaded_file((string)$file['tmp_name'])
-            ? @move_uploaded_file((string)$file['tmp_name'], $target)
-            : @rename((string)$file['tmp_name'], $target);
+            && @move_uploaded_file((string)$file['tmp_name'], $target);
         if (!$moved) {
             return ['ok' => false, 'message' => 'Súbor sa nepodarilo uložiť na disk.'];
         }
@@ -187,8 +187,11 @@ final class Notes
         header('Content-Type: ' . (string)$a['mime_type']);
         header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . (string)filesize($path));
-        header('Content-Disposition: attachment; filename="'
-             . str_replace('"', '', (string)$a['file_name']) . '"');
+        /* meno bez riadiacich znakov a úvodzoviek; diakritika cez filename* */
+        $fn = preg_replace('/[\x00-\x1F\x7F"\\\\\/]+/u', '_', (string)$a['file_name']) ?: 'priloha';
+        header('Content-Disposition: attachment; filename="' . (preg_replace('/[^\x20-\x7E]/', '_', $fn) ?: 'priloha')
+             . '"; filename*=UTF-8\'\'' . rawurlencode($fn));
+        header("Content-Security-Policy: default-src 'none'; sandbox");
         readfile($path);
         exit;
     }

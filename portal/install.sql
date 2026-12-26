@@ -92,3 +92,13 @@ CREATE TABLE IF NOT EXISTS log (
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id), KEY idx_log_time (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- pokusy o prihlásenie (obmedzenie hádania hesla – podľa IP aj mena)
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ip       VARCHAR(45)  NOT NULL DEFAULT '',
+  username VARCHAR(60)  NOT NULL DEFAULT '',
+  ok       TINYINT      NOT NULL DEFAULT 0,
+  at       DATETIME     NOT NULL,
+  PRIMARY KEY (id), KEY idx_la_ip (ip, at), KEY idx_la_user (username, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -25,8 +25,13 @@ if ($admins === 0) {
         csrf_check();
         $u = trim((string)($_POST['username'] ?? ''));
         $pw = (string)($_POST['password'] ?? '');
-        if (!preg_match('/^[A-Za-z0-9._-]{3,60}$/', $u) || strlen($pw) < 10) {
-            $err = 'Meno 3–60 znakov, heslo aspoň 10 znakov.';
+        $dbpw = (string)($_POST['dbpass'] ?? '');
+        usleep(500000);
+        /* prvého správcu založí len ten, kto pozná heslo k databáze portálu (je v config.php) */
+        if ($dbpw === '' || !hash_equals((string)pcfg('db.pass', ''), $dbpw)) {
+            $err = 'Heslo k databáze nesedí.';
+        } elseif (!preg_match('/^[A-Za-z0-9._-]{3,60}$/', $u) || strlen($pw) < 12) {
+            $err = 'Meno 3–60 znakov (písmená, čísla, . _ -), heslo aspoň 12 znakov.';
         } else {
             qins('admins', ['username' => $u, 'full_name' => trim((string)($_POST['full_name'] ?? '')),
                             'password_hash' => password_hash($pw, PASSWORD_DEFAULT)]);
@@ -40,13 +45,16 @@ if ($admins === 0) {
         }
         echo '<p class="lead">Založte prvého správcu portálu.</p><form method="post" class="narrow">' . csrf()
            . '<label>Meno a priezvisko<input name="full_name"></label><label>Prihlasovacie meno<input name="username" required></label>'
-           . '<label>Heslo (aspoň 10 znakov)<input name="password" type="password" required></label><button>Založiť</button></form>';
+           . '<label>Heslo (aspoň 12 znakov)<input name="password" type="password" required autocomplete="new-password"></label>'
+           . '<label>Heslo k databáze portálu (z config.php – overenie, že portál zakladáte vy)<input name="dbpass" type="password" required autocomplete="off"></label>'
+           . '<button>Založiť</button></form>';
     }, false);
     exit;
 }
 
 /* ------------------------------ prihlásenie ------------------------------ */
-if ($p === 'logout') {
+if ($p === 'logout' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
     $_SESSION = [];
     session_destroy();
     go('index.php');
@@ -55,20 +63,26 @@ if (empty($_SESSION['admin_id'])) {
     $err = '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         csrf_check();
-        $fails = (int)($_SESSION['fails'] ?? 0);
-        if ($fails >= 5 && time() - (int)($_SESSION['fail_at'] ?? 0) < 600) {
-            $err = 'Príliš veľa pokusov, skúste o 10 minút.';
+        $lu = trim((string)($_POST['username'] ?? ''));
+        usleep(400000);
+        if (login_blocked($lu)) {
+            $err = 'Príliš veľa neúspešných pokusov z tejto adresy alebo pre toto meno. Skúste o 15 minút.';
         } else {
-            $a = qone('SELECT * FROM admins WHERE username = :u', ['u' => trim((string)($_POST['username'] ?? ''))]);
-            if ($a && password_verify((string)($_POST['password'] ?? ''), (string)$a['password_hash'])) {
+            $a = qone('SELECT * FROM admins WHERE username = :u', ['u' => $lu]);
+            /* aj pre neexistujúce meno sa overuje heslo – čas odpovede neprezradí, či meno existuje */
+            $hash = $a ? (string)$a['password_hash'] : password_hash(random_bytes(8), PASSWORD_DEFAULT);
+            if (password_verify((string)($_POST['password'] ?? ''), $hash) && $a) {
+                login_record($lu, true);
                 session_regenerate_id(true);
+                $_SESSION = ['csrf' => bin2hex(random_bytes(16))];
                 $_SESSION['admin_id'] = (int)$a['id'];
                 $_SESSION['admin_name'] = $a['full_name'] ?: $a['username'];
+                $_SESSION['login_at'] = $_SESSION['seen'] = time();
+                $_SESSION['pw_sig'] = substr(hash('sha256', (string)$a['password_hash']), 0, 16);
                 q('UPDATE admins SET last_login_at = NOW() WHERE id = :i', ['i' => $a['id']]);
                 go('index.php');
             }
-            $_SESSION['fails'] = $fails + 1;
-            $_SESSION['fail_at'] = time();
+            login_record($lu, false);
             $err = 'Nesprávne meno alebo heslo.';
         }
     }
@@ -82,6 +96,13 @@ if (empty($_SESSION['admin_id'])) {
     exit;
 }
 $ADMIN = (int)$_SESSION['admin_id'];
+/* zmazaný správca alebo zmenené heslo ukončí aj už otvorené prihlásenia */
+$adm = qone('SELECT password_hash FROM admins WHERE id = :i', ['i' => $ADMIN]);
+if (!$adm || ($_SESSION['pw_sig'] ?? '') !== substr(hash('sha256', (string)$adm['password_hash']), 0, 16)) {
+    $_SESSION = [];
+    session_destroy();
+    go('index.php');
+}
 
 function plog(string $action, string $detail): void
 {
@@ -193,10 +214,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($act === 'password') {
         $pw = (string)($_POST['password'] ?? '');
-        if (strlen($pw) < 10) {
-            flash('err', 'Heslo musí mať aspoň 10 znakov.');
+        $cur = (string)($_POST['current'] ?? '');
+        if (!password_verify($cur, (string)qval('SELECT password_hash FROM admins WHERE id = :i', ['i' => $ADMIN], ''))) {
+            flash('err', 'Súčasné heslo nesedí.');
+        } elseif (strlen($pw) < 12) {
+            flash('err', 'Heslo musí mať aspoň 12 znakov.');
         } else {
-            q('UPDATE admins SET password_hash = :h WHERE id = :i', ['h' => password_hash($pw, PASSWORD_DEFAULT), 'i' => $ADMIN]);
+            $nh = password_hash($pw, PASSWORD_DEFAULT);
+            q('UPDATE admins SET password_hash = :h WHERE id = :i', ['h' => $nh, 'i' => $ADMIN]);
+            $_SESSION['pw_sig'] = substr(hash('sha256', $nh), 0, 16);
+            plog('PASSWORD', 'zmena hesla');
             flash('ok', 'Heslo je zmenené.');
         }
         go('index.php?p=settings');
@@ -432,7 +459,8 @@ switch ($p) {
                  'Licencia oprávňuje nadobúdateľa používať softvér WMS v rozsahu uvedených modulov a limitov. Licenciu nie je dovolené '
                . 'postúpiť tretej osobe bez súhlasu predajcu.')) . '</textarea></label><button>Uložiť</button></form>';
             echo '<h2>Zmena hesla</h2><form method="post" class="narrow">' . csrf() . '<input type="hidden" name="act" value="password">'
-               . '<label>Nové heslo (aspoň 10 znakov)<input name="password" type="password" required></label><button>Zmeniť heslo</button></form>';
+               . '<label>Súčasné heslo<input name="current" type="password" required autocomplete="current-password"></label>'
+               . '<label>Nové heslo (aspoň 12 znakov)<input name="password" type="password" required autocomplete="new-password"></label><button>Zmeniť heslo</button></form>';
             $ok = true;
             try {
                 private_key();
@@ -478,6 +506,7 @@ input,select,textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;b
 textarea.code{font:12px/1.45 ui-monospace,monospace;word-break:break-all}
 button,.btn{display:inline-block;margin-top:12px;background:#16324f;color:#fff;border:0;border-radius:7px;padding:9px 16px;font:600 14px system-ui;cursor:pointer;text-decoration:none}
 .btn.sec,button.sec{background:#e3e9f0;color:#16324f}button.danger{background:#b42318}
+button.linkbtn{background:none;border:0;padding:0;margin:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px}
 .narrow{max-width:420px}.lead{color:#5b6b7c}.muted{color:#8392a3}.small{font-size:12px}.strike{text-decoration:line-through}
 .err{background:#fdecea;color:#8a1c12;border-radius:8px;padding:10px 12px;margin:10px 0}.ok{background:#e7f6ec;color:#14532d;border-radius:8px;padding:10px 12px;margin:10px 0}
@@ -493,7 +522,7 @@ button,.btn{display:inline-block;margin-top:12px;background:#16324f;color:#fff;b
 <?php if ($nav): ?>
   <nav><a href="index.php" class="<?= $p === 'dash' ? 'on' : '' ?>">Prehľad</a><a href="index.php?p=customers" class="<?= in_array($p, ['customers', 'customer'], true) ? 'on' : '' ?>">Zákazníci</a>
   <a href="index.php?p=license" class="<?= $p === 'license' ? 'on' : '' ?>">Nová licencia</a><a href="index.php?p=settings" class="<?= $p === 'settings' ? 'on' : '' ?>">Nastavenia</a></nav>
-  <span class="r"><?= h((string)($_SESSION['admin_name'] ?? '')) ?> · <a href="index.php?p=logout">Odhlásiť</a></span>
+  <span class="r"><?= h((string)($_SESSION['admin_name'] ?? '')) ?> · <form method="post" action="index.php?p=logout" style="display:inline;margin:0"><?= csrf() ?><button class="linkbtn">Odhlásiť</button></form></span>
 <?php endif; ?>
 </header>
 <main><h1><?= h($title) ?></h1>

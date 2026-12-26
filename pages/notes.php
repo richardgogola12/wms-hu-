@@ -25,7 +25,7 @@ csrf_verify();
 /** Vráti bezpečnú návratovú adresu – len v rámci tejto aplikácie. */
 $back = static function (): string {
     $b = post_str('back');
-    if ($b === '' || $b[0] !== '/' || str_starts_with($b, '//')) {
+    if ($b === '' || $b[0] !== '/' || str_starts_with($b, '//') || str_contains($b, '\\') || preg_match('/[\x00-\x1F]/', $b)) {
         return url('dashboard');
     }
     return $b;

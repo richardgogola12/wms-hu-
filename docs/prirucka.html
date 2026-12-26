@@ -2091,8 +2091,42 @@ php tools/test_mail.php vasa@adresa.sk --debug   # vypíše komunikáciu</code><
 <td>chyby</td>
 <td>podrobnosti chyby sa ukazujú len pri <code>debug =&gt; true</code>; inak sa zapíšu do <em>Chýb aplikácie</em></td>
 </tr>
+<tr class="odd">
+<td>SQL</td>
+<td>každý dotaz s parametrami; názvy stĺpcov na triedenie a filtre len zo zoznamu – vložený text sa nikdy nestane príkazom</td>
+</tr>
+<tr class="even">
+<td>vstupy</td>
+<td>čísla sa kontrolujú na serveri (aj „1e999” či záporné množstvo), texty sa pri výpise vždy escapujú</td>
+</tr>
+<tr class="odd">
+<td>bez JavaScriptu</td>
+<td>všetky pravidlá (práva, limit množstva, blokovaná zásoba, sklad, licencia) platia na serveri – vypnutý JavaScript ani upravený prehliadač ich neobíde</td>
+</tr>
+<tr class="even">
+<td>práva</td>
+<td>načítajú sa pri každej požiadavke; deaktivácia, zmena roly či odobratie správcu platí okamžite</td>
+</tr>
+<tr class="odd">
+<td>prílohy</td>
+<td>len povolené prípony, uložené pod náhodným menom mimo webu, sťahujú sa vždy ako súbor (nespustia sa v prehliadači)</td>
+</tr>
+<tr class="even">
+<td>inštalácia</td>
+<td>dokončí ju len ten, kto ju začal (alebo zadá heslo k databáze); po založení správcu sa natrvalo vypne</td>
+</tr>
+<tr class="odd">
+<td>licencia</td>
+<td>kód je digitálne podpísaný; okamžitú zmenu z portálu systém prijme len s platným podpisom, pre túto inštaláciu a čerstvú (10 min)</td>
+</tr>
+<tr class="even">
+<td>aplikácia Android</td>
+<td>len šifrované spojenie (HTTPS), token zašifrovaný kľúčom v Android Keystore, nič sa nezálohuje do cloudu, pri zmene servera sa token zahodí, obrázky zo servera sa načítajú zmenšené</td>
+</tr>
 </tbody>
 </table>
+<p>Automatický test bezpečnosti výpisov: <code>WMS_SMOKE_XSS=1 php tools/smoke_app.php</code> (a <code>tools/smoke_scan.php</code>) – do všetkých textov vloží útočný kód a overí, že ho žiadna obrazovka nevypíše bez escapovania.</p>
+<p><strong>Server v sklade bez verejného certifikátu:</strong> aplikácia pre Android nepovolí nešifrované <code>http://</code>. Server musí mať HTTPS certifikát, ktorému zariadenie verí – verejný (napr. Let’s Encrypt) alebo vlastný firemný; ten nainštaluje správca do zariadení (Nastavenia → Zabezpečenie → Šifrovanie a poverenia → Inštalovať certifikát).</p>
 <div class="pagebreak"></div>
 <h1 id="údržba-a-poistky" class="chapter">21. Údržba a poistky</h1>
 <h2 id="zálohovanie">21.1 Zálohovanie</h2>

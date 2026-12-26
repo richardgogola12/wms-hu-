@@ -1837,6 +1837,24 @@ osobné údaje a heslá neodišli:
 | skener | prihlasuje sa vlastným kľúčom, ktorý sa dá odvolať; každý zápis overí právo, sklad a zariadenie |
 | priečinky | `src/`, `config.php`, `storage/` a ostatné sú pre web zamknuté |
 | chyby | podrobnosti chyby sa ukazujú len pri `debug => true`; inak sa zapíšu do *Chýb aplikácie* |
+| SQL | každý dotaz s parametrami; názvy stĺpcov na triedenie a filtre len zo zoznamu – vložený text sa nikdy nestane príkazom |
+| vstupy | čísla sa kontrolujú na serveri (aj „1e999" či záporné množstvo), texty sa pri výpise vždy escapujú |
+| bez JavaScriptu | všetky pravidlá (práva, limit množstva, blokovaná zásoba, sklad, licencia) platia na serveri – vypnutý JavaScript ani upravený prehliadač ich neobíde |
+| práva | načítajú sa pri každej požiadavke; deaktivácia, zmena roly či odobratie správcu platí okamžite |
+| prílohy | len povolené prípony, uložené pod náhodným menom mimo webu, sťahujú sa vždy ako súbor (nespustia sa v prehliadači) |
+| inštalácia | dokončí ju len ten, kto ju začal (alebo zadá heslo k databáze); po založení správcu sa natrvalo vypne |
+| licencia | kód je digitálne podpísaný; okamžitú zmenu z portálu systém prijme len s platným podpisom, pre túto inštaláciu a čerstvú (10 min) |
+| aplikácia Android | len šifrované spojenie (HTTPS), token zašifrovaný kľúčom v Android Keystore, nič sa nezálohuje do cloudu, pri zmene servera sa token zahodí, obrázky zo servera sa načítajú zmenšené |
+
+Automatický test bezpečnosti výpisov: `WMS_SMOKE_XSS=1 php tools/smoke_app.php`
+(a `tools/smoke_scan.php`) – do všetkých textov vloží útočný kód a overí,
+že ho žiadna obrazovka nevypíše bez escapovania.
+
+**Server v sklade bez verejného certifikátu:** aplikácia pre Android
+nepovolí nešifrované `http://`. Server musí mať HTTPS certifikát, ktorému
+zariadenie verí – verejný (napr. Let's Encrypt) alebo vlastný firemný;
+ten nainštaluje správca do zariadení (Nastavenia → Zabezpečenie →
+Šifrovanie a poverenia → Inštalovať certifikát).
 
 \newpage
 

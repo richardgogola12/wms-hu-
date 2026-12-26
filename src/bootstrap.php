@@ -161,6 +161,10 @@ if (PHP_SAPI !== 'cli' && cfg('app.force_https', true)) {
 if (defined('WMS_API')) {
     $_SESSION = [];
 } elseif (session_status() !== PHP_SESSION_ACTIVE) {
+    /* len cookie, len identifikátory vydané serverom (podvrhnuté ID sa zahodí) */
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
     session_name($CONFIG['app']['session_name']);
     session_set_cookie_params([
         'lifetime' => 0,

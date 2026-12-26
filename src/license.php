@@ -456,6 +456,8 @@ final class License
             'version' => app_version(), 'brand' => app_name(), 'usage' => self::usage(),
             'modules' => $c['modules'], 'mode' => $c['mode'], 'php' => PHP_VERSION,
             'push' => self::pushUrl(),
+            /* dôkaz, že licenciu naozaj máme – bez neho portál nový kód nevydá */
+            'code' => preg_match('#^(https://|http://(localhost|127\.0\.0\.1)[:/])#i', $srv) ? SysConf::get('license.code') : '',
         ], JSON_UNESCAPED_UNICODE);
         $ch = curl_init(rtrim($srv, '/') . '/api/checkin.php');
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true,
