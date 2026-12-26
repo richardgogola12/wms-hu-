@@ -192,7 +192,7 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
             <div class="mt-2" style="font-size:12px">Adresa v licencii: <code><?= h($lic['srv']) ?></code>
               <?= SysConf::get('license.portal') !== '' ? ' – používa sa adresa zadaná tu.' : '' ?></div>
           <?php endif; ?>
-          <div class="text-muted mt-2" style="font-size:12px">Raz denne sa systém nahlási portálu predajcu (počty používateľov,
+          <div class="text-muted mt-2" style="font-size:12px">Každú hodinu sa systém nahlási portálu predajcu (počty používateľov,
             skenerov, verzia) a ten mu vráti stav licencie alebo obnovený kód. Bez internetu licencia platí ďalej.
             Adresu netreba vypĺňať, ak je v licencii.</div>
         </form>

@@ -453,8 +453,12 @@ final class License
         /* adresa zadaná správcom má prednosť pred adresou v licencii
            (portál sa mohol presťahovať, alebo licencia nesie vzorovú adresu) */
         $srv = SysConf::get('license.portal') ?: $c['srv'];
-        if ($srv === '' || !preg_match('#^https?://#i', $srv) || !function_exists('curl_init')) {
-            return ['ok' => false, 'message' => 'Licenčný portál nie je nastavený.'];
+        if ($srv === '' || !preg_match('#^https?://#i', $srv)) {
+            return ['ok' => false, 'message' => 'Licenčný portál nie je nastavený (adresa chýba).'];
+        }
+        if (!function_exists('curl_init') && !(ini_get('allow_url_fopen') && (stripos($srv, 'https://') !== 0 || extension_loaded('openssl')))) {
+            return ['ok' => false, 'message' => 'Server nevie odoslať hlásenie: v PHP chýba rozšírenie curl (a allow_url_fopen s openssl). '
+                . 'Zapnite v php.ini extension=curl a reštartujte server.'];
         }
         $last = SysConf::get('license.last_checkin');
         if (!$force && $last !== '' && strtotime($last) > time() - self::CHECKIN_EVERY) {
@@ -473,15 +477,10 @@ final class License
             /* dôkaz, že licenciu naozaj máme – bez neho portál nový kód nevydá */
             'code' => preg_match('#^(https://|http://(localhost|127\.0\.0\.1)[:/])#i', $srv) ? SysConf::get('license.code') : '',
         ], JSON_UNESCAPED_UNICODE);
-        $ch = curl_init(rtrim($srv, '/') . '/api/checkin.php');
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true,
-                                CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3,
-                                CURLOPT_HTTPHEADER => ['Content-Type: application/json']]);
-        $body = (string)curl_exec($ch);
-        $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        [$http, $body, $netErr] = self::post(rtrim($srv, '/') . '/api/checkin.php', (string)$payload);
         if ($http !== 200 || $body === '') {
             return ['ok' => false, 'message' => 'Licenčný portál ' . $srv . ' neodpovedá ('
-                . ($http ?: curl_error($ch) ?: 'bez spojenia') . '). Skontrolujte adresu portálu.'];
+                . ($http ?: $netErr ?: 'bez spojenia') . '). Skontrolujte adresu portálu a pripojenie na internet.'];
         }
         $r = json_decode($body, true);
         if (!is_array($r) || empty($r['sig']) || empty($r['data'])) {
@@ -535,6 +534,45 @@ final class License
         }
         self::forget();
         return $status;
+    }
+
+    /**
+     * POST s JSON telom: cez curl, a keď v PHP nie je (napr. lokálna inštalácia),
+     * cez prúdy PHP. Vždy s overením certifikátu.
+     *
+     * @return array{0:int,1:string,2:string}  [HTTP kód, telo, chyba]
+     */
+    private static function post(string $url, string $json): array
+    {
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $json, CURLOPT_RETURNTRANSFER => true,
+                                    CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_FOLLOWLOCATION => false,
+                                    CURLOPT_HTTPHEADER => ['Content-Type: application/json']]);
+            $body = (string)curl_exec($ch);
+            return [(int)curl_getinfo($ch, CURLINFO_HTTP_CODE), $body, curl_error($ch)];
+        }
+        $ctx = stream_context_create([
+            'http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\n", 'content' => $json,
+                       'timeout' => 5, 'ignore_errors' => true, 'follow_location' => 0],
+            'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
+        ]);
+        $err = '';
+        set_error_handler(static function (int $n, string $m) use (&$err): bool {
+            $err = $m;
+            return true;
+        });
+        $body = file_get_contents($url, false, $ctx, 0, 65536);
+        restore_error_handler();
+        $code = 0;
+        $hdrs = function_exists('http_get_last_response_headers') ? (array)http_get_last_response_headers()
+                                                                  : (array)($http_response_header ?? []);
+        foreach ($hdrs as $h) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', (string)$h, $m)) {
+                $code = (int)$m[1];
+            }
+        }
+        return [$code, $body === false ? '' : $body, $err];
     }
 
     /** Adresa, na ktorú portál pošle zmenu licencie hneď (bez čakania na hlásenie). */
