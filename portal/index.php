@@ -413,6 +413,10 @@ switch ($p) {
                 echo '<li class="' . (in_array($k, $mods, true) ? '' : 'muted strike') . '">' . h($nm) . '</li>';
             }
             echo '</ul></div></div>';
+            if (!code_proves((string)$l['code'], (string)$l['number'])) {
+                echo '<div class="err">Tento kód bol podpísaný iným kľúčom, než má portál teraz (alebo je poškodený) – WMS ho odmietne '
+                   . '(„podpis nesedí"). Kliknite <b>Zmeniť / obnoviť</b> a <b>Uložiť</b> – kód sa podpíše znova.</div>';
+            }
             if (key_fingerprint() !== WMS_KEY_FINGERPRINT) {
                 echo '<div class="err">Pozor: kľúč portálu sa nezhoduje so systémom WMS – tento kód WMS odmietne '
                    . '(„podpis nesedí"). Pozrite Nastavenia → Podpisový kľúč.</div>';
