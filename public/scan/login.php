@@ -7,6 +7,12 @@ if (Auth::check() && Auth::companyId()) {
     exit;
 }
 
+/* do skenera sa prihlasuje PINom – klasické prihlásenie heslom len keď správca PIN vypol */
+if (ScanPin::enabled()) {
+    header('Location: ./');
+    exit;
+}
+
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();

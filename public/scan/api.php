@@ -61,7 +61,8 @@ if (!Sessions::ready() || !Scanners::ready()) {
    Logo je adresa voči priečinku skenera; prázdne = predvolená ikona. */
 function api_brand(): array
 {
-    return ['name' => app_name(), 'logo' => brand_has_logo() ? app_logo_url('../') : ''];
+    return ['name' => app_name(), 'logo' => brand_has_logo() ? app_logo_url('../') : '',
+            'login' => ScanPin::enabled() ? 'pin' : 'password'];
 }
 if ($a === 'brand') {
     api_out(['ok' => true, 'brand' => api_brand()]);
@@ -102,10 +103,16 @@ if ($a === 'login') {
     if ($login === '' || $pass === '') {
         api_err($byPin ? 'Zadajte PIN.' : 'Zadajte meno a heslo.', 'auth');
     }
-    /* PIN len na zaregistrovanom, nezablokovanom zariadení – cudzí telefón musí heslom */
-    if ($byPin && (!ScanPin::valid($pin) || !ScanPin::deviceKnown())) {
-        api_err(ScanPin::valid($pin) ? 'PINom sa dá prihlásiť len na skeneri, ktorý sa už raz prihlásil na sklad. Zadajte heslo.'
-                                     : 'PIN má 4 číslice.', 'auth');
+    /* do skenera sa prihlasuje len PINom (heslo len keď správca PIN vypol) */
+    if (!$byPin && ScanPin::enabled()) {
+        api_err('Do skenera sa prihlasuje PINom – vyberte meno a zadajte PIN.', 'auth');
+    }
+    if ($byPin && !ScanPin::valid($pin)) {
+        api_err('PIN má 4 číslice.', 'auth');
+    }
+    /* zariadenie, ktoré správca zablokoval všade, kde je zaregistrované, sa neprihlási */
+    if (ScanPin::deviceBlocked()) {
+        api_err('Toto zariadenie má správca zablokované (Sklad → Skenery).', 'auth');
     }
     if (!Auth::attempt($login, $pass, $byPin)) {
         api_err(Auth::$failReason ?: 'Nesprávne meno alebo heslo.', 'auth');
@@ -190,6 +197,30 @@ if ($a === 'logout') {
     api_out(['ok' => true]);
 }
 
+/* zmena PINu do skenera (po prihlásení) – starý PIN, nový 4-miestny */
+if ($a === 'pin_set') {
+    if (!ScanPin::enabled()) {
+        api_err('Prihlasovanie PINom je vypnuté.', 'pin');
+    }
+    $me = DB::one('SELECT * FROM users WHERE id = :i', ['i' => (int)$sess['user_id']]);
+    $old = (string)($_POST['old'] ?? '');
+    if (!$me || !ScanPin::check($me, $old)) {
+        api_err($me && ScanPin::locked($me) ? 'PIN je zablokovaný – nech ho správca obnoví.' : 'Súčasný PIN nesedí.', 'pin');
+    }
+    $err = ScanPin::set((int)$sess['user_id'], (string)($_POST['new'] ?? ''));
+    if ($err !== '') {
+        api_err($err, 'pin');
+    }
+    api_out(['ok' => true, 'message' => 'PIN je zmenený.']);
+}
+
+/* predvolený PIN 1111: kým si ho človek nezmení, skener nesmie nič iné
+   (vynútené na serveri – nie len v aplikácii) */
+if (ScanPin::enabled() && !in_array($a, ['me', 'ping', 'diag', 'report'], true)
+    && DB::val('SELECT scan_pin_hash FROM users WHERE id = :i', ['i' => $uid]) === null) {
+    api_err('Najprv si zmeňte predvolený PIN 1111.', 'pin_change');
+}
+
 /* -------- firma -------- */
 $companies = Auth::companies();
 if (!$companies) {
@@ -261,23 +292,6 @@ $invRunning = $whId > 0 && (int)DB::val(
     ['c' => $cid, 'w' => $whId], 0) > 0;
 
 /* ======================= KTO SOM, ČO SMIEM ======================= */
-/* zmena PINu do skenera (po prihlásení) – starý PIN, nový 4-miestny */
-if ($a === 'pin_set') {
-    if (!ScanPin::enabled()) {
-        api_err('Prihlasovanie PINom je vypnuté.', 'pin');
-    }
-    $me = DB::one('SELECT * FROM users WHERE id = :i', ['i' => (int)$sess['user_id']]);
-    $old = (string)($_POST['old'] ?? '');
-    if (!$me || !ScanPin::check($me, $old)) {
-        api_err($me && ScanPin::locked($me) ? 'PIN je zablokovaný – nech ho správca obnoví.' : 'Súčasný PIN nesedí.', 'pin');
-    }
-    $err = ScanPin::set((int)$sess['user_id'], (string)($_POST['new'] ?? ''));
-    if ($err !== '') {
-        api_err($err, 'pin');
-    }
-    api_out(['ok' => true, 'message' => 'PIN je zmenený.']);
-}
-
 if ($a === 'me') {
     $pinRow = ScanPin::enabled() ? DB::one('SELECT scan_pin_hash, scan_pin_fails FROM users WHERE id = :i', ['i' => (int)$sess['user_id']]) : null;
     api_out([

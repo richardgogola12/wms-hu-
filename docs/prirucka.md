@@ -1070,15 +1070,18 @@ bez použitia vyprší.
 (dá ju správca; stačí adresa systému, `/scan/` sa doplní). Spojenie sa hneď
 overí.
 
-**Výber zo zoznamu a PIN** – tlačidlo *Vybrať zo zoznamu používateľov*
-ukáže ľudí zo systému (len na zariadení, ktoré sa už raz prihlásilo na sklad;
-bez hlavných správcov). Po ťuknutí na meno sa otvorí číselná klávesnica na
-**4-miestny PIN**. Predvolený PIN je **1111** – po prvom prihlásení ním
-skener hneď vyzve na zmenu. PIN si skladník zmení aj sám v *Nastaveniach
-skenera → Zmeniť PIN*. Po 5 chybných PINoch sa PIN zablokuje (heslo funguje
-ďalej); správca ho obnoví na 1111 v *Používatelia → tlačidlo skenera →
-Obnoviť na 1111*. Hlavný správca môže zoznam aj PIN vypnúť v *Sklad →
-Skenery*. *Zrušiť* na klávesnici PINu = prihlásenie heslom.
+**Prihlásenie PINom** – do skenera sa prihlasuje len **4-miestnym PINom**,
+heslo sa v skeneri nepoužíva. Na prihlasovacej obrazovke sú mená ľudí zo
+systému (len na zariadení, ktoré sa už raz prihlásilo na sklad; bez hlavných
+správcov) – ťuknutím na meno sa otvorí číselná klávesnica. Kto v zozname nie
+je (alebo na novom zariadení), napíše meno do poľa *Iné meno* a pokračuje
+PINom. Predvolený PIN je **1111** – kým si ho človek nezmení, skener mu
+nedovolí nič iné (vynucuje to server). PIN si skladník zmení aj sám v
+*Nastaveniach skenera → Zmeniť PIN*. Po 5 chybných PINoch sa PIN zablokuje;
+správca ho obnoví na 1111 v *Používatelia → tlačidlo skenera → Obnoviť na
+1111*. Zablokované zariadenie sa neprihlási vôbec. Hlavný správca môže v
+*Sklad → Skenery* vypnúť zoznam mien alebo PIN (vtedy sa skener prihlasuje
+menom a heslom).
 
 Pri prvom príchode na sklad sa zariadenie **zaregistruje** v *Číselníky →
 Skenery*. Ak má sklad nastavený limit skenerov a je plný, skener na sklad

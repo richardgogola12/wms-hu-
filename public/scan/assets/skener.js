@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.11';
+  var VERSION = '1.12';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -180,6 +180,7 @@
   var stack = [];          // obrazovky pod ňou
   var running = 0;
   var dlgOpen = 0;
+  var pinAsked = false;
 
   function Screen(opts) {
     var s = this;
@@ -249,6 +250,14 @@
         if (running === 0) { s.busyEl.className = 'sk-busy'; }
         if (s !== cur) { return; }
         if (!r.ok && r.code === 'auth' && action !== 'login') { loggedOut(r.error); return; }
+        /* predvolený PIN 1111 – server nič iné nedovolí, kým sa nezmení */
+        if (!r.ok && r.code === 'pin_change') {
+          if (!pinAsked) {
+            pinAsked = true;
+            pinChange(s, '1111', true, function () { pinAsked = false; setScreen(new MenuScreen(), true); });
+          }
+          return;
+        }
         /* licencia, zariadenie, sklad, právo – vždy s presným nadpisom zo servera */
         if (!r.ok && (r.code === 'device' || r.code === 'license' || r.code === 'warehouse' || r.code === 'right')) {
           beep('err');
@@ -1301,8 +1310,11 @@
       if (r && r.brand) {
         logo.src = r.brand.logo || 'assets/icon-192.png';
         s.setTitles(brandName() + ' Skener', 'Prihlásenie');
+        var mode = r.brand.login === 'password' ? 'password' : 'pin';
+        if (mode !== P.get('loginMode', 'pin')) { P.set('loginMode', mode); setScreen(new LoginScreen(msg), true); }
       }
     });
+    if (P.get('loginMode', 'pin') === 'pin') { s.buildPin(msg); return; }
     s.body.appendChild(s.section('Prihlasovacie meno'));
     s.login = el('input', 'sk-field');
     s.login.placeholder = 'meno alebo e-mail';
@@ -1328,8 +1340,45 @@
     if (msg) { s.msgWarn(msg); }
   }
   inherit(LoginScreen);
+  /* prihlásenie len PINom: zoznam ľudí na obrazovke (ťuk → PIN), inak napísať meno */
+  LoginScreen.prototype.buildPin = function (msg) {
+    var s = this;
+    s.body.appendChild(s.section('Kto sa prihlasuje?'));
+    var list = el('div', '', '');
+    list.appendChild(el('div', 't14 mut', 'Načítavam zoznam…'));
+    s.body.appendChild(list);
+    request('users', 'GET', {}).then(function (r) {
+      list.innerHTML = '';
+      var us = (r && r.ok && r.users) || [];
+      if (!us.length) {
+        list.appendChild(el('div', 't14 mut', r && r.why === 'off' ? 'Zoznam mien správca vypol – napíšte meno nižšie.'
+          : 'Zoznam mien sa ukáže, keď sa na tomto zariadení raz prihlásite. Teraz napíšte meno nižšie.'));
+        return;
+      }
+      var last = P.get('lastLogin', '');
+      us.forEach(function (u) {
+        list.appendChild(s.btn(u.name, u.login === last ? '' : 'sec', function () { s.pinLogin(u); }));
+      });
+    });
+    s.body.appendChild(s.section('Iné meno'));
+    s.login = el('input', 'sk-field');
+    s.login.placeholder = 'prihlasovacie meno';
+    s.login.autocomplete = 'off';
+    s.login.autocapitalize = 'off';
+    function typed() {
+      var l = s.login.value.trim();
+      if (!l) { s.msgWarn('Napíšte prihlasovacie meno.'); return; }
+      s.login.blur();
+      s.pinLogin({ login: l, name: l });
+    }
+    s.login.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); typed(); } });
+    s.body.appendChild(s.login);
+    s.body.appendChild(s.btn('Pokračovať na PIN', 'sec', typed));
+    s.body.appendChild(s.btn('Nastavenia skenera', 'sec', function () { push(new SettingsScreen()); }));
+    if (msg) { s.msgWarn(msg); }
+  };
   LoginScreen.prototype.focusScan = function () {
-    if (dlgOpen) { return; }
+    if (dlgOpen || !this.pass) { return; }
     (this.login.value ? this.pass : this.login).focus();
   };
   /* zoznam ľudí zo systému – len na zaregistrovanom zariadení (inak server pošle prázdny zoznam) */
@@ -1357,7 +1406,7 @@
   };
   LoginScreen.prototype.pinLogin = function (u) {
     var s = this;
-    pinPad({ title: u.name, sub: 'Zadajte PIN (4 číslice). Heslo: Zrušiť.', onCancel: function () { s.pass.focus(); },
+    pinPad({ title: u.name, sub: 'Zadajte PIN (4 číslice).',
       onPin: function (pin, pad) {
         request('login', 'POST', { login: u.login, pin: pin }).then(function (r) {
           brandFrom(r);
@@ -1372,7 +1421,7 @@
     P.set('lastLogin', l);
     P.set('token', r.token);
     P.set('userName', r.name || '');
-    s.pass.value = '';
+    if (s.pass) { s.pass.value = ''; }
     function go() { stack = []; setScreen(new MenuScreen(), true); }
     if (r.pin_change && pin) { pinChange(s, pin, true, go); return; }
     go();

@@ -6,8 +6,10 @@ declare(strict_types=1);
  *
  * - Kým si ho človek nezmení, platí predvolený PIN 1111 (users.scan_pin_hash
  *   je NULL). Po prihlásení predvoleným PINom ho skener hneď vyzve na zmenu.
- * - PIN funguje len na zaregistrovanom, nezablokovanom zariadení (Sklad →
- *   Skenery) – cudzí telefón sa PINom neprihlási.
+ * - Do skenera sa prihlasuje len PINom (heslo len keď hlavný správca PIN
+ *   vypne). Kým má človek predvolený PIN, server mu v skeneri nedovolí nič
+ *   okrem zmeny PINu. Zoznam mien dostane len zaregistrované zariadenie,
+ *   zablokované zariadenie sa neprihlási vôbec.
  * - Po 5 chybných PINoch sa PIN zablokuje (heslo funguje ďalej); odblokuje
  *   ho správca tlačidlom „Obnoviť PIN na 1111" alebo prihlásenie heslom.
  * - Hlavný správca môže PIN vypnúť pre celý systém (Sklad → Skenery).
@@ -111,6 +113,14 @@ final class ScanPin
     {
         DB::q('UPDATE users SET scan_pin_hash = NULL, scan_pin_fails = 0 WHERE id = :i', ['i' => $userId]);
         Audit::log('USER', $userId, 'PIN_RESET', 'PIN do skenera obnovený na predvolený');
+    }
+
+    /** Je zariadenie zaregistrované a všade zablokované? */
+    public static function deviceBlocked(): bool
+    {
+        $r = DB::one('SELECT COUNT(*) AS n, SUM(is_blocked = 0) AS ok FROM scanner_devices WHERE device_uid = :d',
+                     ['d' => Scanners::deviceUid()]);
+        return $r && (int)$r['n'] > 0 && (int)$r['ok'] === 0;
     }
 
     /** Je zariadenie (z hlavičky/cookie) zaregistrované a nezablokované? */

@@ -45,6 +45,7 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
 
     protected Prefs prefs;
     protected Api api;
+    private boolean pinAsked;
     protected LinearLayout body;       // obsah obrazovky (v ScrollView)
     protected LinearLayout bottom;     // tlačidlá dole pri palci
     protected EditText scan;           // pole na kód (ak ho obrazovka má)
@@ -362,6 +363,17 @@ abstract class BaseActivity extends androidx.activity.ComponentActivity {
         String code = r.optString("code", "");
         if (!r.optBoolean("ok", false) && "auth".equals(code)) {
             loggedOut(r.optString("error", "Prihláste sa znova."));
+            return;
+        }
+        /* predvolený PIN 1111 – server nič iné nedovolí, kým sa nezmení */
+        if (!r.optBoolean("ok", false) && "pin_change".equals(code)) {
+            if (!pinAsked) {
+                pinAsked = true;
+                PinPad.change(this, api, "1111", true, () -> {
+                    pinAsked = false;
+                    recreate();
+                });
+            }
             return;
         }
         /* licencia, zariadenie, sklad, právo – presný nadpis a text zo servera */

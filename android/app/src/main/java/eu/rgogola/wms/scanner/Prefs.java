@@ -36,6 +36,15 @@ final class Prefs {
         return n.isEmpty() ? "WMS" : n;
     }
 
+    /** Spôsob prihlásenia podľa servera: "pin" (predvolené) alebo "password". */
+    String loginMode() {
+        return p.getString("loginMode", "pin");
+    }
+
+    void loginMode(String m) {
+        p.edit().putString("loginMode", "password".equals(m) ? "password" : "pin").apply();
+    }
+
     String brandLogo() {
         return p.getString("brandLogo", "");
     }

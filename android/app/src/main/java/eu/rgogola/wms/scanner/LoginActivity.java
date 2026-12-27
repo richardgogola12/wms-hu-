@@ -40,6 +40,12 @@ public class LoginActivity extends BaseActivity {
                     Brand.apply(prefs, r);
                     setTitles(prefs.brandName() + " Skener", "Prihlásenie");
                     Brand.logo(this, prefs, logo);
+                    org.json.JSONObject br = r.optJSONObject("brand");
+                    String mode = br == null ? "" : br.optString("login", "");
+                    if (!mode.isEmpty() && !mode.equals(prefs.loginMode())) {
+                        prefs.loginMode(mode);
+                        recreate();         // správca zmenil spôsob prihlásenia
+                    }
                 }
             });
         }
@@ -48,6 +54,11 @@ public class LoginActivity extends BaseActivity {
         lp.topMargin = dp(12);
         lp.bottomMargin = dp(12);
         body.addView(logo, lp);
+
+        if ("pin".equals(prefs.loginMode())) {
+            buildPinLogin();
+            return;
+        }
 
         body.addView(section("Prihlasovacie meno"));
         login = Ui.field(this, "meno alebo e-mail", false);
@@ -143,13 +154,78 @@ public class LoginActivity extends BaseActivity {
         });
     }
 
-    /** Prihlásenie PINom (cielená číselná klávesnica). Zrušiť = prihlásenie heslom. */
+    /**
+     * Prihlásenie len PINom: zoznam ľudí priamo na obrazovke (ťuk → PIN).
+     * Zoznam dostane len zaregistrované zariadenie; inak (a pre ľudí mimo
+     * zoznamu) sa meno napíše raz a pokračuje sa PINom.
+     */
+    private void buildPinLogin() {
+        body.addView(section("Kto sa prihlasuje?"));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list);
+        TextView wait = Ui.text(this, "Načítavam zoznam…", 16, Ui.MUTED, false);
+        list.addView(wait);
+        get("users", null, r -> {
+            list.removeAllViews();
+            org.json.JSONArray a = r.optJSONArray("users");
+            if (!r.optBoolean("ok") || a == null || a.length() == 0) {
+                list.addView(Ui.text(this, "off".equals(r.optString("why")) ? "Zoznam mien správca vypol – napíšte meno nižšie."
+                        : "Zoznam mien sa ukáže, keď sa na tomto zariadení raz prihlásite. Teraz napíšte meno nižšie.",
+                        16, Ui.MUTED, false));
+                return;
+            }
+            String last = prefs.lastLogin();
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) {
+                    continue;
+                }
+                final String lg = o.optString("login");
+                final String nm = o.optString("name", lg);
+                Button b = lg.equals(last) ? Ui.primary(this, nm) : Ui.secondary(this, nm);
+                b.setOnClickListener(v -> pinLogin(lg, nm));
+                list.addView(b);
+            }
+        });
+
+        body.addView(section("Iné meno"));
+        login = Ui.field(this, "prihlasovacie meno", false);
+        login.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        login.setImeOptions(EditorInfo.IME_ACTION_GO);
+        body.addView(login, new LinearLayout.LayoutParams(-1, dp(64)));
+        Runnable typed = () -> {
+            String l = login.getText().toString().trim();
+            if (l.isEmpty()) {
+                msgWarn("Napíšte prihlasovacie meno.");
+                return;
+            }
+            hideKeyboard();
+            pinLogin(l, l);
+        };
+        login.setOnEditorActionListener((v, x, e) -> {
+            typed.run();
+            return true;
+        });
+        Button cont = Ui.secondary(this, "Pokračovať na PIN");
+        cont.setOnClickListener(v -> typed.run());
+        body.addView(cont);
+
+        TextView server = Ui.text(this, "Server: " + prefs.url(), 14, Ui.MUTED, false);
+        server.setPadding(dp(2), dp(18), 0, 0);
+        body.addView(server);
+        Button set = Ui.secondary(this, "Nastavenia (server, čítačka)");
+        set.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        body.addView(set);
+        String msg = getIntent().getStringExtra("msg");
+        if (msg != null && !msg.isEmpty()) {
+            msgWarn(msg);
+        }
+    }
+
+    /** Prihlásenie PINom (cielená číselná klávesnica). */
     private void pinLogin(String lg, String nm) {
-        PinPad.show(this, nm, "Zadajte PIN (4 číslice). Zrušiť = prihlásenie heslom.", true,
-                () -> {
-                    pass.requestFocus();
-                    showKeyboard(pass);
-                },
+        PinPad.show(this, nm, "Zadajte PIN (4 číslice).", true, null,
                 (pin, pad) -> api.post("login", Api.o("login", lg, "pin", pin), r -> {
                     if ("cert".equals(r.optString("code"))) {
                         pad.close();
@@ -170,7 +246,9 @@ public class LoginActivity extends BaseActivity {
         prefs.token(r.optString("token"));
         prefs.userName(r.optString("name"));
         Brand.apply(prefs, r);
-        pass.setText("");
+        if (pass != null) {
+            pass.setText("");
+        }
         Runnable go = () -> {
             startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK
                     | Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -221,8 +299,8 @@ public class LoginActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (login == null) {
-            return;             // obrazovka nastavenia servera
+        if (login == null || pass == null) {
+            return;             // nastavenie servera alebo prihlásenie PINom
         }
         AppUpdater.check(this, prefs.url(), false);
         if (login.getText().length() > 0) {
