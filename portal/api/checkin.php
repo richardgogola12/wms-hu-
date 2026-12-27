@@ -42,20 +42,24 @@ try {
 if ($lic && !code_proves((string)($in['code'] ?? ''), (string)$lic['number'])) {
     $lic = null;
 }
+/* licencia, ktorú portál nepozná (napr. po úplnom resete portálu), s platným
+   kódom tohto portálu – kód sa zapamätá a v prehľade sa dá licencia obnoviť */
+$orphan = !$lic && $num !== '' && !qval('SELECT id FROM licenses WHERE number = :n', ['n' => $num])
+    && code_proves((string)($in['code'] ?? ''), $num);
 $usage = is_array($in['usage'] ?? null) ? $in['usage'] : [];
 $usage = array_map('intval', array_intersect_key($usage, ['users' => 1, 'scanners' => 1, 'warehouses' => 1, 'companies' => 1]));
 portal_upgrade();
 $prev = $lic ? qval('SELECT license_id FROM installs WHERE install_id = :i AND lic_number = :n',
                     ['i' => (string)$in['install'], 'n' => $num]) : null;
 $push = (string)($in['push'] ?? '');
-$push = $lic && preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
-q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, brand, version, mode, modules, usage_json, php, ip, checkins)
-   VALUES (:l, :n, :i, :h, :pu, :b, :v, :m, :mo, :u, :p, :ip, 1)
-   ON DUPLICATE KEY UPDATE license_id = VALUES(license_id), host = VALUES(host), push_url = VALUES(push_url), brand = VALUES(brand), version = VALUES(version),
+$push = ($lic || $orphan) && preg_match('#^https?://[^\s]{3,240}$#i', $push) ? $push : '';
+q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, lic_code, brand, version, mode, modules, usage_json, php, ip, checkins)
+   VALUES (:l, :n, :i, :h, :pu, :lc, :b, :v, :m, :mo, :u, :p, :ip, 1)
+   ON DUPLICATE KEY UPDATE license_id = VALUES(license_id), host = VALUES(host), push_url = VALUES(push_url), lic_code = VALUES(lic_code), brand = VALUES(brand), version = VALUES(version),
      mode = VALUES(mode), modules = VALUES(modules), usage_json = VALUES(usage_json), php = VALUES(php), ip = VALUES(ip),
      checkins = checkins + 1, last_seen = NOW()',
   ['l' => $lic ? (int)$lic['id'] : null, 'n' => $num, 'i' => (string)$in['install'],
-   'h' => mb_substr((string)($in['host'] ?? ''), 0, 190), 'pu' => $push, 'b' => mb_substr((string)($in['brand'] ?? ''), 0, 80),
+   'h' => mb_substr((string)($in['host'] ?? ''), 0, 190), 'pu' => $push, 'lc' => $orphan ? preg_replace('/\s+/', '', (string)$in['code']) : null, 'b' => mb_substr((string)($in['brand'] ?? ''), 0, 80),
    'v' => mb_substr((string)($in['version'] ?? ''), 0, 20), 'm' => mb_substr((string)($in['mode'] ?? ''), 0, 20),
    'mo' => json_encode(array_values(array_filter((array)($in['modules'] ?? []), static fn($m) => is_string($m) && isset(MODULES[$m])))), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
    'ip' => client_ip()]);

@@ -54,6 +54,16 @@ kto vie zapisovať do repozitára, menil by tým aj server so súkromným kľú�
 *Nastavenia → Úplný reset portálu* zálohuje databázu, zmaže tabuľky a otvorí
 sprievodcu inštaláciou. Súkromný kľúč ostáva a číslovanie licencií pokračuje.
 
+Po resete portál vydané licencie nepozná – WMS hlási „portál túto licenciu
+nepozná". Netreba vydávať nové: keď sa inštalácia ohlási (do hodiny, alebo
+hneď tlačidlom *Overiť teraz* na stránke Licencia vo WMS), objaví sa v
+Prehľade v časti *Inštalácie bez platnej licencie* s tlačidlom **Obnoviť
+licenciu z kódu**. Portál overí podpis kódu (vydal ho on), založí licenciu s
+rovnakým číslom, modulmi, limitmi a platnosťou (zákazníka nájde podľa názvu,
+inak ho založí) a zmenu hneď pošle do WMS. Cenu, údaje zákazníka a počet
+inštalácií potom skontrolujte. Kód s cudzím alebo pokazeným podpisom sa
+neuloží a obnoviť sa nedá.
+
 ## Súkromný kľúč – dôležité
 
 - Kľúčom sa podpisujú licencie. **Kto ho má, vie vyrábať licencie.**

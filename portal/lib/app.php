@@ -389,6 +389,58 @@ function make_code(array $lic, array $cust): string
 
 /* ============================== DÔKAZ VLASTNÍCTVA ============================== */
 
+/** Obsah kódu WMS1.… (bez overenia podpisu – na to je code_proves). */
+function code_data(string $code): array
+{
+    $code = preg_replace('/\s+/', '', $code) ?? '';
+    if (!preg_match('/^WMS1\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+$/', $code, $m)) {
+        return [];
+    }
+    $d = json_decode((string)base64_decode(strtr($m[1], '-_', '+/') . str_repeat('=', (4 - strlen($m[1]) % 4) % 4)), true);
+    return is_array($d) ? $d : [];
+}
+
+/**
+ * Obnoví licenciu z kódu, ktorý poslala inštalácia (portál ju po resete
+ * nepozná, ale kód je podpísaný naším kľúčom – vydal ho teda tento portál).
+ * Zákazník sa nájde podľa názvu, inak sa založí. Vracia ID licencie.
+ */
+function adopt_license(string $code, int $adminId): int
+{
+    $d = code_data($code);
+    $num = (string)($d['lic'] ?? '');
+    if (!preg_match('/^WMS-\d{4}-\d{4}$/', $num) || !code_proves($code, $num)) {
+        throw new RuntimeException('Kód nemá platný podpis tohto portálu – licenciu z neho nemožno obnoviť.');
+    }
+    if (qval('SELECT id FROM licenses WHERE number = :n', ['n' => $num])) {
+        throw new RuntimeException('Licencia ' . $num . ' už v portáli je.');
+    }
+    $cname = trim((string)($d['cust'] ?? '')) ?: 'Zákazník licencie ' . $num;
+    $cid = (int)qval('SELECT id FROM customers WHERE name = :n ORDER BY id LIMIT 1', ['n' => $cname], 0)
+        ?: qins('customers', ['name' => mb_substr($cname, 0, 200), 'note' => 'Obnovené z licenčného kódu ' . $num]);
+    $mods = array_values(array_filter((array)($d['mod'] ?? []), static fn($m) => is_string($m) && isset(MODULES[$m])));
+    $until = is_string($d['until'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d['until']) ? $d['until'] : null;
+    $issued = is_string($d['issued'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d['issued']) ? $d['issued'] : date('Y-m-d');
+    $id = qins('licenses', [
+        'number' => $num, 'customer_id' => $cid, 'modules' => json_encode($mods),
+        'max_users' => (int)($d['users'] ?? 0), 'max_scanners' => (int)($d['scanners'] ?? 0),
+        'max_warehouses' => (int)($d['warehouses'] ?? 0), 'max_companies' => (int)($d['companies'] ?? 1),
+        'max_installs' => 1, 'valid_until' => $until, 'domain' => mb_substr((string)($d['domain'] ?? ''), 0, 120),
+        'sold_at' => $issued, 'revision' => max(1, (int)($d['rev'] ?? 1)), 'code' => preg_replace('/\s+/', '', $code) ?? $code,
+        'note' => 'Obnovené z kódu inštalácie (portál licenciu po resete nepoznal). Skontrolujte cenu, zákazníka a počet inštalácií.',
+        'created_by' => $adminId ?: null,
+    ]);
+    if ($num > trim((string)@file_get_contents(LAST_NUMBER_FILE))) {
+        @file_put_contents(LAST_NUMBER_FILE, $num);       /* nové čísla pokračujú za obnovenou licenciou */
+    }
+    /* inštalácie s týmto číslom patria odteraz k licencii; miesta sa rozdelia podľa poradia */
+    q("UPDATE installs SET license_id = :l, slot = '', lic_code = NULL WHERE lic_number = :n", ['l' => $id, 'n' => $num]);
+    foreach (qall('SELECT id FROM installs WHERE license_id = :l ORDER BY last_seen DESC, id', ['l' => $id]) as $r) {
+        assign_slot($id, (int)$r['id']);
+    }
+    return $id;
+}
+
 /**
  * Patrí kód (WMS1.…) k tejto licencii a vydal ho tento portál?
  * Hlásenie inštalácie musí poslať svoj platný kód – inak by ktokoľvek,
@@ -459,6 +511,9 @@ function portal_upgrade(): void
         if (!qall("SHOW COLUMNS FROM licenses LIKE 'max_installs'")) {
             /* už predané licencie ostávajú bez obmedzenia, kým im ho predajca nenastaví */
             q('ALTER TABLE licenses ADD COLUMN max_installs INT NOT NULL DEFAULT 0 AFTER max_companies');
+        }
+        if (!qall("SHOW COLUMNS FROM installs LIKE 'lic_code'")) {
+            q('ALTER TABLE installs ADD COLUMN lic_code TEXT NULL AFTER push_result');
         }
         if (!qall("SHOW COLUMNS FROM installs LIKE 'slot'")) {
             q("ALTER TABLE installs ADD COLUMN slot VARCHAR(8) NOT NULL DEFAULT '' AFTER license_id");

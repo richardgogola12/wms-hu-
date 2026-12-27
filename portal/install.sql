@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS installs (
   host        VARCHAR(190) NOT NULL DEFAULT '',
   push_url    VARCHAR(255) NOT NULL DEFAULT '',
   push_result VARCHAR(255) NOT NULL DEFAULT '',
+  lic_code    TEXT             NULL,               -- platný kód licencie, ktorú portál nepozná (po resete) – dá sa obnoviť
   brand       VARCHAR(80)  NOT NULL DEFAULT '',
   version     VARCHAR(20)  NOT NULL DEFAULT '',
   mode        VARCHAR(20)  NOT NULL DEFAULT '',

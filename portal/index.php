@@ -83,6 +83,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $act = (string)($_POST['act'] ?? '');
 
+    if ($act === 'adopt') {
+        $i = qone('SELECT * FROM installs WHERE id = :i AND license_id IS NULL', ['i' => (int)($_POST['id'] ?? 0)]);
+        try {
+            if (!$i || (string)($i['lic_code'] ?? '') === '') {
+                throw new RuntimeException('Inštalácia neposlala platný kód licencie.');
+            }
+            $lid = adopt_license((string)$i['lic_code'], $ADMIN);
+            plog('ADOPT', (string)$i['lic_number'] . ' z inštalácie ' . $i['host']);
+            flash('ok', 'Licencia ' . $i['lic_number'] . ' je obnovená z kódu. Skontrolujte zákazníka, cenu a počet inštalácií. '
+                      . push_summary(push_license($lid)));
+            go('index.php?p=lic&id=' . $lid);
+        } catch (Throwable $e) {
+            flash('err', $e->getMessage());
+            go('index.php');
+        }
+    }
+
     if ($act === 'customer') {
         $id = (int)($_POST['id'] ?? 0);
         $f = [];
@@ -325,12 +342,17 @@ switch ($p) {
             echo '</tbody></table>';
             if ($unknown) {
                 echo '<h2>Inštalácie bez platnej licencie (skúšobné alebo neznáme číslo)</h2><table><thead><tr><th>Doména</th><th>Názov</th>'
-                   . '<th>Stav</th><th>Číslo licencie</th><th>Verzia</th><th>Využitie</th><th>Naposledy</th></tr></thead><tbody>';
+                   . '<th>Stav</th><th>Číslo licencie</th><th>Verzia</th><th>Využitie</th><th>Naposledy</th><th></th></tr></thead><tbody>';
                 foreach ($unknown as $i) {
                     echo '<tr><td>' . h($i['host']) . '</td><td>' . h($i['brand']) . '</td><td>' . h($i['mode']) . '</td><td>'
                        . h($i['lic_number'] ?: '—') . '</td><td>' . h($i['version']) . '</td><td class="small">' . $usageText($i['usage_json'])
                        . '</td><td class="small">' . h(date('d.m.Y H:i', strtotime((string)$i['last_seen']))) . '</td><td class="small">'
-                       . h((string)($i['push_result'] ?? '') ?: (($i['push_url'] ?? '') === '' ? 'inštalácia ešte neposlala adresu (staršia verzia WMS)' : '–'))
+                       . ((string)($i['lic_code'] ?? '') !== ''
+                          ? 'Licenciu vydal tento portál, ale nie je v ňom (napr. po resete). <form method="post" class="inline">' . csrf()
+                            . '<input type="hidden" name="act" value="adopt"><input type="hidden" name="id" value="' . (int)$i['id'] . '">'
+                            . '<button>Obnoviť licenciu z kódu</button></form>'
+                          : ($i['lic_number'] !== '' ? 'portál licenciu ' . h($i['lic_number']) . ' nepozná a inštalácia neposlala jej platný kód'
+                             : 'skúšobná verzia bez licencie'))
                        . '</td></tr>';
                 }
                 echo '</tbody></table>';
