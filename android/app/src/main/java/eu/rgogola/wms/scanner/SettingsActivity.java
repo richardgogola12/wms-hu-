@@ -198,6 +198,7 @@ public class SettingsActivity extends Activity {
 
     private EditText field(String value, int type) {
         EditText e = new EditText(this);
+        Ui.noAutofill(e);
         e.setText(value);
         e.setInputType(InputType.TYPE_CLASS_TEXT | type);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);

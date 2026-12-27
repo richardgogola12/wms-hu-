@@ -126,6 +126,7 @@ public class DiagActivity extends BaseActivity {
         t.setPadding(0, 0, 0, dp(10));
         box.addView(t);
         EditText e = new EditText(this);
+        Ui.noAutofill(e);
         e.setMinLines(4);
         e.setTextSize(18);
         e.setHint("Napr. pri výdaji nejde naskenovať regál A-03…");

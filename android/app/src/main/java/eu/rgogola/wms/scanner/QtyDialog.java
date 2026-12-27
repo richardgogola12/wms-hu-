@@ -39,6 +39,7 @@ final class QtyDialog {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         EditText e = new EditText(c);
+        Ui.noAutofill(e);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
         e.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);

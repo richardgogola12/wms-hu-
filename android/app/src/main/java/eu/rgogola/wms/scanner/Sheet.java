@@ -39,6 +39,7 @@ final class Sheet {
         this.c = c;
         d = new Dialog(c);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Ui.noAutofill(d.getWindow());
 
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);

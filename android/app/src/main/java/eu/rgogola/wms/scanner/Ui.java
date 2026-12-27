@@ -125,6 +125,7 @@ final class Ui {
     /** Veľké pole na kód / číslo. */
     static EditText field(Context c, String hint, boolean numeric) {
         EditText e = new EditText(c);
+        noAutofill(e);
         e.setHint(hint);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, numeric ? 30 : 21);
         e.setSingleLine(true);
@@ -180,9 +181,26 @@ final class Ui {
     }
 
     /** Na výšku vždy; celá obrazovka podľa nastavenia (pruhy sa ukážu potiahnutím od okraja). */
+    /**
+     * Vypne ponuky správcu hesiel / automatického vypĺňania (Google Password
+     * Manager a pod.) pre pole aj všetko pod ním. Návrhy klávesnice ostávajú.
+     */
+    static void noAutofill(android.view.View v) {
+        if (v != null && android.os.Build.VERSION.SDK_INT >= 26) {
+            v.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
+    }
+
+    static void noAutofill(android.view.Window w) {
+        if (w != null) {
+            noAutofill(w.getDecorView());
+        }
+    }
+
     static void screen(android.app.Activity a, boolean full) {
         a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         android.view.Window w = a.getWindow();
+        noAutofill(w);
         androidx.core.view.WindowInsetsControllerCompat c =
                 androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
         if (full) {
