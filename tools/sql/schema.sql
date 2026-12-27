@@ -74,6 +74,8 @@ CREATE TABLE `users` (
   `username`       VARCHAR(60)  NOT NULL,
   `email`          VARCHAR(120) NOT NULL,
   `password_hash`  VARCHAR(255) NOT NULL,
+  `scan_pin_hash`  VARCHAR(255)     NULL DEFAULT NULL,   -- PIN do skenera (NULL = predvolený 1111)
+  `scan_pin_fails` TINYINT UNSIGNED NOT NULL DEFAULT 0, -- chybné PINy za sebou (5 = zablokovaný)
   `full_name`      VARCHAR(120) NOT NULL,
   `phone`          VARCHAR(40)      NULL,
   `is_active`      TINYINT(1)   NOT NULL DEFAULT 1,

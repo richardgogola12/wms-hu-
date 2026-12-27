@@ -81,24 +81,33 @@ if ($a === 'users') {
         api_out(['ok' => true, 'users' => [], 'why' => 'device']);
     }
     $ph = implode(',', array_map('intval', $cos));
-    $rows = DB::all("SELECT DISTINCT u.username, u.full_name FROM users u JOIN user_companies uc ON uc.user_id = u.id
+    $pinOn = ScanPin::enabled();
+    $rows = DB::all("SELECT DISTINCT u.username, u.full_name" . ($pinOn ? ', u.scan_pin_fails' : '') . " FROM users u JOIN user_companies uc ON uc.user_id = u.id
                       WHERE u.is_active = 1 AND u.is_superadmin = 0 AND uc.company_id IN ($ph)
                         AND (uc.scan_rights IS NULL OR uc.scan_rights <> '')
                       ORDER BY u.full_name, u.username LIMIT 300");
     api_out(['ok' => true, 'users' => array_map(static fn($r) => ['login' => (string)$r['username'],
-                                                                   'name' => (string)($r['full_name'] ?: $r['username'])], $rows)]);
+                                                                   'name' => (string)($r['full_name'] ?: $r['username']),
+                                                                   'pin' => $pinOn && (int)($r['scan_pin_fails'] ?? 0) < ScanPin::MAX_FAILS], $rows)]);
 }
 
 if ($a === 'login') {
     $login = post_str('login');
-    $pass  = (string)($_POST['password'] ?? '');
+    $pin   = (string)($_POST['pin'] ?? '');
+    $byPin = $pin !== '';
+    $pass  = $byPin ? $pin : (string)($_POST['password'] ?? '');
     if (Auth::ipBlocked()) {
         api_err('Príliš veľa neúspešných pokusov z tejto siete. Skúste to neskôr.', 'auth');
     }
     if ($login === '' || $pass === '') {
-        api_err('Zadajte meno a heslo.', 'auth');
+        api_err($byPin ? 'Zadajte PIN.' : 'Zadajte meno a heslo.', 'auth');
     }
-    if (!Auth::attempt($login, $pass)) {
+    /* PIN len na zaregistrovanom, nezablokovanom zariadení – cudzí telefón musí heslom */
+    if ($byPin && (!ScanPin::valid($pin) || !ScanPin::deviceKnown())) {
+        api_err(ScanPin::valid($pin) ? 'PINom sa dá prihlásiť len na skeneri, ktorý sa už raz prihlásil na sklad. Zadajte heslo.'
+                                     : 'PIN má 4 číslice.', 'auth');
+    }
+    if (!Auth::attempt($login, $pass, $byPin)) {
         api_err(Auth::$failReason ?: 'Nesprávne meno alebo heslo.', 'auth');
     }
     if (!Auth::isSuperadmin() && ($devErr = Scanners::anyWarehouse(Auth::id())) !== '') {
@@ -109,7 +118,7 @@ if ($a === 'login') {
         api_err('Prihlásenie sa nepodarilo uložiť.', 'server');
     }
     api_out(['ok' => true, 'token' => (string)$_SESSION['skey'], 'name' => (string)$_SESSION['full_name'],
-             'brand' => api_brand()]);
+             'brand' => api_brand(), 'pin_change' => $byPin && Auth::$pinDefault]);
 }
 
 /* ======================= OVERENIE TOKENU ======================= */
@@ -252,9 +261,28 @@ $invRunning = $whId > 0 && (int)DB::val(
     ['c' => $cid, 'w' => $whId], 0) > 0;
 
 /* ======================= KTO SOM, ČO SMIEM ======================= */
+/* zmena PINu do skenera (po prihlásení) – starý PIN, nový 4-miestny */
+if ($a === 'pin_set') {
+    if (!ScanPin::enabled()) {
+        api_err('Prihlasovanie PINom je vypnuté.', 'pin');
+    }
+    $me = DB::one('SELECT * FROM users WHERE id = :i', ['i' => (int)$sess['user_id']]);
+    $old = (string)($_POST['old'] ?? '');
+    if (!$me || !ScanPin::check($me, $old)) {
+        api_err($me && ScanPin::locked($me) ? 'PIN je zablokovaný – nech ho správca obnoví.' : 'Súčasný PIN nesedí.', 'pin');
+    }
+    $err = ScanPin::set((int)$sess['user_id'], (string)($_POST['new'] ?? ''));
+    if ($err !== '') {
+        api_err($err, 'pin');
+    }
+    api_out(['ok' => true, 'message' => 'PIN je zmenený.']);
+}
+
 if ($a === 'me') {
+    $pinRow = ScanPin::enabled() ? DB::one('SELECT scan_pin_hash, scan_pin_fails FROM users WHERE id = :i', ['i' => (int)$sess['user_id']]) : null;
     api_out([
         'ok'          => true,
+        'pin'         => $pinRow ? ['default' => ScanPin::isDefault($pinRow), 'locked' => ScanPin::locked($pinRow)] : null,
         'name'        => (string)$sess['full_name'],
         'company_id'  => $cid,
         'companies'   => array_map(static fn($c) => ['id' => (int)$c['id'], 'name' => (string)$c['name']], $companies),

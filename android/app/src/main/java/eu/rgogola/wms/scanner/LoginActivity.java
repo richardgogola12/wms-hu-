@@ -143,6 +143,46 @@ public class LoginActivity extends BaseActivity {
         });
     }
 
+    /** Prihlásenie PINom (cielená číselná klávesnica). Zrušiť = prihlásenie heslom. */
+    private void pinLogin(String lg, String nm) {
+        PinPad.show(this, nm, "Zadajte PIN (4 číslice). Zrušiť = prihlásenie heslom.", true,
+                () -> {
+                    pass.requestFocus();
+                    showKeyboard(pass);
+                },
+                (pin, pad) -> api.post("login", Api.o("login", lg, "pin", pin), r -> {
+                    if ("cert".equals(r.optString("code"))) {
+                        pad.close();
+                        offerTrust(() -> pinLogin(lg, nm));
+                        return;
+                    }
+                    if (!r.optBoolean("ok")) {
+                        pad.error(r.optString("error", "Prihlásenie sa nepodarilo."));
+                        return;
+                    }
+                    pad.close();
+                    loggedIn(lg, r, pin);
+                }));
+    }
+
+    private void loggedIn(String l, org.json.JSONObject r, String pin) {
+        prefs.lastLogin(l);
+        prefs.token(r.optString("token"));
+        prefs.userName(r.optString("name"));
+        Brand.apply(prefs, r);
+        pass.setText("");
+        Runnable go = () -> {
+            startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    | Intent.FLAG_ACTIVITY_NEW_TASK));
+            finish();
+        };
+        if (r.optBoolean("pin_change") && pin != null && !pin.isEmpty()) {
+            PinPad.change(this, api, pin, true, go);
+            return;
+        }
+        go.run();
+    }
+
     /** Zoznam ľudí zo systému – ťuknutím sa doplní meno, zostáva heslo. */
     private void pickUser() {
         get("users", null, r -> {
@@ -160,8 +200,14 @@ public class LoginActivity extends BaseActivity {
                 }
                 final String lg = o.optString("login");
                 String nm = o.optString("name", lg);
+                final boolean byPin = PinPad.has(o);
                 sh.action("👤", nm, nm.equals(lg) ? "" : lg, Ui.INK, () -> {
                     login.setText(lg);
+                    if (byPin) {
+                        prefs.lastLogin(lg);
+                        pinLogin(lg, nm);
+                        return;
+                    }
                     prefs.lastLogin(lg);
                     pass.setText("");
                     pass.requestFocus();
@@ -207,14 +253,7 @@ public class LoginActivity extends BaseActivity {
             if (failed(r)) {
                 return;
             }
-            prefs.lastLogin(l);
-            prefs.token(r.optString("token"));
-            prefs.userName(r.optString("name"));
-            Brand.apply(prefs, r);
-            pass.setText("");
-            startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    | Intent.FLAG_ACTIVITY_NEW_TASK));
-            finish();
+            loggedIn(l, r, "");
         });
     }
 

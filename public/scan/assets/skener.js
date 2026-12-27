@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.10';
+  var VERSION = '1.11';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -156,7 +156,7 @@
       opt.body = JSON.stringify(data || {});
     }
     var t0 = Date.now();
-    var safe = action === 'login' ? '' : JSON.stringify(data || {}).replace(/"password":"[^"]*"/, '').slice(0, 120);
+    var safe = (action === 'login' || action === 'pin_set') ? '' : JSON.stringify(data || {}).replace(/"password":"[^"]*"/, '').slice(0, 120);
     return fetch(url, opt).then(function (r) {
       return r.text().then(function (t) {
         var j;
@@ -615,6 +615,85 @@
     var d = dialogs[dialogs.length - 1];
     if (d && d.cancelable) { d.close(); }
   }
+  /**
+   * Číselná klávesnica na 4-miestny PIN. Po 4. číslici sa PIN odošle sám
+   * (o.onPin(pin, pad)); pad.error(text) ukáže chybu a vymaže číslice.
+   * Funguje aj fyzická klávesnica terminálu (číslice, Backspace, Enter).
+   */
+  function pinPad(o) {
+    var box = el('div', 'sk-pin');
+    var dots = el('div', 'sk-pin-dots');
+    var err = el('div', 'sk-pin-err');
+    var val = '';
+    function draw() {
+      dots.innerHTML = '';
+      for (var i = 0; i < 4; i++) { dots.appendChild(el('span', i < val.length ? 'on' : '')); }
+    }
+    function press(k) {
+      if (k === 'del') { val = val.slice(0, -1); draw(); return; }
+      if (k === 'ok') { if (val.length === 4) { o.onPin(val, pad); } return; }
+      if (val.length >= 4) { return; }
+      err.textContent = '';
+      val += k;
+      draw();
+      if (val.length === 4) { var v = val; setTimeout(function () { o.onPin(v, pad); }, 120); }
+    }
+    var grid = el('div', 'sk-pin-grid');
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'].forEach(function (k) {
+      var b = el('button', 'sk-pin-k' + (k === 'del' || k === 'ok' ? ' fn' : ''), k === 'del' ? '⌫' : k === 'ok' ? '✓' : k);
+      b.type = 'button';
+      b.onclick = function () { press(k); };
+      grid.appendChild(b);
+    });
+    add(box, dots, err, grid);
+    draw();
+    function onKey(e) {
+      var k = /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : e.key === 'Enter' ? 'ok' : '';
+      if (!k) { return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();      /* nie do čítačky ani do poľa pod oknom */
+      press(k);
+    }
+    document.addEventListener('keydown', onKey, true);
+    var d = dialog({ title: o.title, sub: o.sub, content: box, cancelable: o.cancelable !== false,
+      buttons: o.cancelable === false ? [] : [['Zrušiť', o.onCancel || null]],
+      onClose: function () { document.removeEventListener('keydown', onKey, true); } });
+    var pad = {
+      close: function () { d.close(); },
+      error: function (t) { val = ''; draw(); err.textContent = t || ''; beep('err'); }
+    };
+    return pad;
+  }
+
+  /** Nový PIN dvakrát + uloženie na serveri (old = súčasný PIN). */
+  function pinChange(screen, old, forced, done) {
+    var sub = forced ? 'Prihlásili ste sa predvoleným PINom – zvoľte si vlastný.' : 'Zadajte nový 4-miestny PIN.';
+    function askOld() {
+      pinPad({ title: 'Súčasný PIN', sub: 'Zadajte PIN, ktorým sa teraz prihlasujete.', onPin: function (p, pad) { pad.close(); askNew(p); } });
+    }
+    function askNew(o) {
+      pinPad({ title: 'Nový PIN', sub: sub, cancelable: !forced, onPin: function (p1, pad) {
+        if (p1 === '1111') { pad.error('PIN 1111 je predvolený – zvoľte iný.'); return; }
+        pad.close();
+        pinPad({ title: 'Zopakujte nový PIN', sub: 'Pre istotu ešte raz.', cancelable: !forced, onPin: function (p2, pad2) {
+          if (p2 !== p1) { pad2.close(); askNew(o); screen.msgWarn('PINy sa nezhodujú – zadajte znova.'); return; }
+          screen.post('pin_set', { old: o, 'new': p1 }, function (r) {
+            if (!r.ok) {
+              pad2.close();
+              screen.msgErr(r.error || 'PIN sa nepodarilo zmeniť.');
+              if (/nesedí/.test(r.error || '')) { askOld(); } else { askNew(o); }
+              return;
+            }
+            pad2.close();
+            screen.msgOk('PIN je zmenený.');
+            if (done) { done(); }
+          });
+        } });
+      } });
+    }
+    if (old) { askNew(old); } else { askOld(); }
+  }
+
   function confirmDlg(text, yes, onYes) {
     dialog({ message: text, buttons: [['Späť', null], [yes, onYes]] });
   }
@@ -1269,11 +1348,34 @@
         onItem: function (i) {
           s.login.value = list[i].login;
           P.set('lastLogin', list[i].login);
+          if (list[i].pin) { setTimeout(function () { s.pinLogin(list[i]); }, 150); return; }
           setTimeout(function () { s.pass.focus(); }, 120);
         },
         buttons: [['Zavrieť', null]], single: 'sec'
       });
     });
+  };
+  LoginScreen.prototype.pinLogin = function (u) {
+    var s = this;
+    pinPad({ title: u.name, sub: 'Zadajte PIN (4 číslice). Heslo: Zrušiť.', onCancel: function () { s.pass.focus(); },
+      onPin: function (pin, pad) {
+        request('login', 'POST', { login: u.login, pin: pin }).then(function (r) {
+          brandFrom(r);
+          if (!r || !r.ok) { pad.error((r && r.error) || 'Prihlásenie sa nepodarilo.'); return; }
+          pad.close();
+          s.loggedIn(u.login, r, pin);
+        });
+      } });
+  };
+  LoginScreen.prototype.loggedIn = function (l, r, pin) {
+    var s = this;
+    P.set('lastLogin', l);
+    P.set('token', r.token);
+    P.set('userName', r.name || '');
+    s.pass.value = '';
+    function go() { stack = []; setScreen(new MenuScreen(), true); }
+    if (r.pin_change && pin) { pinChange(s, pin, true, go); return; }
+    go();
   };
   LoginScreen.prototype.doLogin = function () {
     var s = this;
@@ -1282,12 +1384,7 @@
     s.post('login', { login: l, password: p }, function (r) {
       brandFrom(r);
       if (s.failed(r)) { return; }
-      P.set('lastLogin', l);
-      P.set('token', r.token);
-      P.set('userName', r.name || '');
-      s.pass.value = '';
-      stack = [];
-      setScreen(new MenuScreen(), true);
+      s.loggedIn(l, r, '');
     });
   };
 
@@ -2326,6 +2423,9 @@
     s.name = 'Settings';
     s.setTitles('Nastavenia', 'webový skener ' + VERSION);
     s.body.appendChild(s.btn('Diagnostika a nahlásenie problému', '', function () { push(new DiagScreen()); }));
+    if (P.get('token', '')) {
+      s.body.appendChild(s.btn('Zmeniť PIN do skenera', 'sec', function () { pinChange(s, '', false, null); }));
+    }
     function sw(label, key, def, after) {
       var l = el('label', 'sk-switch');
       var c = el('input');

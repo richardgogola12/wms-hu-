@@ -1066,6 +1066,20 @@ vydrží, kým sa skladník neodhlási, alebo kým ho správca neodhlási na
 diaľku (*Môj profil → Prihlásené zariadenia*, kapitola 20.4). Po 30 dňoch
 bez použitia vyprší.
 
+**Prvé spustenie aplikácie** – aplikácia sa najprv opýta na adresu servera
+(dá ju správca; stačí adresa systému, `/scan/` sa doplní). Spojenie sa hneď
+overí.
+
+**Výber zo zoznamu a PIN** – tlačidlo *Vybrať zo zoznamu používateľov*
+ukáže ľudí zo systému (len na zariadení, ktoré sa už raz prihlásilo na sklad;
+bez hlavných správcov). Po ťuknutí na meno sa otvorí číselná klávesnica na
+**4-miestny PIN**. Predvolený PIN je **1111** – po prvom prihlásení ním
+skener hneď vyzve na zmenu. PIN si skladník zmení aj sám v *Nastaveniach
+skenera → Zmeniť PIN*. Po 5 chybných PINoch sa PIN zablokuje (heslo funguje
+ďalej); správca ho obnoví na 1111 v *Používatelia → tlačidlo skenera →
+Obnoviť na 1111*. Hlavný správca môže zoznam aj PIN vypnúť v *Sklad →
+Skenery*. *Zrušiť* na klávesnici PINu = prihlásenie heslom.
+
 Pri prvom príchode na sklad sa zariadenie **zaregistruje** v *Číselníky →
 Skenery*. Ak má sklad nastavený limit skenerov a je plný, skener na sklad
 nepustí a povie prečo – vtedy treba v systéme uvoľniť miesto alebo zmeniť

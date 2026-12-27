@@ -231,6 +231,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /* ---------- odobratie zo spoločnosti ---------- */
+    /* ---------- PIN do skenera: obnoviť na predvolený 1111 ---------- */
+    if ($act === 'scanpin_reset') {
+        $userId = post_int('user_id');
+        $member = (int)DB::val('SELECT COUNT(*) FROM user_companies WHERE user_id = :u AND company_id = :c',
+                               ['u' => $userId, 'c' => $cid], 0);
+        $super  = (int)DB::val('SELECT is_superadmin FROM users WHERE id = :u', ['u' => $userId], 0);
+        if (!$member || ($super && !Auth::isSuperadmin())) {
+            flash('danger', 'Tomuto používateľovi PIN obnoviť nemôžete.');
+        } elseif (!ScanPin::ready()) {
+            flash('warning', 'Najprv treba dorovnať databázu (Aktualizácia systému).');
+        } else {
+            ScanPin::reset($userId);
+            flash('success', 'PIN do skenera je obnovený na ' . ScanPin::DEFAULT . ' (a odblokovaný). Pri prvom prihlásení ho skener vyzve na zmenu.');
+        }
+        redirect(url('users'));
+    }
+
     /* ---------- čo smie v skeneri ---------- */
     if ($act === 'scanrights') {
         $userId = post_int('user_id');
@@ -478,6 +495,18 @@ include __DIR__ . '/../views/header.php';
           <?php endforeach; ?>
         </div>
         <div class="text-muted small mt-2">Bez jedinej zaškrtnutej činnosti sa používateľ do skenera neprihlási.</div>
+        <?php if (ScanPin::ready()): $pinU = DB::one('SELECT scan_pin_hash, scan_pin_fails FROM users WHERE id = :i', ['i' => (int)$r['id']]) ?: []; ?>
+          <hr class="my-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="flex-grow-1"><b>PIN do skenera</b> (4 číslice namiesto hesla):
+              <?= ScanPin::locked($pinU) ? '<span class="text-danger fw-semibold">zablokovaný po chybných pokusoch</span>'
+                  : (ScanPin::isDefault($pinU) ? 'predvolený <code>' . ScanPin::DEFAULT . '</code> – pri prihlásení ho skener vyzve na zmenu'
+                  : 'vlastný (nastavil si ho sám)') ?>
+              <?= ScanPin::enabled() ? '' : '<br><span class="text-muted">Prihlasovanie PINom je v systéme vypnuté (Sklad → Skenery).</span>' ?></div>
+            <button type="submit" form="pinReset<?= (int)$r['id'] ?>" class="btn btn-sm btn-outline-secondary"
+                    onclick="return confirm('Obnoviť PIN na <?= ScanPin::DEFAULT ?>?')"><i class="fa-solid fa-rotate-left"></i> Obnoviť na <?= ScanPin::DEFAULT ?></button>
+          </div>
+        <?php endif; ?>
       </div>
       <div class="modal-footer py-2">
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Zrušiť</button>
@@ -486,6 +515,8 @@ include __DIR__ . '/../views/header.php';
     </form></div>
   </div>
 
+  <form method="post" id="pinReset<?= (int)$r['id'] ?>" class="d-none"><?= csrf_field() ?>
+    <input type="hidden" name="act" value="scanpin_reset"><input type="hidden" name="user_id" value="<?= (int)$r['id'] ?>"></form>
   <?php $gdDeny = Privacy::userDenied((int)$r['id']); ?>
   <div class="modal fade" id="gdModal<?= (int)$r['id'] ?>" tabindex="-1">
     <div class="modal-dialog"><div class="modal-content hx-form">

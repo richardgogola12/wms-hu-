@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `username`       VARCHAR(60)  NOT NULL,
   `email`          VARCHAR(120) NOT NULL,
   `password_hash`  VARCHAR(255) NOT NULL,
+  `scan_pin_hash`  VARCHAR(255)     NULL DEFAULT NULL,   -- PIN do skenera (NULL = predvolený 1111)
+  `scan_pin_fails` TINYINT UNSIGNED NOT NULL DEFAULT 0, -- chybné PINy za sebou (5 = zablokovaný)
   `full_name`      VARCHAR(120) NOT NULL,
   `phone`          VARCHAR(40)      NULL,
   `is_active`      TINYINT(1)   NOT NULL DEFAULT 1,
@@ -1384,7 +1386,10 @@ CALL wms_add_column('users', 'email', '`email` VARCHAR(120) NOT NULL AFTER `user
 CALL wms_set_column('users', 'email', 'VARCHAR(120)', 'VARCHAR(120) NOT NULL');
 CALL wms_add_column('users', 'password_hash', '`password_hash` VARCHAR(255) NOT NULL AFTER `email`');
 CALL wms_set_column('users', 'password_hash', 'VARCHAR(255)', 'VARCHAR(255) NOT NULL');
-CALL wms_add_column('users', 'full_name', '`full_name` VARCHAR(120) NOT NULL AFTER `password_hash`');
+CALL wms_add_column('users', 'scan_pin_hash', '`scan_pin_hash` VARCHAR(255)     NULL DEFAULT NULL AFTER `password_hash`');
+CALL wms_set_column('users', 'scan_pin_hash', 'VARCHAR(255)', 'VARCHAR(255)     NULL DEFAULT NULL');
+CALL wms_add_column('users', 'scan_pin_fails', '`scan_pin_fails` TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `scan_pin_hash`');
+CALL wms_add_column('users', 'full_name', '`full_name` VARCHAR(120) NOT NULL AFTER `scan_pin_fails`');
 CALL wms_set_column('users', 'full_name', 'VARCHAR(120)', 'VARCHAR(120) NOT NULL');
 CALL wms_add_column('users', 'phone', '`phone` VARCHAR(40)      NULL AFTER `full_name`');
 CALL wms_set_column('users', 'phone', 'VARCHAR(40)', 'VARCHAR(40)      NULL');

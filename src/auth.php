@@ -121,9 +121,13 @@ final class Auth
     /** Prečo posledné prihlásenie zlyhalo – presný text pre používateľa. */
     public static string $failReason = '';
 
-    public static function attempt(string $login, string $password): bool
+    /** Prihlásenie PINom (skener) predvoleným PINom 1111 – skener vyzve na zmenu. */
+    public static bool $pinDefault = false;
+
+    public static function attempt(string $login, string $password, bool $pin = false): bool
     {
         self::$failReason = '';
+        self::$pinDefault = false;
         if (self::ipBlocked()) {
             self::$failReason = 'Z tejto siete prišlo priveľa neúspešných pokusov. Skúste to znova o ' . self::IP_WINDOW_MIN . ' minút.';
             self::logAttempt($login, false);
@@ -146,7 +150,18 @@ final class Auth
             return false;
         }
 
-        if (!$u || !password_verify($password, (string)$u['password_hash'])) {
+        /* PIN do skenera: vlastné počítadlo chýb (heslo sa ním nezablokuje) */
+        if ($pin) {
+            if (!$u || !ScanPin::enabled() || ScanPin::locked($u) || !ScanPin::check($u, $password)) {
+                self::logAttempt($login, false);
+                self::$failReason = !$u ? 'Nesprávne meno alebo PIN.'
+                    : (!ScanPin::enabled() ? 'Prihlasovanie PINom je vypnuté – zadajte heslo.'
+                    : (ScanPin::locked($u) ? 'PIN je zablokovaný po ' . ScanPin::MAX_FAILS . ' chybných pokusoch. Prihláste sa heslom, alebo nech správca PIN obnoví.'
+                    : ScanPin::fail($u)));
+                return false;
+            }
+            self::$pinDefault = ScanPin::isDefault($u);
+        } elseif (!$u || !password_verify($password, (string)$u['password_hash'])) {
             self::$failReason = 'Nesprávne prihlasovacie meno alebo heslo.';
             self::logAttempt($login, false);
             if ($u) {
@@ -192,7 +207,10 @@ final class Auth
         /* Keď PHP medzitým dostalo silnejší algoritmus (alebo sa zvýšila
            cena), heslo sa prehashuje pri najbližšom prihlásení. Používateľ
            o tom nevie a staré hashe sa postupne vymenia samy. */
-        if (password_needs_rehash((string)$u['password_hash'], PASSWORD_DEFAULT)) {
+        if (ScanPin::ready()) {
+            ScanPin::ok((int)$u['id']);       /* úspešné prihlásenie (PIN aj heslo) vynuluje chybné PINy */
+        }
+        if (!$pin && password_needs_rehash((string)$u['password_hash'], PASSWORD_DEFAULT)) {
             DB::q('UPDATE users SET password_hash = :p WHERE id = :i',
                   ['p' => password_hash($password, PASSWORD_DEFAULT), 'i' => (int)$u['id']]);
         }

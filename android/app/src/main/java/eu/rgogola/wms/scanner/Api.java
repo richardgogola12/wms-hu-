@@ -57,7 +57,7 @@ final class Api {
         final int cid = prefs.companyId();
         final int wid = prefs.warehouseId();
         final long t0 = System.currentTimeMillis();
-        String safe0 = "login".equals(action) ? "" : String.valueOf(body != null ? body : (query != null ? query : ""));
+        String safe0 = ("login".equals(action) || "pin_set".equals(action)) ? "" : String.valueOf(body != null ? body : (query != null ? query : ""));
         final String safe = safe0.length() > 120 ? safe0.substring(0, 120) : safe0;
         POOL.execute(() -> {
             JSONObject res;

@@ -254,3 +254,15 @@ html, body {
 @media (min-width: 721px) {
   #app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 }
+
+/* PIN – číselná klávesnica */
+.sk-pin { padding: 4px 0 6px; }
+.sk-pin-dots { display: flex; justify-content: center; gap: 18px; margin: 6px 0 10px; }
+.sk-pin-dots span { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--ink); }
+.sk-pin-dots span.on { background: var(--ink); }
+.sk-pin-err { min-height: 22px; text-align: center; color: var(--bad); font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+.sk-pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sk-pin-k { height: 68px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; color: var(--ink);
+  font-size: 30px; font-weight: 700; touch-action: manipulation; }
+.sk-pin-k:active { background: #eef1f4; }
+.sk-pin-k.fn { background: #f3f5f7; font-size: 26px; }

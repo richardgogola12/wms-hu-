@@ -17,6 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     Auth::require('warehouse.edit');
     $act = post_str('act');
+    if ($act === 'scan_pin') {
+        if (!Auth::isSuperadmin()) {
+            flash('danger', 'Toto nastavenie mení len hlavný správca.');
+            redirect(url('scanners'));
+        }
+        SysConf::set('scan.pin', post_str('on') === '1' ? '1' : '0');
+        Audit::log('SYSTEM', 0, 'SCAN_PIN', post_str('on') === '1' ? 'Prihlasovanie PINom do skenera zapnuté' : 'vypnuté');
+        flash('success', post_str('on') === '1' ? 'Prihlasovanie PINom je zapnuté.' : 'Prihlasovanie PINom je vypnuté – v skeneri len heslo.');
+        redirect(url('scanners'));
+    }
     if ($act === 'user_list') {
         if (!Auth::isSuperadmin()) {
             flash('danger', 'Toto nastavenie mení len hlavný správca.');
@@ -160,6 +170,15 @@ include __DIR__ . '/../views/header.php';
                            : 'Aplikácia zatiaľ nie je uložená na tomto serveri (pre sklad bez internetu).' ?></span>
         <button class="hx-btn hx-btn-line hx-btn-sm">Stiahnuť najnovšiu na server</button>
       </form>
+      <?php if (Auth::isSuperadmin()): $pinOn = SysConf::get('scan.pin', '1') === '1'; ?>
+        <form method="post" class="w-100 small text-muted d-flex align-items-center gap-2 flex-wrap">
+          <?= csrf_field() ?><input type="hidden" name="act" value="scan_pin"><input type="hidden" name="on" value="<?= $pinOn ? '0' : '1' ?>">
+          <span>Prihlasovanie do skenera 4-miestnym PINom: <b><?= $pinOn ? 'zapnuté' : 'vypnuté' ?></b>
+            (predvolený PIN <?= ScanPin::DEFAULT ?>, po prvom prihlásení ho človek musí zmeniť; len na zaregistrovanom zariadení;
+            po <?= ScanPin::MAX_FAILS ?> chybách sa PIN zablokuje; obnoviť ho dá správca v Používateľoch → skener)</span>
+          <button class="hx-btn hx-btn-line hx-btn-sm"><?= $pinOn ? 'Vypnúť' : 'Zapnúť' ?></button>
+        </form>
+      <?php endif; ?>
       <?php if (Auth::isSuperadmin()): $ulOn = SysConf::get('scan.user_list', '1') === '1'; ?>
         <form method="post" class="w-100 small text-muted d-flex align-items-center gap-2 flex-wrap">
           <?= csrf_field() ?><input type="hidden" name="act" value="user_list"><input type="hidden" name="on" value="<?= $ulOn ? '0' : '1' ?>">

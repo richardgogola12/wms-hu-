@@ -125,6 +125,9 @@ public class SettingsActivity extends Activity {
             }
             startActivity(new android.content.Intent(this, DiagActivity.class));
         }));
+        if (!prefs.token().isEmpty()) {
+            box.addView(button("Zmeniť PIN do skenera", false, v -> PinPad.change(this, new Api(prefs), "", false, null)));
+        }
         box.addView(button("Skontrolovať aktualizáciu", false, v -> {
             save(false);
             AppUpdater.check(this, prefs.url(), true);
