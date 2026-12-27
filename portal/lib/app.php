@@ -535,14 +535,15 @@ function remote_state(?array $lic, string $slot = 'ok', string $version = ''): a
     if (!$lic) {
         return ['status' => 'unknown', 'message' => ''];
     }
+    $base = ['lic' => (string)$lic['number']];     /* WMS ignoruje správu pre inú licenciu, než práve používa */
     if ($lic['status'] === 'revoked') {
-        return ['status' => 'revoked', 'message' => (string)$lic['revoke_reason']];
+        return $base + ['status' => 'revoked', 'message' => (string)$lic['revoke_reason']];
     }
     if ($slot === 'over' || $slot === 'off') {
         /* WMS pred 1.20 stav „install_limit" nepozná – dostane zrušenie s rovnakým vysvetlením */
-        return ['status' => version_compare($version, '1.20.0', '>=') ? 'install_limit' : 'revoked', 'message' => limit_message($lic, $slot)];
+        return $base + ['status' => version_compare($version, '1.20.0', '>=') ? 'install_limit' : 'revoked', 'message' => limit_message($lic, $slot)];
     }
-    return ['status' => 'active', 'message' => '', 'code' => (string)$lic['code']];
+    return $base + ['status' => 'active', 'message' => '', 'code' => (string)$lic['code']];
 }
 
 /**
@@ -558,7 +559,8 @@ function push_license(int $licenseId): array
         return [];
     }
     $out = [];
-    foreach (qall("SELECT * FROM installs WHERE license_id = :l AND push_url <> ''
+    /* inštalácia, ktorá prešla na inú licenciu alebo bola odinštalovaná (slot gone), sa už neoslovuje */
+    foreach (qall("SELECT * FROM installs WHERE license_id = :l AND push_url <> '' AND slot <> 'gone'
                     AND last_seen > DATE_SUB(NOW(), INTERVAL 90 DAY)", ['l' => $licenseId]) as $i) {
         $data = json_encode(['kind' => 'push', 'install' => $i['install_id'], 'ts' => time()] + remote_state($lic, (string)$i['slot'], (string)$i['version']),
                             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

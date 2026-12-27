@@ -531,7 +531,7 @@ final class License
         $status = self::applyRemote($d);
         self::forget();
         return ['ok' => true, 'status' => $status, 'message' => 'Hlásenie prebehlo, stav: '
-            . (['active' => 'aktívna', 'revoked' => 'zrušená', 'install_limit' => 'prekročený počet inštalácií',
+            . (['active' => 'aktívna', 'revoked' => 'zrušená', 'install_limit' => 'prekročený počet inštalácií', 'other' => 'odpoveď patrí inej licencii',
                 'unknown' => 'portál túto licenciu nepozná'][$status] ?? $status) . '.'];
     }
 
@@ -542,6 +542,13 @@ final class License
      */
     public static function applyRemote(array $d): string
     {
+        /* správa o inej licencii, než akú inštalácia práve používa (napr. starú
+           licenciu predajca zrušil po prechode na novú) – nič sa nemení */
+        $forLic = (string)($d['lic'] ?? '');
+        $cur = (string)(self::decode((string)SysConf::get('license.code'))['data']['lic'] ?? '');
+        if ($forLic !== '' && $cur !== '' && !hash_equals($cur, $forLic)) {
+            return 'other';
+        }
         $status = (string)($d['status'] ?? 'active');
         if ($status === 'revoked' || $status === 'install_limit') {
             if (SysConf::get('license.revoked_at') === '') {
