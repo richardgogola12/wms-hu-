@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.13';
+  var VERSION = '1.14';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1458,6 +1458,11 @@
     s.get('me', {}, function (r) {
       brandFrom(r);
       if (s.failed(r)) { s.build(null); return; }
+      if (r.pin && r.pin['default'] && !pinAsked) {
+        /* prihlásený ešte pred zavedením PINu – najprv vlastný PIN */
+        pinAsked = true;
+        pinChange(s, '1111', true, function () { pinAsked = false; s.onResume(); });
+      }
       P.set('cid', r.company_id || 0);
       P.set('wid', r.warehouse_id || 0);
       var wh = '';

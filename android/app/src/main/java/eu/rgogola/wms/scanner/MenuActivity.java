@@ -70,6 +70,10 @@ public class MenuActivity extends BaseActivity {
                 build(null);
                 return;
             }
+            JSONObject pin = r.optJSONObject("pin");
+            if (pin != null && pin.optBoolean("default")) {
+                forcePinChange();       // prihlásený ešte pred zavedením PINu – najprv vlastný PIN
+            }
             prefs.companyId(r.optInt("company_id"));
             prefs.warehouseId(r.optInt("warehouse_id"));
             String wh = "";
