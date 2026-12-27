@@ -18,7 +18,7 @@ import org.json.JSONObject;
  */
 public class TasksActivity extends BaseActivity {
 
-    private String group;   // PR / VY
+    private String group;   // PR / VY / PP
     private String type;    // PR, VO, VY, VD
     private LinearLayout list;
     private LinearLayout chips;
@@ -27,11 +27,11 @@ public class TasksActivity extends BaseActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         group = getIntent().getStringExtra("type");
-        if (!"VY".equals(group)) {
+        if (!"VY".equals(group) && !"PP".equals(group)) {
             group = "PR";
         }
         type = group;
-        setTitles("PR".equals(group) ? "Príjem" : "Výdaj", prefs.warehouseLabel());
+        setTitles("PR".equals(group) ? "Príjem" : "PP".equals(group) ? "Prevod" : "Výdaj", prefs.warehouseLabel());
         addScanField(body, "Naskenujte číslo dokladu");
         chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -44,6 +44,9 @@ public class TasksActivity extends BaseActivity {
 
     private void buildChips() {
         chips.removeAllViews();
+        if ("PP".equals(group)) {
+            return;         // prevod má len prevodky – bez prepínača
+        }
         String[][] opts = "PR".equals(group)
                 ? new String[][]{{"PR", "Príjemky"}, {"VO", "Vratky od odberateľov"}}
                 : new String[][]{{"VY", "Výdajky"}, {"VD", "Vratky dodávateľom"}};

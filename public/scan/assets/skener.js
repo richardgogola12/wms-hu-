@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.12';
+  var VERSION = '1.13';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1485,6 +1485,7 @@
     var rt = (me && me.rights) || {};
     if (rt.PR) { s.tile('Príjem', 'kontrola príjmu', false, function () { push(new TasksScreen('PR')); }); }
     if (rt.VY) { s.tile('Výdaj', 'vychystávanie', false, function () { push(new TasksScreen('VY')); }); }
+    if (rt.PP) { s.tile('Prevod', 'prevodky', false, function () { push(new TasksScreen('PP')); }); }
     if (rt.PP) { s.tile('Zmena umiestnenia', 'presun tovaru', false, function () { push(new MoveScreen()); }); }
     if (rt.KO) { s.tile('Kontrola', 'čo je kde', false, function () { push(new CheckScreen()); }); }
     if (rt.INV && me && me.inv_running) { s.tile('Inventúra', 'počítanie', false, function () { push(new InvScreen()); }); }
@@ -1568,9 +1569,9 @@
     Screen.call(this);
     var s = this;
     s.name = 'Tasks';
-    s.group = group === 'VY' ? 'VY' : 'PR';
+    s.group = group === 'VY' || group === 'PP' ? group : 'PR';
     s.type = s.group;
-    s.setTitles(s.group === 'PR' ? 'Príjem' : 'Výdaj', P.get('whLabel', ''));
+    s.setTitles(s.group === 'PR' ? 'Príjem' : s.group === 'PP' ? 'Prevod' : 'Výdaj', P.get('whLabel', ''));
     s.addScanField(s.body, 'Naskenujte číslo dokladu');
     s.chips = el('div', 'sk-chips');
     s.list = el('div');
@@ -1581,6 +1582,7 @@
   TasksScreen.prototype.buildChips = function () {
     var s = this;
     s.chips.innerHTML = '';
+    if (s.group === 'PP') { return; }   /* prevod má len prevodky – bez prepínača */
     var opts = s.group === 'PR' ? [['PR', 'Príjemky'], ['VO', 'Vratky od odberateľov']]
       : [['VY', 'Výdajky'], ['VD', 'Vratky dodávateľom']];
     opts.forEach(function (o) {

@@ -20,7 +20,7 @@ final class Scanners
     public const FUNCTIONS = [
         'PR'  => ['Príjem',            'kontrola príjmu, vratky od odberateľov, objednávky'],
         'VY'  => ['Výdaj',             'vychystávanie výdajok, vlny, objednávky odberateľov, palety'],
-        'PP'  => ['Zmena umiestnenia', 'presun tovaru medzi lokáciami'],
+        'PP'  => ['Prevod a zmena umiestnenia', 'prevodky (aj do iného skladu) a presun tovaru medzi lokáciami'],
         'KO'  => ['Kontrola',          'čo je na lokácii, kde je tovar'],
         'INV' => ['Inventúra',         'počítanie – dlaždica sa ukáže, len keď beží inventúra'],
         'MAN' => ['Ručné zadanie',     'keď sa kód nedá naskenovať – vyhľadanie tovaru alebo regálu podľa názvu'],
@@ -85,7 +85,7 @@ final class Scanners
      */
     public static function why(string $fn): string
     {
-        $acc = ['PR' => 'príjem', 'VY' => 'výdaj', 'PP' => 'zmenu umiestnenia',
+        $acc = ['PR' => 'príjem', 'VY' => 'výdaj', 'PP' => 'prevod a zmenu umiestnenia',
                 'KO' => 'kontrolu', 'INV' => 'inventúru', 'MAN' => 'ručné zadanie kódu'][$fn] ?? 'túto činnosť';
         if (License::blocked()) {
             return 'Licencia systému neplatí: ' . License::current()['warn'];

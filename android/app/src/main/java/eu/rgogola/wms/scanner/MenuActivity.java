@@ -137,6 +137,7 @@ public class MenuActivity extends BaseActivity {
             add("Výdaj", "vychystávanie", false, () -> open(TasksActivity.class, "VY"));
         }
         if (rt.optBoolean("PP")) {
+            add("Prevod", "prevodky", false, () -> open(TasksActivity.class, "PP"));
             add("Zmena umiestnenia", "presun tovaru", false, () -> open(MoveActivity.class, null));
         }
         if (rt.optBoolean("KO")) {
