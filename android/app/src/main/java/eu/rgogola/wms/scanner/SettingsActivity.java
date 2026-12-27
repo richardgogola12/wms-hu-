@@ -57,7 +57,6 @@ public class SettingsActivity extends Activity {
         box.addView(label("Adresa servera (terminál)"));
         url = field(prefs.url(), InputType.TYPE_TEXT_VARIATION_URI);
         box.addView(url);
-        box.addView(hint("Napríklad https://rgogola-wms.eu/wms/scan/"));
 
         box.addView(label("Čítačka – systémové správy"));
         actions = field(prefs.actions(), InputType.TYPE_TEXT_FLAG_MULTI_LINE);

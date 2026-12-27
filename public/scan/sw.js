@@ -10,7 +10,7 @@
    Skeny vzniknuté počas výpadku drží fronta v scan.js (localStorage)
    a odošlú sa po obnovení spojenia.
    ===================================================================== */
-const CACHE = 'wms-terminal-v5';
+const CACHE = 'wms-terminal-v6';
 const SHELL = [
   'assets/scan.css',
   'assets/scan.js',

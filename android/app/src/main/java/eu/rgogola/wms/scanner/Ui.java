@@ -138,8 +138,8 @@ final class Ui {
             e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
             e.setGravity(Gravity.CENTER);
         } else {
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                    | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+            /* nie VISIBLE_PASSWORD – také pole považuje Android za heslo a ponúka správcu hesiel */
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         }
         return e;
     }
@@ -188,12 +188,33 @@ final class Ui {
     static void noAutofill(android.view.View v) {
         if (v != null && android.os.Build.VERSION.SDK_INT >= 26) {
             v.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            if (v instanceof android.widget.TextView) {
+                ((android.widget.TextView) v).setAutofillHints((String[]) null);
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                v.setIsCredential(false);
+            }
         }
     }
 
     static void noAutofill(android.view.Window w) {
-        if (w != null) {
-            noAutofill(w.getDecorView());
+        if (w == null) {
+            return;
+        }
+        android.view.View d = w.getDecorView();
+        noAutofill(d);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            /* poistka: pri každom presune kurzora do poľa sa prípadná ponuka hneď zruší */
+            d.getViewTreeObserver().addOnGlobalFocusChangeListener((oldV, newV) -> {
+                if (newV instanceof android.widget.EditText) {
+                    noAutofill(newV);
+                    android.view.autofill.AutofillManager m =
+                            newV.getContext().getSystemService(android.view.autofill.AutofillManager.class);
+                    if (m != null) {
+                        m.cancel();
+                    }
+                }
+            });
         }
     }
 

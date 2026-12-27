@@ -67,6 +67,28 @@ if ($a === 'brand') {
     api_out(['ok' => true, 'brand' => api_brand()]);
 }
 
+/* Zoznam používateľov na prihlásenie (ťuknutím namiesto písania mena).
+   Len pre zariadenie, ktoré je už zaregistrované na niektorom sklade a nie je
+   zablokované (cudzí telefón zoznam nedostane), a len keď to správca nezakázal
+   (Sklad → Skenery). Bez hlavných správcov a bez ľudí, ktorí nesmú do skenera. */
+if ($a === 'users') {
+    if (Auth::ipBlocked() || SysConf::get('scan.user_list', '1') !== '1') {
+        api_out(['ok' => true, 'users' => [], 'why' => 'off']);
+    }
+    $uidDev = Scanners::deviceUid();
+    $cos = array_column(DB::all('SELECT DISTINCT company_id FROM scanner_devices WHERE device_uid = :d AND is_blocked = 0', ['d' => $uidDev]), 'company_id');
+    if (!$cos) {
+        api_out(['ok' => true, 'users' => [], 'why' => 'device']);
+    }
+    $ph = implode(',', array_map('intval', $cos));
+    $rows = DB::all("SELECT DISTINCT u.username, u.full_name FROM users u JOIN user_companies uc ON uc.user_id = u.id
+                      WHERE u.is_active = 1 AND u.is_superadmin = 0 AND uc.company_id IN ($ph)
+                        AND (uc.scan_rights IS NULL OR uc.scan_rights <> '')
+                      ORDER BY u.full_name, u.username LIMIT 300");
+    api_out(['ok' => true, 'users' => array_map(static fn($r) => ['login' => (string)$r['username'],
+                                                                   'name' => (string)($r['full_name'] ?: $r['username'])], $rows)]);
+}
+
 if ($a === 'login') {
     $login = post_str('login');
     $pass  = (string)($_POST['password'] ?? '');

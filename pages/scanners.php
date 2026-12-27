@@ -17,6 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     Auth::require('warehouse.edit');
     $act = post_str('act');
+    if ($act === 'user_list') {
+        if (!Auth::isSuperadmin()) {
+            flash('danger', 'Toto nastavenie mení len hlavný správca.');
+            redirect(url('scanners'));
+        }
+        SysConf::set('scan.user_list', post_str('on') === '1' ? '1' : '0');
+        Audit::log('SYSTEM', 0, 'SCAN_USER_LIST', post_str('on') === '1' ? 'Zoznam používateľov na prihlásení skenera zapnutý' : 'vypnutý');
+        flash('success', post_str('on') === '1' ? 'Skener na prihlásení ponúkne zoznam používateľov.' : 'Zoznam používateľov na prihlásení skenera je vypnutý.');
+        redirect(url('scanners'));
+    }
     if ($act === 'mirror') {
         flash('info', h(AppRelease::mirror(true)));
         redirect(url('scanners'));
@@ -150,6 +160,14 @@ include __DIR__ . '/../views/header.php';
                            : 'Aplikácia zatiaľ nie je uložená na tomto serveri (pre sklad bez internetu).' ?></span>
         <button class="hx-btn hx-btn-line hx-btn-sm">Stiahnuť najnovšiu na server</button>
       </form>
+      <?php if (Auth::isSuperadmin()): $ulOn = SysConf::get('scan.user_list', '1') === '1'; ?>
+        <form method="post" class="w-100 small text-muted d-flex align-items-center gap-2 flex-wrap">
+          <?= csrf_field() ?><input type="hidden" name="act" value="user_list"><input type="hidden" name="on" value="<?= $ulOn ? '0' : '1' ?>">
+          <span>Zoznam používateľov na prihlásení skenera: <b><?= $ulOn ? 'zapnutý' : 'vypnutý' ?></b>
+            (ukáže sa len na zaregistrovanom, nezablokovanom zariadení; bez hlavných správcov a ľudí bez prístupu do skenera)</span>
+          <button class="hx-btn hx-btn-line hx-btn-sm"><?= $ulOn ? 'Vypnúť' : 'Zapnúť' ?></button>
+        </form>
+      <?php endif; ?>
       <?php if (($certFp = AppRelease::serverCertFingerprint()) !== ''): ?>
         <div class="w-100 small text-muted">Odtlačok certifikátu tohto servera (porovnajte ho v aplikácii pri prvom
           pripojení k serveru s vlastným certifikátom):<br><code style="word-break:break-all"><?= h($certFp) ?></code></div>

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.9';
+  var VERSION = '1.10';
   var API = 'api.php';
 
   /* ------------------------------------------------------------------
@@ -1231,6 +1231,7 @@
     s.login.autocapitalize = 'off';
     s.login.value = P.get('lastLogin', '');
     s.body.appendChild(s.login);
+    s.body.appendChild(s.btn('Vybrať zo zoznamu používateľov', 'sec small', function () { s.pickUser(); }));
     s.body.appendChild(s.section('Heslo'));
     s.pass = el('input', 'sk-field');
     s.pass.type = 'password';
@@ -1240,9 +1241,6 @@
     s.login.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); s.pass.focus(); } });
     s.body.appendChild(s.pass);
     s.body.appendChild(s.btn('Prihlásiť sa', '', function () { s.doLogin(); }));
-    var info = el('div', 't14 mut', 'Server: ' + location.host + location.pathname.replace(/[^/]*$/, ''));
-    info.style.paddingTop = '18px';
-    s.body.appendChild(info);
     s.body.appendChild(s.btn('Nastavenia skenera', 'sec', function () { push(new SettingsScreen()); }));
     var dl = el('a', 'sk-link', 'Stiahnuť aplikáciu pre Android');
     dl.href = '../apk.php';
@@ -1254,6 +1252,28 @@
   LoginScreen.prototype.focusScan = function () {
     if (dlgOpen) { return; }
     (this.login.value ? this.pass : this.login).focus();
+  };
+  /* zoznam ľudí zo systému – len na zaregistrovanom zariadení (inak server pošle prázdny zoznam) */
+  LoginScreen.prototype.pickUser = function () {
+    var s = this;
+    request('users', 'GET', {}).then(function (r) {
+      var list = (r && r.ok && r.users) || [];
+      if (!list.length) {
+        s.msgWarn(r && r.why === 'off' ? 'Zoznam používateľov správca vypol – zadajte meno.'
+          : 'Zoznam sa zobrazí, keď sa na tomto zariadení raz prihlásite na sklad.');
+        return;
+      }
+      dialog({
+        title: 'Kto sa prihlasuje?',
+        items: list.map(function (u) { return u.name + (u.name !== u.login ? '  (' + u.login + ')' : ''); }),
+        onItem: function (i) {
+          s.login.value = list[i].login;
+          P.set('lastLogin', list[i].login);
+          setTimeout(function () { s.pass.focus(); }, 120);
+        },
+        buttons: [['Zavrieť', null]], single: 'sec'
+      });
+    });
   };
   LoginScreen.prototype.doLogin = function () {
     var s = this;

@@ -11,9 +11,6 @@ final class Prefs {
     /** Predvolená adresa – žiadna: aplikácia je jedna pre všetkých zákazníkov,
         adresu servera zadá správca pri prvom spustení (Nastavenia). */
     static final String DEFAULT_URL = "";
-    /** Adresa, ktorá bola predvyplnená v starších verziách – zariadenia, ktoré
-        ju nikdy nezmenili, ju po aktualizácii nesmú stratiť. */
-    private static final String LEGACY_URL = "https://rgogola-wms.eu/wms/scan/";
 
     /** Systémové správy čítačiek, ktoré aplikácia počúva bez nastavovania. */
     static final String DEFAULT_ACTIONS =
@@ -31,9 +28,6 @@ final class Prefs {
 
     Prefs(Context c) {
         p = c.getSharedPreferences("rga", Context.MODE_PRIVATE);
-        if (!p.contains("url") && (p.contains("token") || p.contains("login"))) {
-            p.edit().putString("url", LEGACY_URL).apply();
-        }
     }
 
     /* značka inštalácie (názov a logo) – posiela ju server */
@@ -353,6 +347,10 @@ final class Prefs {
         }
         if (!u.endsWith("/")) {
             u = u + "/";
+        }
+        /* zadaná len adresa systému (…/wms/) – skener je vždy v priečinku scan */
+        if (!u.endsWith("/scan/")) {
+            u = u + "scan/";
         }
         return u;
     }

@@ -24,6 +24,10 @@ public class LoginActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (prefs.url().isEmpty()) {
+            setupServer();          // prvé spustenie – najprv adresa servera
+            return;
+        }
         setTitles(prefs.brandName() + " Skener", "Prihlásenie");
 
         ImageView logo = new ImageView(this);
@@ -47,13 +51,17 @@ public class LoginActivity extends BaseActivity {
 
         body.addView(section("Prihlasovacie meno"));
         login = Ui.field(this, "meno alebo e-mail", false);
-        login.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        login.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         login.setText(prefs.lastLogin());
         body.addView(login, new LinearLayout.LayoutParams(-1, dp(64)));
+        Button pick = Ui.secondary(this, "Vybrať zo zoznamu používateľov");
+        pick.setOnClickListener(v -> pickUser());
+        body.addView(pick);
 
         body.addView(section("Heslo"));
         pass = Ui.field(this, "heslo", false);
         pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Ui.noAutofill(pass);
         pass.setImeOptions(EditorInfo.IME_ACTION_GO);
         pass.setOnEditorActionListener((v, a, e) -> {
             doLogin();
@@ -75,16 +83,101 @@ public class LoginActivity extends BaseActivity {
         body.addView(set);
 
         String msg = getIntent().getStringExtra("msg");
-        if (prefs.url().isEmpty()) {
-            msgWarn("Najprv zadajte adresu servera – Nastavenia (server, čítačka). Adresu vám dá správca systému.");
-        } else if (msg != null && !msg.isEmpty()) {
+        if (msg != null && !msg.isEmpty()) {
             msgWarn(msg);
         }
+    }
+
+    /**
+     * Prvé spustenie: adresa servera. Pole je prázdne, bez príkladu – adresu
+     * dá správca. Po uložení sa overí spojenie (načíta sa názov systému);
+     * server s vlastným certifikátom sa potvrdí odtlačkom.
+     */
+    private void setupServer() {
+        setTitles("WMS Skener", "Pripojenie k serveru");
+        body.addView(section("Adresa servera"));
+        EditText u = Ui.field(this, "", false);
+        u.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        u.setImeOptions(EditorInfo.IME_ACTION_GO);
+        body.addView(u, new LinearLayout.LayoutParams(-1, dp(64)));
+        Button go = Ui.primary(this, "Uložiť a pripojiť");
+        Runnable save = () -> {
+            String v = u.getText().toString().trim();
+            if (v.isEmpty()) {
+                msgWarn("Zadajte adresu servera.");
+                return;
+            }
+            hideKeyboard();
+            prefs.url(v);
+            connect();
+        };
+        go.setOnClickListener(v -> save.run());
+        u.setOnEditorActionListener((v, a, e) -> {
+            save.run();
+            return true;
+        });
+        body.addView(go);
+        Button set = Ui.secondary(this, "Ďalšie nastavenia (čítačka)");
+        set.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        body.addView(set);
+        u.requestFocus();
+    }
+
+    /** Overí nový server; pri úspechu prejde na prihlásenie, inak adresu zahodí. */
+    private void connect() {
+        msgWarn("Pripájam sa k serveru…");
+        get("brand", null, r -> {
+            if ("cert".equals(r.optString("code"))) {
+                offerTrust(this::connect);
+                return;
+            }
+            if (r.optBoolean("ok") && r.has("brand")) {
+                Brand.apply(prefs, r);
+                recreate();
+                return;
+            }
+            String err = r.optString("error", "");
+            prefs.url("");
+            msgErr("Na tejto adrese sa skener WMS nenašiel" + (err.isEmpty() ? "." : ": " + err)
+                    + " Skontrolujte adresu (dá vám ju správca systému).");
+        });
+    }
+
+    /** Zoznam ľudí zo systému – ťuknutím sa doplní meno, zostáva heslo. */
+    private void pickUser() {
+        get("users", null, r -> {
+            org.json.JSONArray a = r.optJSONArray("users");
+            if (!r.optBoolean("ok") || a == null || a.length() == 0) {
+                msgWarn("off".equals(r.optString("why")) ? "Zoznam používateľov správca vypol – zadajte meno."
+                        : "Zoznam sa zobrazí, keď sa na tomto zariadení raz prihlásite na sklad.");
+                return;
+            }
+            Sheet sh = new Sheet(this).title("Kto sa prihlasuje?");
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) {
+                    continue;
+                }
+                final String lg = o.optString("login");
+                String nm = o.optString("name", lg);
+                sh.action("👤", nm, nm.equals(lg) ? "" : lg, Ui.INK, () -> {
+                    login.setText(lg);
+                    prefs.lastLogin(lg);
+                    pass.setText("");
+                    pass.requestFocus();
+                    showKeyboard(pass);
+                });
+            }
+            sh.secondary("Zavrieť", null).show();
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (login == null) {
+            return;             // obrazovka nastavenia servera
+        }
         AppUpdater.check(this, prefs.url(), false);
         if (login.getText().length() > 0) {
             pass.requestFocus();
@@ -132,6 +225,10 @@ public class LoginActivity extends BaseActivity {
      * aplikácia verí presne tomuto certifikátu, nikomu inému.
      */
     private void offerTrust() {
+        offerTrust(this::doLogin);
+    }
+
+    private void offerTrust(Runnable then) {
         final String base = prefs.url();
         msgWarn("Overujem certifikát servera…");
         new Thread(() -> {
@@ -170,8 +267,8 @@ public class LoginActivity extends BaseActivity {
                         .secondary("Zrušiť", () -> msgErr("Spojenie zrušené – certifikát servera nie je potvrdený."))
                         .primary("Odtlačok sedí – dôverovať", () -> {
                             prefs.certPin(key, fp);
-                            msgOk("Certifikát servera je potvrdený. Prihlasujem…");
-                            doLogin();
+                            msgOk("Certifikát servera je potvrdený.");
+                            then.run();
                         })
                         .show();
             });
