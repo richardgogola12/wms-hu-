@@ -22,6 +22,19 @@ foreach ($whs as $w) {
     }
 }
 
+/* ukážkové dáta – len správca systému; pridajú dve vymyslené spoločnosti */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'demo') {
+    csrf_verify();
+    if (!Auth::isSuperadmin()) {
+        flash('danger', 'Ukážkové dáta môže nahrať len správca systému.');
+    } else {
+        $res = DemoData::load(Auth::id());
+        Audit::log('SYSTEM', 0, 'DEMO', 'Nahrané ukážkové dáta');
+        $_SESSION['demo_report'] = DemoData::reportHtml($res);
+    }
+    redirect(url('data_reset') . '#demo');
+}
+
 /* úplný reset – len správca systému, s heslom a opísaním textu */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('act') === 'factory') {
     csrf_verify();
@@ -188,6 +201,22 @@ include __DIR__ . '/../views/header.php';
 <?php endif; ?>
 
 <?php if (Auth::isSuperadmin()): ?>
+<form method="post" class="hx-panel mt-3" id="demo" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Nahrávam… (asi minútu)'">
+  <?= csrf_field() ?>
+  <input type="hidden" name="act" value="demo">
+  <div class="hx-panel-head"><i class="fa-solid fa-flask"></i> <b>Ukážkové dáta</b></div>
+  <div class="hx-panel-body">
+    <?php if (!empty($_SESSION['demo_report'])): ?>
+      <div class="mb-3 demo-report"><?= $_SESSION['demo_report'] /* zostavené v DemoData::reportHtml (escapované) */ ?></div>
+      <?php unset($_SESSION['demo_report']); ?>
+    <?php endif; ?>
+    <p class="mb-2">Pridá dve <b>vymyslené</b> spoločnosti (Horizont Distribúcia, Techno Servis), tri sklady s lokáciami, 1000 kariet
+      tovaru, partnerov, ceny, asi 40 dokladov všetkých typov, objednávky, inventúry, súpravy, reklamáciu, zásielku, vlnu
+      vychystávania a ukážkových skladníkov. Vaše existujúce spoločnosti a dáta ostanú nedotknuté.</p>
+    <button class="hx-btn hx-btn-line" onclick="return confirm('Nahrať ukážkové dáta? Pridajú sa dve nové spoločnosti.')">
+      <i class="fa-solid fa-flask"></i> Nahrať ukážkové dáta</button>
+  </div>
+</form>
 <form method="post" class="hx-panel mt-3" id="factory" style="border:2px solid var(--bad)">
   <?= csrf_field() ?>
   <input type="hidden" name="act" value="factory">

@@ -350,8 +350,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
     $pass     = (string)($in['password'] ?? '');
     $compName = trim((string)($in['company_name'] ?? ''));
     $compCode = strtoupper(trim((string)($in['company_code'] ?? '')));
-    if ($username === '' || $email === '' || $fullName === '' || $compName === '' || $compCode === '') {
-        $err = 'Vyplňte všetky povinné polia.';
+    $demo     = !empty($in['demo']);
+    /* s ukážkovými dátami je vlastná spoločnosť nepovinná (založí sa neskôr) */
+    $ownComp  = $compName !== '' || $compCode !== '' || !$demo;
+    if ($username === '' || $email === '' || $fullName === '' || ($ownComp && ($compName === '' || $compCode === ''))) {
+        $err = $demo && ($compName !== '' || $compCode !== '') ? 'Vyplňte názov aj kód spoločnosti (alebo nechajte oboje prázdne).'
+                                                               : 'Vyplňte všetky povinné polia.';
     } elseif (!preg_match('/^[A-Za-z0-9._-]{3,60}$/', $username)) {
         $err = 'Prihlasovacie meno: 3–60 znakov, len písmená, čísla, . _ -';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -360,7 +364,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
         $err = $pe;
     } elseif ($pass !== (string)($in['password2'] ?? '')) {
         $err = 'Heslá sa nezhodujú.';
-    } elseif (!preg_match('/^[A-Z0-9_-]{2,20}$/', $compCode)) {
+    } elseif ($ownComp && !preg_match('/^[A-Z0-9_-]{2,20}$/', $compCode)) {
         $err = 'Kód spoločnosti: 2–20 znakov (veľké písmená, čísla).';
     } elseif (trim((string)($in['license'] ?? '')) !== '' && !License::decode((string)$in['license'])['ok']) {
         $err = License::decode((string)$in['license'])['error'];
@@ -371,10 +375,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
                 'username' => $username, 'email' => $email, 'password_hash' => password_hash($pass, PASSWORD_DEFAULT),
                 'full_name' => $fullName, 'is_active' => 1, 'is_superadmin' => 1,
             ]);
-            $companyId = Auth::createCompany(['code' => $compCode, 'name' => $compName,
-                                              'ico' => (string)($in['ico'] ?? ''), 'dic' => '', 'city' => (string)($in['city'] ?? '')]);
-            $adminRoleId = (int)DB::val("SELECT id FROM roles WHERE code = 'ADMIN' AND company_id IS NULL");
-            DB::insert('user_companies', ['user_id' => $userId, 'company_id' => $companyId, 'role_id' => $adminRoleId, 'is_default' => 1]);
+            $companyId = null;
+            if ($ownComp) {
+                $companyId = Auth::createCompany(['code' => $compCode, 'name' => $compName,
+                                                  'ico' => (string)($in['ico'] ?? ''), 'dic' => '', 'city' => (string)($in['city'] ?? '')]);
+                $adminRoleId = (int)DB::val("SELECT id FROM roles WHERE code = 'ADMIN' AND company_id IS NULL");
+                DB::insert('user_companies', ['user_id' => $userId, 'company_id' => $companyId, 'role_id' => $adminRoleId, 'is_default' => 1]);
+            }
             DB::commit();
         } catch (Throwable $e) {
             DB::rollback();
@@ -397,8 +404,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['act'] ?? '') === '
             Audit::log('SYSTEM', 0, 'INSTALL', 'Inštalácia systému ' . app_version(), $companyId, $userId, $username);
             @file_put_contents($LOCK, date('c'));
             @unlink($ROOT . '/storage/install.owner');
-            install_page('Hotovo', function () use ($licRes) {
-                echo '<div class="okb">Systém je nainštalovaný.</div>'
+            /* ukážkové dáta (voliteľné) – až po uzamknutí inštalátora, aby ho
+               prerušené nahrávanie (časový limit servera) nenechalo otvorený */
+            $demoRes = null;
+            if ($demo) {
+                $demoRes = DemoData::load($userId);
+                if (!$ownComp) {
+                    DB::q('UPDATE user_companies SET is_default = 1 WHERE user_id = :u ORDER BY company_id LIMIT 1', ['u' => $userId]);
+                }
+                Audit::log('SYSTEM', 0, 'DEMO', 'Nahrané ukážkové dáta', null, $userId, $username);
+            }
+            install_page('Hotovo', function () use ($licRes, $demoRes) {
+                echo '<div class="okb">Systém je nainštalovaný.</div>';
+                if ($demoRes) {
+                    echo DemoData::reportHtml($demoRes);
+                }
+                echo ''
                    . ($licRes ? '<div class="' . ($licRes['ok'] ? 'okb' : 'err') . '">' . ih($licRes['message'])
                         . ($licRes['ok'] ? '' : ' Systém zatiaľ beží v skúšobnom režime; kód potom zadáte v Správa systému → Licencia a značka.')
                         . '</div>' : '') . '<p class="lead">Inštalácia sa tým vypla. Prihláste sa účtom správcu.</p>'
@@ -424,8 +445,16 @@ install_page('Inštalácia – správca a značka', function () use ($err) {
       <input type="hidden" name="csrf" value="<?= ih(inst_token()) ?>">
       <input type="hidden" name="act" value="finish">
       <h2>3. Spoločnosť</h2>
-      <div class="g2"><label>Názov spoločnosti *<input name="company_name" value="<?= $v('company_name') ?>" required></label>
-        <label>Kód (skratka) *<input name="company_code" value="<?= $v('company_code') ?>" required maxlength="20"
+      <label style="font-weight:600;display:flex;gap:10px;align-items:flex-start;background:#f3f6f9;border-radius:8px;padding:10px 12px">
+        <input type="checkbox" name="demo" value="1" style="width:auto;margin-top:3px" <?= !empty($_POST['demo']) ? 'checked' : '' ?>
+               onchange="document.querySelectorAll('.own-req').forEach(function(e){e.required=!this.checked}.bind(this))">
+        <span>Nahrať ukážkové dáta
+          <span class="hint" style="display:block;font-weight:400">Dve vymyslené spoločnosti, tri sklady, 1000 kariet tovaru, partneri,
+            ceny, asi 40 dokladov (príjem, výdaj, prevod, vratky), objednávky, inventúry, súpravy, reklamácia, zásielka,
+            vlna vychystávania a ukážkoví skladníci. Hodí sa na vyskúšanie systému. Vlastnú spoločnosť potom môžete vyplniť tu,
+            alebo ju založiť neskôr v Správa systému → Spoločnosti. Nahrávanie trvá asi minútu.</span></span></label>
+      <div class="g2"><label>Názov spoločnosti *<input class="own-req" name="company_name" value="<?= $v('company_name') ?>" <?= !empty($_POST['demo']) ? '' : 'required' ?>></label>
+        <label>Kód (skratka) *<input class="own-req" name="company_code" value="<?= $v('company_code') ?>" <?= !empty($_POST['demo']) ? '' : 'required' ?> maxlength="20"
                placeholder="FIRMA"></label></div>
       <div class="g2"><label>IČO<input name="ico" value="<?= $v('ico') ?>"></label>
         <label>Mesto<input name="city" value="<?= $v('city') ?>"></label></div>

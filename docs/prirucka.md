@@ -107,6 +107,24 @@ namiesto prihlásenia sám sprievodca `install.php`. Sprievodca:
 Keď je hotovo, inštalácia sa natrvalo vypne (`storage/install.lock`) –
 nedá sa ňou nič prepísať.
 
+**Ukážkové dáta (nepovinné).** V kroku *Spoločnosť* môžete zaškrtnúť
+**Nahrať ukážkové dáta**. Systém potom založí dve vymyslené spoločnosti
+(*Horizont Distribúcia s.r.o.* s centrálnym skladom v Bratislave a pobočkou
+v Košiciach, *Techno Servis a.s.* so servisným skladom v Žiline), lokácie,
+1000 kariet tovaru (aj so šaržami, expiráciou a sériovými číslami), 36
+partnerov, cenníky (veľkoobchod, akcia, ceny dodávateľov), menu CZK, asi
+40 dokladov všetkých typov (príjemky, výdajky, prevodky, vratky – väčšina
+zrealizovaná, niekoľko rozpracovaných na vyskúšanie skenera), objednávky
+u dodávateľov aj od odberateľov, uzavretú inventúru s rozdielmi a
+rozpracovanú inventúru, súpravy, reklamáciu, blokovanú zásobu, zásielku,
+vlnu vychystávania a päť ukážkových používateľov (vedúci, skladníci,
+čitateľ). Ich heslá a PINy do skenera sa zobrazia **iba raz** na konci
+inštalácie. Vlastnú spoločnosť môžete vyplniť hneď, alebo ju nechať
+prázdnu a založiť neskôr. Ukážkové dáta sa dajú nahrať aj neskôr v
+*Správa systému → Vymazanie a reset dát → Ukážkové dáta* (len správca
+systému) a odstránia sa úplným resetom. Všetky mená, firmy, IČO a EAN sú
+vymyslené. Nahrávanie trvá asi minútu.
+
 **Ručne (bez sprievodcu).** Spustite v pripravenej databáze
 
 ```bash
