@@ -86,7 +86,7 @@ final class FactoryReset
         file_put_contents($root . '/storage/install.owner', hash('sha256', $k));
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         if (PHP_SAPI !== 'cli') {
-            setcookie('wms_inst', $k, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true,
+            setcookie('wms_inst_' . substr(hash('sha256', dirname(__DIR__)), 0, 8) . 'o', $k, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true,
                                        'samesite' => 'Strict', 'secure' => $https]);
         }
     }

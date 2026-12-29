@@ -41,14 +41,20 @@ function inst_token(): string
     if ($t !== null) {
         return $t;
     }
-    $c = (string)($_COOKIE['wms_inst_csrf'] ?? '');
+    $c = (string)($_COOKIE[inst_cookie()] ?? '');
     $t = preg_match('/^[a-f0-9]{32}$/', $c) ? $c : bin2hex(random_bytes(16));
     if ($c !== $t && !headers_sent()) {
-        $path = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
-        setcookie('wms_inst_csrf', $t, ['expires' => time() + 86400, 'path' => $path, 'httponly' => true, 'samesite' => 'Strict',
-                                        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+        /* cesta „/" a meno podľa priečinka inštalácie: na hostingu, kde sa
+           /wms-demo/install.php prepisuje na /wms-demo/public/install.php,
+           by cookie s cestou priečinka prehliadač späť neposlal */
+        setcookie(inst_cookie(), $t, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
     }
     return $t;
+}
+
+function inst_cookie(): string
+{
+    return 'wms_inst_' . substr(hash('sha256', dirname(__DIR__)), 0, 8);
 }
 
 /** false = formulár bez platného tokenu (stránka sa ukáže znova aj s vyplnenými údajmi) */
@@ -58,7 +64,7 @@ function inst_check(): bool
         csrf_verify();
         return true;
     }
-    $c = (string)($_COOKIE['wms_inst_csrf'] ?? '');
+    $c = (string)($_COOKIE[inst_cookie()] ?? '');
     return $c !== '' && hash_equals($c, (string)($_POST['csrf'] ?? ''));
 }
 inst_token();      /* cookie s tokenom sa musí poslať skôr, než začne výpis stránky */
@@ -72,7 +78,7 @@ inst_token();      /* cookie s tokenom sa musí poslať skôr, než začne výpi
 function inst_owner_ok(string $root): bool
 {
     $f = $root . '/storage/install.owner';
-    $c = (string)($_COOKIE['wms_inst'] ?? '');
+    $c = (string)($_COOKIE[inst_cookie() . 'o'] ?? '');
     return is_file($f) && $c !== '' && hash_equals(trim((string)file_get_contents($f)), hash('sha256', $c));
 }
 
@@ -84,9 +90,9 @@ function inst_owner_grant(string $root): void
     $k = bin2hex(random_bytes(24));
     @file_put_contents($root . '/storage/install.owner', hash('sha256', $k));
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-    setcookie('wms_inst', $k, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
+    setcookie(inst_cookie() . 'o', $k, ['expires' => time() + 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict',
                                'secure' => $https]);
-    $_COOKIE['wms_inst'] = $k;
+    $_COOKIE[inst_cookie() . 'o'] = $k;
 }
 
 /* ------------------------------------------------------------------
