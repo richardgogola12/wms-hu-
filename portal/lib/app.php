@@ -505,18 +505,23 @@ function record_stats(string $installId, array $st, array $usage): void
     }
     $i = static fn(string $k, int $max = 1000000): int => max(0, min($max, (int)($st[$k] ?? 0)));
     $live = (int)($usage['users'] ?? 0) + (int)($usage['scanners'] ?? 0);
-    /* minúty, keď niekto pracoval: čas od predošlého hlásenia (najviac 15 min) */
-    $since = strtotime((string)($st['since'] ?? '')) ?: 0;
-    $gap = $since > 0 ? (int)round(min(900, max(0, time() - $since)) / 60) : 5;
+    /* čas, keď niekto pracoval: od predošlého hlásenia (najviac 15 min) – v sekundách,
+       hlásenia chodia aj každých pár sekúnd */
+    if (isset($st['gap'])) {
+        $gap = (int)min(900, max(0, (int)$st['gap']));     /* WMS od 1.22.3 – bez ohľadu na časové pásmo */
+    } else {
+        $since = strtotime((string)($st['since'] ?? '')) ?: 0;
+        $gap = $since > 0 ? (int)min(900, max(0, time() - $since)) : 300;
+    }
     q('INSERT INTO install_stats (install_id, day, checkins, web_views, scan_req_app, scan_req_web, scans, login_pc, login_scan, docs,
-                                  peak_users, peak_scanners, peak_app, peak_web, active_min, products, last_at)
+                                  peak_users, peak_scanners, peak_app, peak_web, active_sec, products, last_at)
        VALUES (:i, CURDATE(), 1, :wv, :sa, :sw, :sc, :lp, :ls, :d, :pu, :ps, :pa, :pw, :am, :pr, NOW())
        ON DUPLICATE KEY UPDATE checkins = checkins + 1, web_views = web_views + VALUES(web_views),
          scan_req_app = scan_req_app + VALUES(scan_req_app), scan_req_web = scan_req_web + VALUES(scan_req_web),
          scans = scans + VALUES(scans), login_pc = login_pc + VALUES(login_pc), login_scan = login_scan + VALUES(login_scan),
          docs = docs + VALUES(docs), peak_users = GREATEST(peak_users, VALUES(peak_users)),
          peak_scanners = GREATEST(peak_scanners, VALUES(peak_scanners)), peak_app = GREATEST(peak_app, VALUES(peak_app)),
-         peak_web = GREATEST(peak_web, VALUES(peak_web)), active_min = LEAST(1440, active_min + VALUES(active_min)),
+         peak_web = GREATEST(peak_web, VALUES(peak_web)), active_sec = LEAST(86400, active_sec + VALUES(active_sec)),
          products = VALUES(products), last_at = NOW()',
       ['i' => $installId, 'wv' => $i('web_views'), 'sa' => $i('scan_req_app'), 'sw' => $i('scan_req_web'), 'sc' => $i('scans'),
        'lp' => $i('login_pc', 10000), 'ls' => $i('login_scan', 10000), 'd' => $i('docs'),
@@ -540,6 +545,9 @@ function portal_upgrade(): void
         }
         /* portál 1.2.0 ju založil s predvoleným porovnávaním servera – spojenie
            s installs potom padalo („Illegal mix of collations") */
+        if (!qall("SHOW COLUMNS FROM install_stats LIKE 'active_sec'")) {
+            q('ALTER TABLE install_stats ADD COLUMN active_sec INT UNSIGNED NOT NULL DEFAULT 0 AFTER active_min');
+        }
         $ts = qone("SHOW TABLE STATUS LIKE 'install_stats'");
         if ($ts && (string)($ts['Collation'] ?? '') !== 'utf8mb4_unicode_ci') {
             q('ALTER TABLE install_stats CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');

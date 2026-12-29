@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS install_stats (
   peak_app     INT UNSIGNED NOT NULL DEFAULT 0,
   peak_web     INT UNSIGNED NOT NULL DEFAULT 0,
   active_min   INT UNSIGNED NOT NULL DEFAULT 0,
+  active_sec   INT UNSIGNED NOT NULL DEFAULT 0,
   products     INT UNSIGNED NOT NULL DEFAULT 0,
   last_at      DATETIME         NULL,
   PRIMARY KEY (install_id, day),

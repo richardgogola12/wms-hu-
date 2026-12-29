@@ -2191,8 +2191,11 @@ odpoveď:
 - **zrušená licencia** (napr. neuhradená) – systém ukáže upozornenie a po
   7 dňoch sa zastaví.
 
-**Štatistika používania:** s hlásením idú aj **počty** za posledných ~5
-minút, aby predajca videl, či sa systém naozaj používa:
+**Štatistika používania:** s hlásením idú aj **počty**, aby predajca videl,
+či sa systém naozaj používa. Keď sa niečo udeje (sken, zobrazenie stránky,
+zaúčtovanie, prihlásenie), počty idú **hneď** – najviac raz za 10 sekúnd;
+inak hlásenie chodí každých 5 minút. Keď portál neodpovedá, systém to
+skúsi znova až o 5 minút, aby nedostupný portál nebrzdil prácu.
 
 | Čo sa posiela | Príklad |
 |---|---|

@@ -533,12 +533,12 @@ switch ($p) {
             }
             $n = static fn($v): string => number_format((int)$v, 0, ',', ' ');
             $hm = static fn(int $m): string => $m >= 60 ? intdiv($m, 60) . ' h ' . ($m % 60) . ' min' : $m . ' min';
-            echo '<p class="lead">Ako sa jednotlivé inštalácie WMS používajú. WMS posiela každých 5 minút len <b>počty</b> – '
+            echo '<p class="lead">Ako sa jednotlivé inštalácie WMS používajú. WMS posiela hneď po udalosti (najviac raz za 10 s, inak každých 5 minút) len <b>počty</b> – '
                . 'žiadne mená, tovar, množstvá ani obsah dokladov.</p><div class="tabs">' . $tabs . '</div>';
             if ($sid === '') {
                 $rows = qall('SELECT s.install_id, SUM(s.scans) sc, SUM(s.scan_req_app) sa, SUM(s.scan_req_web) sw, SUM(s.web_views) wv,
                                      SUM(s.login_pc) lp, SUM(s.login_scan) ls, SUM(s.docs) d, MAX(s.peak_users) pu, MAX(s.peak_scanners) ps,
-                                     MAX(s.peak_app) pa, MAX(s.peak_web) pw, SUM(s.active_min) am, COUNT(CASE WHEN s.active_min > 0 THEN 1 END) ad,
+                                     MAX(s.peak_app) pa, MAX(s.peak_web) pw, SUM(GREATEST(s.active_sec, s.active_min * 60)) am, COUNT(CASE WHEN s.active_min > 0 OR s.active_sec > 0 THEN 1 END) ad,
                                      MAX(s.last_at) la, MAX(s.products) pr,
                                      (SELECT CONCAT_WS(" | ", i.host, i.lic_number, i.version) FROM installs i WHERE i.install_id = s.install_id COLLATE utf8mb4_unicode_ci ORDER BY i.last_seen DESC LIMIT 1) info,
                                      (SELECT c.name FROM installs i JOIN licenses l ON l.id = i.license_id JOIN customers c ON c.id = l.customer_id
@@ -591,11 +591,11 @@ switch ($p) {
                        . '<td class="r">' . $n($r['sc']) . '</td><td class="r">' . $n($r['sa']) . '</td><td class="r">' . $n($r['sw']) . '</td>'
                        . '<td class="r">' . $n($r['wv']) . '</td><td class="r">' . $n($r['lp']) . ' / ' . $n($r['ls']) . '</td><td class="r">' . $n($r['d']) . '</td>'
                        . '<td class="r">' . $n($r['pu']) . ' / ' . $n($r['ps']) . ' <span class="muted small">(apl. ' . $n($r['pa']) . ', web ' . $n($r['pw']) . ')</span></td>'
-                       . '<td class="r">' . (int)$r['ad'] . ' / ' . $days . '</td><td class="r">' . $hm((int)$r['am']) . '</td>'
+                       . '<td class="r">' . (int)$r['ad'] . ' / ' . $days . '</td><td class="r">' . $hm(intdiv((int)$r['am'], 60)) . '</td>'
                        . '<td class="small">' . h((string)$r['la']) . '</td></tr>';
                 }
                 echo '</tbody></table><p class="muted small">Aktivita = skeny + požiadavky skenerov + zobrazenia webu. '
-                   . 'Práca spolu = čas, keď bol v systéme prihlásený aspoň jeden človek alebo skener (po 5-minútových úsekoch). '
+                   . 'Práca spolu = čas, keď bol v systéme prihlásený aspoň jeden človek alebo skener. '
                    . 'Ťuknutím na inštaláciu zobrazíte jednotlivé dni.</p>';
                 return;
             }
@@ -625,7 +625,7 @@ switch ($p) {
                    . '<td class="r">' . $n($r['web_views']) . '</td><td class="r">' . $n($r['login_pc']) . ' / ' . $n($r['login_scan']) . '</td>'
                    . '<td class="r">' . $n($r['docs']) . '</td><td class="r">' . $n($r['peak_users']) . ' / ' . $n($r['peak_scanners'])
                    . ' <span class="muted small">(apl. ' . $n($r['peak_app']) . ', web ' . $n($r['peak_web']) . ')</span></td>'
-                   . '<td class="r">' . $hm((int)$r['active_min']) . '</td><td class="r">' . $n($r['products']) . '</td><td class="r">' . $n($r['checkins']) . '</td></tr>';
+                   . '<td class="r">' . $hm(intdiv(max((int)$r['active_sec'], (int)$r['active_min'] * 60), 60)) . '</td><td class="r">' . $n($r['products']) . '</td><td class="r">' . $n($r['checkins']) . '</td></tr>';
             }
             echo '</tbody></table>';
           } catch (Throwable $e) {

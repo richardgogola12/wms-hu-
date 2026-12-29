@@ -53,6 +53,7 @@ final class License
     /** Ako často sa inštalácia sama ozve portálu (zmenu licencie portál
         navyše pošle hneď – pozri public/license_push.php). */
     public const CHECKIN_EVERY = 300;      /* hlásenie portálu každých 5 minút (len stav a počty) */
+    public const STATS_EVERY = 10;         /* po udalosti (sken, doklad…) štatistika hneď – najviac raz za 10 s */
 
     /* ============================ MODULY A PRÁVA ============================ */
 
@@ -367,6 +368,8 @@ final class License
         } catch (Throwable) {
         }
         $out['since'] = $since;
+        /* sekundy od predošlého hlásenia – nezávislé od časového pásma servera */
+        $out['gap'] = $since !== '' && strtotime($since) ? max(0, time() - (int)strtotime($since)) : self::CHECKIN_EVERY;
         return $out;
     }
 
@@ -516,7 +519,13 @@ final class License
                 . 'Zapnite v php.ini extension=curl a reštartujte server.'];
         }
         $last = SysConf::get('license.last_checkin');
-        if (!$force && $last !== '' && strtotime($last) > time() - self::CHECKIN_EVERY) {
+        /* keď sa práve niečo udialo (sken, doklad, prihlásenie, stránka), štatistika
+           ide hneď – najviac raz za STATS_EVERY sekúnd; inak hlásenie každých 5 minút */
+        Usage::flush();
+        /* po neúspešnom spojení len raz za 5 minút – nedostupný portál nesmie brzdiť prácu */
+        $failed = (int)SysConf::get('license.checkin_fail', '0') > time() - self::CHECKIN_EVERY;
+        $every = Usage::pending() && !$failed ? self::STATS_EVERY : self::CHECKIN_EVERY;
+        if (!$force && $last !== '' && strtotime($last) > time() - $every) {
             return ['ok' => true, 'message' => 'Hlásenie prebehlo ' . $last . '.'];
         }
         try {
@@ -539,6 +548,7 @@ final class License
         [$http, $body, $netErr] = self::post(rtrim($srv, '/') . '/api/checkin.php', (string)$payload);
         if ($http !== 200 || $body === '') {
             Usage::giveBack($stats);      /* počty sa pošlú pri ďalšom hlásení */
+            SysConf::set('license.checkin_fail', (string)time());
             return ['ok' => false, 'message' => 'Licenčný portál ' . $srv . ' neodpovedá ('
                 . ($http ?: $netErr ?: 'bez spojenia') . '). Skontrolujte adresu portálu a pripojenie na internet.'];
         }
@@ -556,6 +566,9 @@ final class License
         }
         if ($uninstall) {
             return ['ok' => true, 'message' => 'Inštalácia je z licencie odhlásená.'];
+        }
+        if (SysConf::get('license.checkin_fail', '') !== '') {
+            SysConf::set('license.checkin_fail', null);
         }
         $status = self::applyRemote($d);
         self::forget();

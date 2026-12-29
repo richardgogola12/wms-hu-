@@ -39,7 +39,7 @@ Stránka **Štatistiky** ukazuje, ktoré inštalácie sa používajú a ako
 z aplikácie a z webového skenera, zobrazenia webu, prihlásenia (PC /
 skener), zaúčtované doklady, najviac ľudí a skenerov naraz (aplikácia /
 web), počet aktívnych dní a čas, keď v systéme niekto pracoval. Ťuknutím na
-inštaláciu sa zobrazia jednotlivé dni. WMS (od 1.22.0) posiela len počty –
+inštaláciu sa zobrazia jednotlivé dni. WMS (od 1.22.0) posiela len počty – po udalosti hneď (najviac raz za 10 s), inak každých 5 minút –
 žiadne mená, tovar, množstvá ani obsah dokladov; údaje sú v tabuľke
 `install_stats` (po dňoch, staršie než rok sa mažú).
 

@@ -2422,7 +2422,7 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <li><strong>zmenená, obnovená alebo rozšírená licencia</strong> sa nainštaluje sama,</li>
 <li><strong>zrušená licencia</strong> (napr. neuhradená) – systém ukáže upozornenie a po 7 dňoch sa zastaví.</li>
 </ul>
-<p><strong>Štatistika používania:</strong> s hlásením idú aj <strong>počty</strong> za posledných ~5 minút, aby predajca videl, či sa systém naozaj používa:</p>
+<p><strong>Štatistika používania:</strong> s hlásením idú aj <strong>počty</strong>, aby predajca videl, či sa systém naozaj používa. Keď sa niečo udeje (sken, zobrazenie stránky, zaúčtovanie, prihlásenie), počty idú <strong>hneď</strong> – najviac raz za 10 sekúnd; inak hlásenie chodí každých 5 minút. Keď portál neodpovedá, systém to skúsi znova až o 5 minút, aby nedostupný portál nebrzdil prácu.</p>
 <table>
 <thead>
 <tr class="header">

@@ -16,6 +16,9 @@ final class Usage
 {
     public const KEYS = ['web_views', 'scan_req_app', 'scan_req_web', 'scans', 'login_pc', 'login_scan'];
 
+    /* Pozn.: zaúčtované doklady sa nepočítajú tu, ale pri hlásení z tabuľky
+       documents (posted_at) – zobrazenie stránky pri zaúčtovaní hlásenie spustí. */
+
     /** @var array<string,int> */
     private static array $buf = [];
     private static bool $hooked = false;
@@ -72,6 +75,19 @@ final class Usage
         } catch (Throwable) {
         }
         return $out;
+    }
+
+    /** Čaká niečo na odoslanie? */
+    public static function pending(): bool
+    {
+        if (!self::ready()) {
+            return false;
+        }
+        try {
+            return (int)DB::val('SELECT COALESCE(SUM(n), 0) FROM usage_counters', [], 0) > 0;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** Hlásenie neprešlo – počty sa vrátia a pošlú nabudúce. */
