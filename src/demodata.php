@@ -558,8 +558,9 @@ final class DemoData
                 }
                 $itemId = DB::insert('document_items', [
                     'document_id' => $id, 'line_no' => ++$n, 'product_id' => $p['id'],
-                    'location_id' => $l['loc'] ?: null, 'target_location_id' => $l['target_location_id'] ?? null,
-                    'batch_no' => $batch !== '' ? $batch : null, 'expiry_date' => $l['exp'],
+                    /* 0 = bez lokácie (stĺpce sú NOT NULL) */
+                    'location_id' => (int)$l['loc'], 'target_location_id' => (int)($l['target_location_id'] ?? 0),
+                    'batch_no' => (string)$batch, 'expiry_date' => $l['exp'],
                     'quantity' => $l['qty'], 'unit_id' => $p['unit'], 'unit_factor' => 1, 'unit_price' => $l['price'],
                     'vat_rate' => 23, 'line_total' => round($l['qty'] * $l['price'], 2),
                 ]);
@@ -640,7 +641,7 @@ final class DemoData
             $r = Orders::createReceipt($o3, self::$uid);
             $docId = (int)($r['doc_id'] ?? $r['id'] ?? 0);
             if ($docId) {
-                DB::q('UPDATE document_items SET location_id = :l WHERE document_id = :d AND location_id IS NULL',
+                DB::q('UPDATE document_items SET location_id = :l WHERE document_id = :d AND location_id = 0',
                       ['l' => self::loc($wh), 'd' => $docId]);
                 $p = Stock::postDocument($docId, self::$uid);
                 if (!empty($p['ok'])) {
