@@ -559,9 +559,17 @@ final class License
         }
         $status = self::applyRemote($d);
         self::forget();
+        $sr = (string)($d['stats'] ?? '');
+        $statsMsg = $sr === 'ok'
+            ? ' Štatistika odoslaná (skeny ' . (int)$stats['scans'] . ', stránky ' . (int)$stats['web_views'] . ', doklady ' . (int)$stats['docs'] . ').'
+            : ($sr === 'error' ? ' Portál štatistiku nezapísal (chyba je na portáli v Štatistikách).'
+            : ' Portál štatistiku neprijíma – aktualizujte licenčný portál na 1.2.0.');
+        if ($sr !== 'ok') {
+            Usage::giveBack($stats);
+        }
         return ['ok' => true, 'status' => $status, 'message' => 'Hlásenie prebehlo, stav: '
             . (['active' => 'aktívna', 'revoked' => 'zrušená', 'install_limit' => 'prekročený počet inštalácií', 'other' => 'odpoveď patrí inej licencii',
-                'unknown' => 'portál túto licenciu nepozná'][$status] ?? $status) . '.'];
+                'unknown' => 'portál túto licenciu nepozná'][$status] ?? $status) . '.' . $statsMsg];
     }
 
     /**

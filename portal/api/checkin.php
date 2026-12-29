@@ -65,10 +65,17 @@ q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, lic
    'ip' => client_ip()]);
 
 /* štatistika používania (len počty) – staršie WMS ju neposielajú */
+$statsRes = 'none';
 if (is_array($in['stats'] ?? null)) {
     try {
         record_stats((string)$in['install'], $in['stats'], $usage);
-    } catch (Throwable) {
+        $statsRes = 'ok';
+    } catch (Throwable $e) {
+        $statsRes = 'error';
+        try {
+            setting_set('stats.last_error', date('d.m.Y H:i') . ' – ' . mb_substr($e->getMessage(), 0, 300));
+        } catch (Throwable) {
+        }
     }
 }
 
@@ -84,7 +91,7 @@ if ($lic) {
     }
     $slot = assign_slot((int)$lic['id'], $rid, !empty($in['uninstall']));
 }
-$out = ['install' => (string)$in['install'], 'ts' => time()] + remote_state($lic, $slot, (string)($in['version'] ?? ''));
+$out = ['install' => (string)$in['install'], 'ts' => time(), 'stats' => $statsRes] + remote_state($lic, $slot, (string)($in['version'] ?? ''));
 $data = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 echo json_encode(['data' => $data, 'sig' => b64u(sign($data))]);
 

@@ -545,8 +545,22 @@ switch ($p) {
                                 FROM install_stats s WHERE s.day >= :f GROUP BY s.install_id
                                ORDER BY (SUM(s.scans) + SUM(s.web_views) + SUM(s.scan_req_app) + SUM(s.scan_req_web)) DESC LIMIT 500',
                              ['f' => $from]);
+                $se = setting('stats.last_error');
+                if ($se !== '') {
+                    echo '<div class="err">Posledná chyba pri zápise štatistiky: ' . h($se) . '</div>';
+                }
                 if (!$rows) {
-                    echo '<div class="empty">Zatiaľ žiadne údaje. Štatistiku posiela WMS od verzie 1.22.0 pri hlásení každých 5 minút.</div>';
+                    $seen = qall('SELECT host, version, last_seen FROM installs ORDER BY last_seen DESC LIMIT 5');
+                    echo '<div class="empty">Zatiaľ žiadne údaje. Štatistiku posiela WMS od verzie 1.22.0 pri hlásení každých 5 minút '
+                       . '(ručne: vo WMS stránka Licencia → Overiť teraz).';
+                    if ($seen) {
+                        echo '<br><br>Posledné hlásenia inštalácií:<br>';
+                        foreach ($seen as $x) {
+                            echo h($x['host']) . ' – WMS ' . h($x['version']) . ', ' . h($x['last_seen'])
+                               . (version_compare((string)$x['version'], '1.22.0', '<') ? ' <b>(stará verzia – štatistiku neposiela, aktualizujte WMS)</b>' : '') . '<br>';
+                        }
+                    }
+                    echo '</div>';
                     return;
                 }
                 $tot = ['sc' => 0, 'sa' => 0, 'sw' => 0, 'wv' => 0, 'd' => 0, 'am' => 0];
