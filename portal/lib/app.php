@@ -538,6 +538,12 @@ function portal_upgrade(): void
                 pdb()->exec($m[0]);
             }
         }
+        /* portál 1.2.0 ju založil s predvoleným porovnávaním servera – spojenie
+           s installs potom padalo („Illegal mix of collations") */
+        $ts = qone("SHOW TABLE STATUS LIKE 'install_stats'");
+        if ($ts && (string)($ts['Collation'] ?? '') !== 'utf8mb4_unicode_ci') {
+            q('ALTER TABLE install_stats CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        }
         if (!qall("SHOW COLUMNS FROM installs LIKE 'push_url'")) {
             q("ALTER TABLE installs ADD COLUMN push_url VARCHAR(255) NOT NULL DEFAULT '' AFTER host");
         }

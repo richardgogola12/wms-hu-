@@ -128,4 +128,4 @@ CREATE TABLE IF NOT EXISTS install_stats (
   last_at      DATETIME         NULL,
   PRIMARY KEY (install_id, day),
   KEY idx_stats_day (day)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

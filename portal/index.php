@@ -525,6 +525,7 @@ switch ($p) {
         $days = in_array($days, [7, 30, 90, 365], true) ? $days : 30;
         $sid = preg_match('/^[a-f0-9]{32}$/', (string)($_GET['i'] ?? '')) ? (string)$_GET['i'] : '';
         page('Štatistiky používania', function () use ($days, $sid) {
+          try {
             $from = date('Y-m-d', time() - ($days - 1) * 86400);
             $tabs = '';
             foreach ([7 => '7 dní', 30 => '30 dní', 90 => '90 dní', 365 => 'rok'] as $d => $lbl) {
@@ -539,9 +540,9 @@ switch ($p) {
                                      SUM(s.login_pc) lp, SUM(s.login_scan) ls, SUM(s.docs) d, MAX(s.peak_users) pu, MAX(s.peak_scanners) ps,
                                      MAX(s.peak_app) pa, MAX(s.peak_web) pw, SUM(s.active_min) am, COUNT(CASE WHEN s.active_min > 0 THEN 1 END) ad,
                                      MAX(s.last_at) la, MAX(s.products) pr,
-                                     (SELECT CONCAT_WS(" | ", i.host, i.lic_number, i.version) FROM installs i WHERE i.install_id = s.install_id ORDER BY i.last_seen DESC LIMIT 1) info,
+                                     (SELECT CONCAT_WS(" | ", i.host, i.lic_number, i.version) FROM installs i WHERE i.install_id = s.install_id COLLATE utf8mb4_unicode_ci ORDER BY i.last_seen DESC LIMIT 1) info,
                                      (SELECT c.name FROM installs i JOIN licenses l ON l.id = i.license_id JOIN customers c ON c.id = l.customer_id
-                                       WHERE i.install_id = s.install_id ORDER BY i.last_seen DESC LIMIT 1) cust
+                                       WHERE i.install_id = s.install_id COLLATE utf8mb4_unicode_ci ORDER BY i.last_seen DESC LIMIT 1) cust
                                 FROM install_stats s WHERE s.day >= :f GROUP BY s.install_id
                                ORDER BY (SUM(s.scans) + SUM(s.web_views) + SUM(s.scan_req_app) + SUM(s.scan_req_web)) DESC LIMIT 500',
                              ['f' => $from]);
@@ -627,6 +628,9 @@ switch ($p) {
                    . '<td class="r">' . $hm((int)$r['active_min']) . '</td><td class="r">' . $n($r['products']) . '</td><td class="r">' . $n($r['checkins']) . '</td></tr>';
             }
             echo '</tbody></table>';
+          } catch (Throwable $e) {
+            echo '</tbody></table><div class="err">Štatistiky sa nedajú zobraziť: ' . h($e->getMessage()) . '</div>';
+          }
         });
         break;
 
