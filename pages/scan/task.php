@@ -1230,7 +1230,7 @@ if (get_str('v') === 'sum') {
     $rows = DB::all(
         'SELECT p.code AS product_code, p.name AS product_name, u.code AS unit_code,
                 SUM(di.picked_quantity) AS picked, SUM(di.quantity) AS planned,
-                COUNT(*) AS lines
+                COUNT(*) AS line_cnt
          FROM document_items di
          JOIN products p ON p.id = di.product_id
          JOIN units u ON u.id = di.unit_id
@@ -1254,7 +1254,7 @@ if (get_str('v') === 'sum') {
                 fmt_qty($r['picked'], 0),
                 fmt_qty($r['planned'], 0),
                 h((string)$r['unit_code']),
-                (string)(int)$r['lines'],
+                (string)(int)$r['line_cnt'],
             ],
         ];
     }

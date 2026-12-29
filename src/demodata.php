@@ -116,16 +116,18 @@ final class DemoData
                 self::doc($c1, 'VY', $w1, $cus1[$d % count($cus1)]['id'], -55 + $d * 4, $lines, 'Predaj odberateľovi');
             }
             /* prevodky do pobočky Košice */
+            $moved = [];
             for ($d = 0; $d < 2; $d++) {
                 $lines = [];
                 foreach (self::pick($stockable, 10) as $p) {
+                    $moved[] = $p;
                     $lines[] = self::line($p, (float)mt_rand(5, 15), $p['buy'], 0, '') + ['target_location_id' => self::loc($w2)];
                 }
                 self::doc($c1, 'PP', $w1, null, -30 + $d * 10, $lines, 'Zásobovanie pobočky', $w2);
             }
-            /* výdaj z pobočky */
+            /* výdaj z pobočky – len tovar, ktorý tam prevodkami prišiel */
             $lines = [];
-            foreach (self::pick($stockable, 3) as $p) {
+            foreach (self::pick($moved ?: $stockable, 3) as $p) {
                 $lines[] = self::line($p, 1, $p['sell'], 0, '');
             }
             self::doc($c1, 'VY', $w2, $cus1[2]['id'], -3, $lines, 'Predaj na pobočke', null, true, true);

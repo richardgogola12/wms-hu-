@@ -136,15 +136,16 @@ final class Waves
     public static function recount(int $waveId): void
     {
         $r = DB::one(
-            'SELECT COUNT(DISTINCT d.id) AS docs, COUNT(di.id) AS lines
+            /* nie „lines" – v MySQL/MariaDB je to rezervované slovo */
+            'SELECT COUNT(DISTINCT d.id) AS docs, COUNT(di.id) AS line_cnt
                FROM documents d
                LEFT JOIN document_items di ON di.document_id = d.id
               WHERE d.wave_id = :w',
             ['w' => $waveId]
-        ) ?: ['docs' => 0, 'lines' => 0];
+        ) ?: ['docs' => 0, 'line_cnt' => 0];
 
         DB::q('UPDATE pick_waves SET doc_count = :d, line_count = :l WHERE id = :w',
-              ['d' => (int)$r['docs'], 'l' => (int)$r['lines'], 'w' => $waveId]);
+              ['d' => (int)$r['docs'], 'l' => (int)$r['line_cnt'], 'w' => $waveId]);
     }
 
     /** Vyradí výdajku z vlny. */

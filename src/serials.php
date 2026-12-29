@@ -257,7 +257,8 @@ final class Serials
                         ['i' => $itemId]);
         $txt = implode(', ', array_map(static fn($r) => (string)$r['serial_no'], $list));
         DB::q('UPDATE document_items SET serial_no = :s WHERE id = :i',
-              ['s' => mb_substr($txt, 0, 100), 'i' => $itemId]);
+              /* stĺpec má 60 znakov – dlhší zoznam sa skráti (úplný je v tabuľke čísel) */
+              ['s' => mb_strlen($txt) > 60 ? mb_substr($txt, 0, 59) . '…' : $txt, 'i' => $itemId]);
     }
 
     /**
