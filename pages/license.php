@@ -131,7 +131,7 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
           </div>
         <?php endif; ?>
         <p class="text-muted small mb-2">Zmenu licencie v licenčnom portáli systém prevezme hneď (portál ju sem pošle);
-          inak pri hlásení portálu, ktoré prebieha každú hodinu.</p>
+          inak pri hlásení portálu, ktoré prebieha každých 5 minút.</p>
 
         <form method="post" class="d-inline"><?= csrf_field() ?><input type="hidden" name="act" value="checkin">
           <button class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-arrows-rotate"></i> Nahlásiť sa portálu teraz</button>
@@ -190,7 +190,7 @@ $badge = ['trial' => 'st-confirmed', 'licensed' => 'st-posted', 'expired' => 'st
             <div class="mt-2" style="font-size:12px">Adresa v licencii: <code><?= h($lic['srv']) ?></code>
               <?= SysConf::get('license.portal') !== '' ? ' – používa sa adresa zadaná tu.' : '' ?></div>
           <?php endif; ?>
-          <div class="text-muted mt-2" style="font-size:12px">Každú hodinu sa systém nahlási portálu predajcu (počty používateľov,
+          <div class="text-muted mt-2" style="font-size:12px">Každých 5 minút sa systém nahlási portálu predajcu (počty používateľov,
             skenerov, verzia) a ten mu vráti stav licencie alebo obnovený kód. Bez internetu licencia platí ďalej.
             Adresu netreba vypĺňať, ak je v licencii.</div>
         </form>
