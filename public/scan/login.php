@@ -20,9 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass  = (string)($_POST['password'] ?? '');
     if ($login === '' || $pass === '') {
         $error = 'Zadajte meno a heslo.';
-    } elseif (Auth::attempt($login, $pass)
+    } elseif (($okLogin = Auth::attempt($login, $pass))
               && (Auth::isSuperadmin() || (Auth::$failReason = Scanners::anyWarehouse(Auth::id())) === '')) {
         unset($_SESSION['scan_wh'], $_SESSION['scan_task']);
+        Usage::bump('login_scan');
         header('Location: ' . surl('menu'));
         exit;
     } else {

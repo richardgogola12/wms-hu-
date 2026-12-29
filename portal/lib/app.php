@@ -494,6 +494,36 @@ function push_target(string $url): ?array
 /* ============================== OKAMŽITÉ ODOSLANIE ZMENY ============================== */
 
 /** Doplní do databázy portálu, čo pribudlo v novších verziách (dá sa volať opakovane). */
+/**
+ * Zapíše počty z hlásenia do denného súhrnu inštalácie (install_stats).
+ * Len čísla – nič, čo by identifikovalo ľudí alebo tovar.
+ */
+function record_stats(string $installId, array $st, array $usage): void
+{
+    if (random_int(1, 200) === 1) {
+        q('DELETE FROM install_stats WHERE day < :d', ['d' => date('Y-m-d', time() - 400 * 86400)]);   /* viac než rok netreba */
+    }
+    $i = static fn(string $k, int $max = 1000000): int => max(0, min($max, (int)($st[$k] ?? 0)));
+    $live = (int)($usage['users'] ?? 0) + (int)($usage['scanners'] ?? 0);
+    /* minúty, keď niekto pracoval: čas od predošlého hlásenia (najviac 15 min) */
+    $since = strtotime((string)($st['since'] ?? '')) ?: 0;
+    $gap = $since > 0 ? (int)round(min(900, max(0, time() - $since)) / 60) : 5;
+    q('INSERT INTO install_stats (install_id, day, checkins, web_views, scan_req_app, scan_req_web, scans, login_pc, login_scan, docs,
+                                  peak_users, peak_scanners, peak_app, peak_web, active_min, products, last_at)
+       VALUES (:i, CURDATE(), 1, :wv, :sa, :sw, :sc, :lp, :ls, :d, :pu, :ps, :pa, :pw, :am, :pr, NOW())
+       ON DUPLICATE KEY UPDATE checkins = checkins + 1, web_views = web_views + VALUES(web_views),
+         scan_req_app = scan_req_app + VALUES(scan_req_app), scan_req_web = scan_req_web + VALUES(scan_req_web),
+         scans = scans + VALUES(scans), login_pc = login_pc + VALUES(login_pc), login_scan = login_scan + VALUES(login_scan),
+         docs = docs + VALUES(docs), peak_users = GREATEST(peak_users, VALUES(peak_users)),
+         peak_scanners = GREATEST(peak_scanners, VALUES(peak_scanners)), peak_app = GREATEST(peak_app, VALUES(peak_app)),
+         peak_web = GREATEST(peak_web, VALUES(peak_web)), active_min = LEAST(1440, active_min + VALUES(active_min)),
+         products = VALUES(products), last_at = NOW()',
+      ['i' => $installId, 'wv' => $i('web_views'), 'sa' => $i('scan_req_app'), 'sw' => $i('scan_req_web'), 'sc' => $i('scans'),
+       'lp' => $i('login_pc', 10000), 'ls' => $i('login_scan', 10000), 'd' => $i('docs'),
+       'pu' => max(0, min(10000, (int)($usage['users'] ?? 0))), 'ps' => max(0, min(10000, (int)($usage['scanners'] ?? 0))),
+       'pa' => $i('live_app', 10000), 'pw' => $i('live_web', 10000), 'am' => $live > 0 ? $gap : 0, 'pr' => $i('products', 100000000)]);
+}
+
 function portal_upgrade(): void
 {
     static $done = false;
@@ -502,6 +532,12 @@ function portal_upgrade(): void
     }
     $done = true;
     try {
+        if (!qall("SHOW TABLES LIKE 'install_stats'")) {
+            preg_match('/CREATE TABLE IF NOT EXISTS install_stats.*?;/s', (string)file_get_contents(PORTAL_ROOT . '/install.sql'), $m);
+            if ($m) {
+                pdb()->exec($m[0]);
+            }
+        }
         if (!qall("SHOW COLUMNS FROM installs LIKE 'push_url'")) {
             q("ALTER TABLE installs ADD COLUMN push_url VARCHAR(255) NOT NULL DEFAULT '' AFTER host");
         }

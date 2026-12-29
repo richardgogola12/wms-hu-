@@ -754,6 +754,13 @@ CREATE TABLE `inventory_items` (
 -- Tokeny skenov – ochrana pred dvojitým započítaním pri výpadku signálu.
 -- Terminál pripája ku každému skenu jednorazový token; ak sa sken pošle
 -- znova, server ho podľa tokenu rozpozná a nezapočíta druhýkrát.
+-- Štatistika používania pre licenčný portál – len počty (src/usage.php)
+CREATE TABLE `usage_counters` (
+  `ckey` VARCHAR(40)     NOT NULL,
+  `n`    BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ckey`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE `scan_tokens` (
   `token`      CHAR(16)     NOT NULL,
   `user_id`    INT UNSIGNED NOT NULL,

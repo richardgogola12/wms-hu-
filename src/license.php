@@ -52,7 +52,7 @@ final class License
 
     /** Ako často sa inštalácia sama ozve portálu (zmenu licencie portál
         navyše pošle hneď – pozri public/license_push.php). */
-    public const CHECKIN_EVERY = 3600;
+    public const CHECKIN_EVERY = 300;      /* hlásenie portálu každých 5 minút (len stav a počty) */
 
     /* ============================ MODULY A PRÁVA ============================ */
 
@@ -345,6 +345,31 @@ final class License
 
     /* ============================ LIMITY ============================ */
 
+    /**
+     * Počty pre portál: koľko sa pracovalo od posledného hlásenia. Žiadne
+     * mená, tovar, množstvá ani obsah dokladov – len čísla.
+     */
+    private static function stats(string $since): array
+    {
+        $out = Usage::take();
+        $sc = Usage::liveScannerClients();
+        $out['live_app'] = $sc['app'];
+        $out['live_web'] = $sc['web'];
+        try {
+            $out['docs'] = (int)DB::val('SELECT COUNT(*) FROM documents WHERE status = \'POSTED\' AND posted_at > :s',
+                                        ['s' => $since !== '' ? $since : date('Y-m-d H:i:s', time() - self::CHECKIN_EVERY)], 0);
+        } catch (Throwable) {
+            $out['docs'] = 0;
+        }
+        $out['products'] = 0;
+        try {
+            $out['products'] = (int)DB::val('SELECT COUNT(*) FROM products WHERE is_active = 1', [], 0);
+        } catch (Throwable) {
+        }
+        $out['since'] = $since;
+        return $out;
+    }
+
     /** Aktuálne využitie: koľko čoho inštalácia má. */
     public static function usage(): array
     {
@@ -499,9 +524,12 @@ final class License
         } catch (Throwable) {
             return ['ok' => false, 'message' => 'Databáza nie je aktualizovaná.'];
         }
+        $stats = self::stats($last);
         $payload = json_encode([
             'lic' => $c['lic'], 'install' => SysConf::installId(), 'host' => self::host(),
             'version' => app_version(), 'brand' => app_name(), 'usage' => self::usage(),
+            /* štatistika používania – len počty za čas od posledného hlásenia (src/usage.php) */
+            'stats' => $stats,
             'modules' => $c['modules'], 'mode' => $c['mode'], 'php' => PHP_VERSION,
             'push' => self::pushUrl(),
             'uninstall' => $uninstall,      /* úplný reset – portál uvoľní miesto inštalácie v licencii */
@@ -510,6 +538,7 @@ final class License
         ], JSON_UNESCAPED_UNICODE);
         [$http, $body, $netErr] = self::post(rtrim($srv, '/') . '/api/checkin.php', (string)$payload);
         if ($http !== 200 || $body === '') {
+            Usage::giveBack($stats);      /* počty sa pošlú pri ďalšom hlásení */
             return ['ok' => false, 'message' => 'Licenčný portál ' . $srv . ' neodpovedá ('
                 . ($http ?: $netErr ?: 'bez spojenia') . '). Skontrolujte adresu portálu a pripojenie na internet.'];
         }

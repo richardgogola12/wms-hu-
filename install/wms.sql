@@ -791,6 +791,12 @@ CREATE TABLE IF NOT EXISTS `inventory_items` (
   CONSTRAINT `fk_ii_prod` FOREIGN KEY (`product_id`)   REFERENCES `products`(`id`)    ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `usage_counters` (
+  `ckey` VARCHAR(40)     NOT NULL,
+  `n`    BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ckey`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `scan_tokens` (
   `token`      CHAR(16)     NOT NULL,
   `user_id`    INT UNSIGNED NOT NULL,
@@ -2018,6 +2024,11 @@ CALL wms_add_index('inventory_items', 'uq_invitem', 'UNIQUE KEY `uq_invitem` (`i
 CALL wms_add_index('inventory_items', 'idx_ii_prod', 'KEY `idx_ii_prod` (`product_id`)');
 CALL wms_add_fk('inventory_items', 'fk_ii_inv', 'FOREIGN KEY (`inventory_id`) REFERENCES `inventories`(`id`) ON DELETE CASCADE');
 CALL wms_add_fk('inventory_items', 'fk_ii_prod', 'FOREIGN KEY (`product_id`)   REFERENCES `products`(`id`)    ON DELETE RESTRICT');
+
+-- usage_counters
+CALL wms_add_column('usage_counters', 'ckey', '`ckey` VARCHAR(40)     NOT NULL FIRST');
+CALL wms_set_column('usage_counters', 'ckey', 'VARCHAR(40)', 'VARCHAR(40)     NOT NULL');
+CALL wms_add_column('usage_counters', 'n', '`n` BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER `ckey`');
 
 -- scan_tokens
 CALL wms_add_column('scan_tokens', 'token', '`token` CHAR(16)     NOT NULL FIRST');

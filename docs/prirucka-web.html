@@ -2288,11 +2288,51 @@ php tools/notify_lowstock.php            # odošle e-mail</code></pre>
 <li><strong>ID inštalácie</strong> (na stránke licencie) pošlite predajcovi pri objednávke – podľa neho vie, ktorá inštalácia je vaša.</li>
 </ul>
 <h3 id="online-hlásenie">Online hlásenie</h3>
-<p>Ak má server prístup na internet, každú hodinu sa nahlási licenčnému portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú odpoveď:</p>
+<p>Ak má server prístup na internet, <strong>každých 5 minút</strong> sa nahlási licenčnému portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty používateľov, skenerov, skladov a spoločností). Hlásenie odosiela aj skener (inštalácia, kde sa pracuje len skenermi, sa hlási tiež) – vždy až po odoslaní odpovede, takže práca sa nespomalí. Portál vráti podpísanú odpoveď:</p>
 <ul>
 <li><strong>zmenená, obnovená alebo rozšírená licencia</strong> sa nainštaluje sama,</li>
 <li><strong>zrušená licencia</strong> (napr. neuhradená) – systém ukáže upozornenie a po 7 dňoch sa zastaví.</li>
 </ul>
+<p><strong>Štatistika používania:</strong> s hlásením idú aj <strong>počty</strong> za posledných ~5 minút, aby predajca videl, či sa systém naozaj používa:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Čo sa posiela</th>
+<th>Príklad</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>zobrazené stránky webu</td>
+<td>12</td>
+</tr>
+<tr class="even">
+<td>požiadavky skenera – aplikácia / webový skener</td>
+<td>30 / 4</td>
+</tr>
+<tr class="odd">
+<td>skeny (vychystanie, kontrola, presun, inventúra, hľadanie)</td>
+<td>17</td>
+</tr>
+<tr class="even">
+<td>prihlásenia na PC / do skenera</td>
+<td>1 / 2</td>
+</tr>
+<tr class="odd">
+<td>zaúčtované doklady</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>práve pracujúce skenery – aplikácia / web</td>
+<td>2 / 1</td>
+</tr>
+<tr class="odd">
+<td>počet aktívnych kariet tovaru</td>
+<td>129</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Neposielajú sa</strong> mená ani prihlasovacie mená, e-maily, kódy či názvy tovaru, množstvá, ceny, partneri, obsah dokladov, IP adresy zariadení ani nič iné, čo by identifikovalo ľudí alebo obchod. Počítadlá sú v tabuľke <code>usage_counters</code> (len kľúč a číslo) a po odoslaní sa vynulujú; keď portál nie je dostupný, pošlú sa pri ďalšom hlásení. Bez portálu (bez internetu) sa nič neodosiela.</p>
 <p><strong>Okamžitá zmena:</strong> keď predajca licenciu v portáli zmení alebo zruší, portál ju pošle na server hneď (adresa <code>…/license_push.php</code>, ktorú server portálu oznámil pri hlásení). Správa je podpísaná kľúčom predajcu, platí len pre túto inštaláciu a len 10 minút – podvrhnutú server odmietne. Ak server nie je z internetu dostupný (beží len v sklade), zmena príde pri najbližšom hodinovom hlásení.</p>
 <p>Bez internetu sa nič nedeje – licencia platí ďalej podľa kódu. Ručne sa dá nahlásiť tlačidlom <em>Nahlásiť sa portálu teraz</em>.</p>
 <h3 id="keď-skener-nepustí-presné-hlásenie">Keď skener nepustí – presné hlásenie</h3>

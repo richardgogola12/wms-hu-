@@ -14,6 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($login === '' || $pass === '') {
         $error = 'Zadajte prihlasovacie meno a heslo.';
     } elseif (Auth::attempt($login, $pass)) {
+        Usage::bump('login_pc');
         redirect(url('dashboard'));
     } else {
         $error = Auth::$failReason ?: 'Nesprávne prihlasovacie údaje.';

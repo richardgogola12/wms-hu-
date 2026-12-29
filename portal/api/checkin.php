@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * Hlásenie inštalácie WMS (každú hodinu a pri zadaní licencie).
+ * Hlásenie inštalácie WMS (každých 5 minút a pri zadaní licencie).
  *
  * WMS pošle číslo licencie, ID inštalácie, doménu, verziu a využitie
  * (používatelia, skenery, sklady, spoločnosti). Portál si to zapíše a
@@ -63,6 +63,14 @@ q('INSERT INTO installs (license_id, lic_number, install_id, host, push_url, lic
    'v' => mb_substr((string)($in['version'] ?? ''), 0, 20), 'm' => mb_substr((string)($in['mode'] ?? ''), 0, 20),
    'mo' => json_encode(array_values(array_filter((array)($in['modules'] ?? []), static fn($m) => is_string($m) && isset(MODULES[$m])))), 'u' => json_encode($usage), 'p' => mb_substr((string)($in['php'] ?? ''), 0, 20),
    'ip' => client_ip()]);
+
+/* štatistika používania (len počty) – staršie WMS ju neposielajú */
+if (is_array($in['stats'] ?? null)) {
+    try {
+        record_stats((string)$in['install'], $in['stats'], $usage);
+    } catch (Throwable) {
+    }
+}
 
 /* miesto v licencii (počet povolených inštalácií); inštalácia, ktorá sa predtým
    hlásila bez platného kódu, začína odznova */

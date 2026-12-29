@@ -2180,14 +2180,36 @@ alebo trvalá) a prípadne **doménu**, na ktorej smie systém bežať.
 
 ### Online hlásenie
 
-Ak má server prístup na internet, každú hodinu sa nahlási licenčnému portálu
-predajcu (číslo licencie, ID inštalácie, doména, verzia, počty
-používateľov, skenerov, skladov a spoločností). Portál vráti podpísanú
+Ak má server prístup na internet, **každých 5 minút** sa nahlási licenčnému
+portálu predajcu (číslo licencie, ID inštalácie, doména, verzia, počty
+používateľov, skenerov, skladov a spoločností). Hlásenie odosiela aj
+skener (inštalácia, kde sa pracuje len skenermi, sa hlási tiež) – vždy až
+po odoslaní odpovede, takže práca sa nespomalí. Portál vráti podpísanú
 odpoveď:
 
 - **zmenená, obnovená alebo rozšírená licencia** sa nainštaluje sama,
 - **zrušená licencia** (napr. neuhradená) – systém ukáže upozornenie a po
   7 dňoch sa zastaví.
+
+**Štatistika používania:** s hlásením idú aj **počty** za posledných ~5
+minút, aby predajca videl, či sa systém naozaj používa:
+
+| Čo sa posiela | Príklad |
+|---|---|
+| zobrazené stránky webu | 12 |
+| požiadavky skenera – aplikácia / webový skener | 30 / 4 |
+| skeny (vychystanie, kontrola, presun, inventúra, hľadanie) | 17 |
+| prihlásenia na PC / do skenera | 1 / 2 |
+| zaúčtované doklady | 3 |
+| práve pracujúce skenery – aplikácia / web | 2 / 1 |
+| počet aktívnych kariet tovaru | 129 |
+
+**Neposielajú sa** mená ani prihlasovacie mená, e-maily, kódy či názvy
+tovaru, množstvá, ceny, partneri, obsah dokladov, IP adresy zariadení ani
+nič iné, čo by identifikovalo ľudí alebo obchod. Počítadlá sú v tabuľke
+`usage_counters` (len kľúč a číslo) a po odoslaní sa vynulujú; keď portál
+nie je dostupný, pošlú sa pri ďalšom hlásení. Bez portálu (bez internetu)
+sa nič neodosiela.
 
 **Okamžitá zmena:** keď predajca licenciu v portáli zmení alebo zruší,
 portál ju pošle na server hneď (adresa `…/license_push.php`, ktorú

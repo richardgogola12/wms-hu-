@@ -157,6 +157,9 @@ register_shutdown_function(static function (): void {
     }
 });
 
+if ($page !== 'api') {
+    Usage::bump('web_views');      /* len počet – pozri src/usage.php */
+}
 $CURRENT_PAGE = $page;
 $pagePath = __DIR__ . '/../pages/' . $file;
 if (!is_file($pagePath)) {

@@ -519,6 +519,103 @@ switch ($p) {
         });
         break;
 
+    /* ------------------------------ štatistiky používania ------------------------------ */
+    case 'stats':
+        $days = (int)($_GET['d'] ?? 30);
+        $days = in_array($days, [7, 30, 90, 365], true) ? $days : 30;
+        $sid = preg_match('/^[a-f0-9]{32}$/', (string)($_GET['i'] ?? '')) ? (string)$_GET['i'] : '';
+        page('Štatistiky používania', function () use ($days, $sid) {
+            $from = date('Y-m-d', time() - ($days - 1) * 86400);
+            $tabs = '';
+            foreach ([7 => '7 dní', 30 => '30 dní', 90 => '90 dní', 365 => 'rok'] as $d => $lbl) {
+                $tabs .= '<a class="' . ($d === $days ? 'on' : '') . '" href="index.php?p=stats&d=' . $d . ($sid ? '&i=' . $sid : '') . '">' . $lbl . '</a>';
+            }
+            $n = static fn($v): string => number_format((int)$v, 0, ',', ' ');
+            $hm = static fn(int $m): string => $m >= 60 ? intdiv($m, 60) . ' h ' . ($m % 60) . ' min' : $m . ' min';
+            echo '<p class="lead">Ako sa jednotlivé inštalácie WMS používajú. WMS posiela každých 5 minút len <b>počty</b> – '
+               . 'žiadne mená, tovar, množstvá ani obsah dokladov.</p><div class="tabs">' . $tabs . '</div>';
+            if ($sid === '') {
+                $rows = qall('SELECT s.install_id, SUM(s.scans) sc, SUM(s.scan_req_app) sa, SUM(s.scan_req_web) sw, SUM(s.web_views) wv,
+                                     SUM(s.login_pc) lp, SUM(s.login_scan) ls, SUM(s.docs) d, MAX(s.peak_users) pu, MAX(s.peak_scanners) ps,
+                                     MAX(s.peak_app) pa, MAX(s.peak_web) pw, SUM(s.active_min) am, COUNT(CASE WHEN s.active_min > 0 THEN 1 END) ad,
+                                     MAX(s.last_at) la, MAX(s.products) pr,
+                                     (SELECT CONCAT_WS(" | ", i.host, i.lic_number, i.version) FROM installs i WHERE i.install_id = s.install_id ORDER BY i.last_seen DESC LIMIT 1) info,
+                                     (SELECT c.name FROM installs i JOIN licenses l ON l.id = i.license_id JOIN customers c ON c.id = l.customer_id
+                                       WHERE i.install_id = s.install_id ORDER BY i.last_seen DESC LIMIT 1) cust
+                                FROM install_stats s WHERE s.day >= :f GROUP BY s.install_id
+                               ORDER BY (SUM(s.scans) + SUM(s.web_views) + SUM(s.scan_req_app) + SUM(s.scan_req_web)) DESC LIMIT 500',
+                             ['f' => $from]);
+                if (!$rows) {
+                    echo '<div class="empty">Zatiaľ žiadne údaje. Štatistiku posiela WMS od verzie 1.22.0 pri hlásení každých 5 minút.</div>';
+                    return;
+                }
+                $tot = ['sc' => 0, 'sa' => 0, 'sw' => 0, 'wv' => 0, 'd' => 0, 'am' => 0];
+                foreach ($rows as $r) {
+                    foreach ($tot as $k => $_) {
+                        $tot[$k] += (int)$r[$k];
+                    }
+                }
+                echo '<div class="cards">'
+                   . '<div><b>' . count($rows) . '</b>inštalácií v prevádzke</div>'
+                   . '<div><b>' . $n($tot['sc']) . '</b>skenov</div>'
+                   . '<div><b>' . $n($tot['sa']) . '</b>požiadaviek z aplikácie</div>'
+                   . '<div><b>' . $n($tot['sw']) . '</b>požiadaviek z webového skenera</div>'
+                   . '<div><b>' . $n($tot['wv']) . '</b>zobrazení webu</div>'
+                   . '<div><b>' . $n($tot['d']) . '</b>zaúčtovaných dokladov</div></div>';
+                $max = max(1, ...array_map(static fn($r) => (int)$r['sc'] + (int)$r['wv'] + (int)$r['sa'] + (int)$r['sw'], $rows));
+                echo '<table><thead><tr><th>Inštalácia</th><th>Zákazník</th><th>Aktivita</th><th class="r">Skeny</th><th class="r">Aplikácia</th>'
+                   . '<th class="r">Web skener</th><th class="r">Web (stránky)</th><th class="r">Prihlásenia PC / skener</th><th class="r">Doklady</th>'
+                   . '<th class="r">Najviac naraz PC / skenery</th><th class="r">Aktívne dni</th><th class="r">Práca spolu</th><th>Naposledy</th></tr></thead><tbody>';
+                foreach ($rows as $r) {
+                    $act = (int)$r['sc'] + (int)$r['wv'] + (int)$r['sa'] + (int)$r['sw'];
+                    $info = explode(' | ', (string)$r['info']);
+                    echo '<tr><td><a href="index.php?p=stats&d=' . $days . '&i=' . h($r['install_id']) . '"><b>' . h($info[0] ?: '–') . '</b></a>'
+                       . '<div class="muted small">' . h(substr((string)$r['install_id'], 0, 12)) . '… · ' . h($info[1] ?? '') . ' · v' . h($info[2] ?? '') . '</div></td>'
+                       . '<td>' . h((string)$r['cust'] ?: '–') . '</td>'
+                       . '<td><div class="bar"><span style="width:' . max(2, (int)round($act / $max * 100)) . '%"></span></div></td>'
+                       . '<td class="r">' . $n($r['sc']) . '</td><td class="r">' . $n($r['sa']) . '</td><td class="r">' . $n($r['sw']) . '</td>'
+                       . '<td class="r">' . $n($r['wv']) . '</td><td class="r">' . $n($r['lp']) . ' / ' . $n($r['ls']) . '</td><td class="r">' . $n($r['d']) . '</td>'
+                       . '<td class="r">' . $n($r['pu']) . ' / ' . $n($r['ps']) . ' <span class="muted small">(apl. ' . $n($r['pa']) . ', web ' . $n($r['pw']) . ')</span></td>'
+                       . '<td class="r">' . (int)$r['ad'] . ' / ' . $days . '</td><td class="r">' . $hm((int)$r['am']) . '</td>'
+                       . '<td class="small">' . h((string)$r['la']) . '</td></tr>';
+                }
+                echo '</tbody></table><p class="muted small">Aktivita = skeny + požiadavky skenerov + zobrazenia webu. '
+                   . 'Práca spolu = čas, keď bol v systéme prihlásený aspoň jeden človek alebo skener (po 5-minútových úsekoch). '
+                   . 'Ťuknutím na inštaláciu zobrazíte jednotlivé dni.</p>';
+                return;
+            }
+            $inst = qone('SELECT i.*, c.name AS cust FROM installs i LEFT JOIN licenses l ON l.id = i.license_id LEFT JOIN customers c ON c.id = l.customer_id
+                           WHERE i.install_id = :i ORDER BY i.last_seen DESC LIMIT 1', ['i' => $sid]);
+            echo '<p><a href="index.php?p=stats&d=' . $days . '">← všetky inštalácie</a></p>';
+            if ($inst) {
+                echo '<table class="kv"><tr><td>Inštalácia</td><td><b>' . h($inst['host']) . '</b> <span class="muted small">' . h($sid) . '</span></td></tr>'
+                   . '<tr><td>Zákazník / licencia</td><td>' . h((string)($inst['cust'] ?? '–')) . ' · ' . h($inst['lic_number'] ?: 'bez licencie') . '</td></tr>'
+                   . '<tr><td>Verzia</td><td>' . h($inst['version']) . ' (PHP ' . h($inst['php']) . ')</td></tr>'
+                   . '<tr><td>Hlásení spolu</td><td>' . $n($inst['checkins']) . ', naposledy ' . h($inst['last_seen']) . '</td></tr></table>';
+            }
+            $rows = qall('SELECT * FROM install_stats WHERE install_id = :i AND day >= :f ORDER BY day DESC', ['i' => $sid, 'f' => $from]);
+            if (!$rows) {
+                echo '<div class="empty">Za toto obdobie žiadne údaje.</div>';
+                return;
+            }
+            $max = max(1, ...array_map(static fn($r) => (int)$r['scans'] + (int)$r['web_views'] + (int)$r['scan_req_app'] + (int)$r['scan_req_web'], $rows));
+            echo '<table><thead><tr><th>Deň</th><th>Aktivita</th><th class="r">Skeny</th><th class="r">Aplikácia</th><th class="r">Web skener</th>'
+               . '<th class="r">Web (stránky)</th><th class="r">Prihlásenia PC / skener</th><th class="r">Doklady</th><th class="r">Najviac naraz PC / skenery</th>'
+               . '<th class="r">Práca</th><th class="r">Karty tovaru</th><th class="r">Hlásení</th></tr></thead><tbody>';
+            foreach ($rows as $r) {
+                $act = (int)$r['scans'] + (int)$r['web_views'] + (int)$r['scan_req_app'] + (int)$r['scan_req_web'];
+                echo '<tr><td>' . h(date('d.m.Y', strtotime((string)$r['day']))) . '</td>'
+                   . '<td><div class="bar"><span style="width:' . max(2, (int)round($act / $max * 100)) . '%"></span></div></td>'
+                   . '<td class="r">' . $n($r['scans']) . '</td><td class="r">' . $n($r['scan_req_app']) . '</td><td class="r">' . $n($r['scan_req_web']) . '</td>'
+                   . '<td class="r">' . $n($r['web_views']) . '</td><td class="r">' . $n($r['login_pc']) . ' / ' . $n($r['login_scan']) . '</td>'
+                   . '<td class="r">' . $n($r['docs']) . '</td><td class="r">' . $n($r['peak_users']) . ' / ' . $n($r['peak_scanners'])
+                   . ' <span class="muted small">(apl. ' . $n($r['peak_app']) . ', web ' . $n($r['peak_web']) . ')</span></td>'
+                   . '<td class="r">' . $hm((int)$r['active_min']) . '</td><td class="r">' . $n($r['products']) . '</td><td class="r">' . $n($r['checkins']) . '</td></tr>';
+            }
+            echo '</tbody></table>';
+        });
+        break;
+
     /* ------------------------------ nastavenia ------------------------------ */
     case 'settings':
         page('Nastavenia predajcu', function () {
@@ -606,6 +703,10 @@ button,.btn{display:inline-block;margin-top:12px;background:#16324f;color:#fff;b
 .btn.sec,button.sec{background:#e3e9f0;color:#16324f}button.danger{background:#b42318}
 button.linkbtn{background:none;border:0;padding:0;margin:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px}
+.tabs{margin:0 0 14px}.tabs a{display:inline-block;padding:6px 12px;margin-right:6px;border-radius:8px;background:#eef2f6;color:#1f3a5f;text-decoration:none}
+.tabs a.on{background:#1f3a5f;color:#fff}.bar{width:120px;height:10px;background:#eef2f6;border-radius:5px;overflow:hidden}.bar span{display:block;height:100%;background:#2f7d4f}
+.cards{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}.cards div{background:#fff;border:1px solid #dfe5ec;border-radius:10px;padding:10px 14px;min-width:150px;color:#5b6b7c;font-size:13px}
+.cards b{display:block;font-size:22px;color:#1f3a5f}td.r,th.r{text-align:right}.empty{padding:18px;background:#fff;border:1px dashed #cdd6e0;border-radius:10px;color:#5b6b7c}
 .narrow{max-width:420px}.lead{color:#5b6b7c}.muted{color:#8392a3}.small{font-size:12px}.strike{text-decoration:line-through}
 .err{background:#fdecea;color:#8a1c12;border-radius:8px;padding:10px 12px;margin:10px 0}.ok{background:#e7f6ec;color:#14532d;border-radius:8px;padding:10px 12px;margin:10px 0}
 .note{background:#fff7e0;border-radius:8px;padding:10px 12px;margin:0 0 10px}.bad{color:#b42318;font-weight:600}
@@ -619,7 +720,7 @@ button.linkbtn{background:none;border:0;padding:0;margin:0;color:inherit;text-de
 <header><b>Licencie WMS</b>
 <?php if ($nav): ?>
   <nav><a href="index.php" class="<?= $p === 'dash' ? 'on' : '' ?>">Prehľad</a><a href="index.php?p=customers" class="<?= in_array($p, ['customers', 'customer'], true) ? 'on' : '' ?>">Zákazníci</a>
-  <a href="index.php?p=license" class="<?= $p === 'license' ? 'on' : '' ?>">Nová licencia</a><a href="index.php?p=settings" class="<?= $p === 'settings' ? 'on' : '' ?>">Nastavenia</a></nav>
+  <a href="index.php?p=license" class="<?= $p === 'license' ? 'on' : '' ?>">Nová licencia</a><a href="index.php?p=stats" class="<?= $p === 'stats' ? 'on' : '' ?>">Štatistiky</a><a href="index.php?p=settings" class="<?= $p === 'settings' ? 'on' : '' ?>">Nastavenia</a></nav>
   <span class="r"><?= h((string)($_SESSION['admin_name'] ?? '')) ?> · <form method="post" action="index.php?p=logout" style="display:inline;margin:0"><?= csrf() ?><button class="linkbtn">Odhlásiť</button></form></span>
 <?php endif; ?>
 </header>

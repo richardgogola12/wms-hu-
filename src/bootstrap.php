@@ -73,6 +73,7 @@ require __DIR__ . '/sessions.php';
 require __DIR__ . '/privacy.php';
 require __DIR__ . '/scanners.php';
 require __DIR__ . '/scanpin.php';
+require __DIR__ . '/usage.php';
 require __DIR__ . '/apprelease.php';
 
 DB::init($CONFIG['db']);

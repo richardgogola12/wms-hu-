@@ -6,14 +6,14 @@ Samostatná aplikácia **pre predajcu** (nie pre zákazníkov). Slúži na:
 - vydávanie **licencií** – moduly, limity (používatelia, skenery, sklady,
   spoločnosti), platnosť, doména – s podpísaným licenčným kódom,
 - **PDF potvrdenie o predaji licencie** s licenčným kódom,
-- prehľad **kto akú licenciu používa** – každá inštalácia WMS sa každú hodinu
+- prehľad **kto akú licenciu používa** – každá inštalácia WMS sa každých 5 minút
   nahlási (doména, verzia, počty používateľov/skenerov/skladov), portál
   upozorní na licenciu na viacerých inštaláciách, prekročené limity alebo
   inštaláciu, ktorá sa dlho nehlási,
 - **zmena, zrušenie** a **obnovenie/rozšírenie** licencie – portál ju po
   uložení **hneď pošle** inštaláciám (podpísaná správa na
   `…/license_push.php` servera zákazníka); ak server nie je z internetu
-  dostupný, prevezme ju pri najbližšom hlásení (do hodiny). Výsledok
+  dostupný, prevezme ju pri najbližšom hlásení (do 5 minút). Výsledok
   posledného odoslania je pri licencii v stĺpci *Posledné odoslanie*.
 
 Na servery zákazníkov sa portál **nekopíruje** (aktualizácia WMS priečinok
@@ -30,6 +30,18 @@ Na servery zákazníkov sa portál **nekopíruje** (aktualizácia WMS priečinok
 4. V *Nastaveniach* doplňte údaje predajcu – tlačia sa na PDF.
 
 Priečinky `storage/` a `lib/` chráni `.htaccess`; na nginx zakážte prístup ručne.
+
+
+## Štatistiky používania
+
+Stránka **Štatistiky** ukazuje, ktoré inštalácie sa používajú a ako
+(7 / 30 / 90 dní / rok), zoradené od najaktívnejšej: skeny, požiadavky
+z aplikácie a z webového skenera, zobrazenia webu, prihlásenia (PC /
+skener), zaúčtované doklady, najviac ľudí a skenerov naraz (aplikácia /
+web), počet aktívnych dní a čas, keď v systéme niekto pracoval. Ťuknutím na
+inštaláciu sa zobrazia jednotlivé dni. WMS (od 1.22.0) posiela len počty –
+žiadne mená, tovar, množstvá ani obsah dokladov; údaje sú v tabuľke
+`install_stats` (po dňoch, staršie než rok sa mažú).
 
 ## Počet inštalácií
 
@@ -55,7 +67,7 @@ kto vie zapisovať do repozitára, menil by tým aj server so súkromným kľú�
 sprievodcu inštaláciou. Súkromný kľúč ostáva a číslovanie licencií pokračuje.
 
 Po resete portál vydané licencie nepozná – WMS hlási „portál túto licenciu
-nepozná". Netreba vydávať nové: keď sa inštalácia ohlási (do hodiny, alebo
+nepozná". Netreba vydávať nové: keď sa inštalácia ohlási (do 5 minút, alebo
 hneď tlačidlom *Overiť teraz* na stránke Licencia vo WMS), objaví sa v
 Prehľade v časti *Inštalácie bez platnej licencie* s tlačidlom **Obnoviť
 licenciu z kódu**. Portál overí podpis kódu (vydal ho on), založí licenciu s
@@ -84,7 +96,7 @@ portálu, dátum vydania, verzia kódu. Moduly musia sedieť so zoznamom vo WMS
 
 ## Hlásenie inštalácií
 
-`POST /api/checkin.php` (JSON) – volá ho WMS každú hodinu a pošle aj adresu, na ktorú mu portál môže zmenu licencie poslať hneď. Odpoveď je
+`POST /api/checkin.php` (JSON) – volá ho WMS každých 5 minút (aj zo skenera) a pošle aj adresu, na ktorú mu portál môže zmenu licencie poslať hneď. Odpoveď je
 podpísaná súkromným kľúčom (falošný server licenciu nezruší ani nepridá)
 a obsahuje stav licencie (`active` / `revoked` / `install_limit` / `unknown`), správu
 a aktuálny licenčný kód.

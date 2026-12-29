@@ -52,6 +52,25 @@ $in  = $raw !== '' ? (json_decode($raw, true) ?: []) : [];
 $_POST = array_merge($_POST, is_array($in) ? $in : []);
 $a = (string)($_GET['a'] ?? $_POST['a'] ?? '');
 
+/* štatistika pre licenčný portál – len počty (src/usage.php) a hlásenie
+   portálu aj zo skenera (inštalácia, kde sa pracuje len skenermi) */
+if (!in_array($a, ['ping', 'release', 'brand', 'users'], true)) {
+    Usage::bump(preg_match('#(WMSAPP|RGAWMS)/#', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'scan_req_app' : 'scan_req_web');
+}
+if (in_array($a, ['task_scan', 'task_pick', 'check', 'move', 'inv_scan', 'inv_count', 'inv_put', 'lookup'], true)
+    && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' || in_array($a, ['check', 'lookup'], true)) {
+    Usage::bump('scans');
+}
+register_shutdown_function(static function (): void {
+    if (function_exists('fastcgi_finish_request')) {
+        @fastcgi_finish_request();
+    }
+    try {
+        License::checkin();
+    } catch (Throwable) {
+    }
+});
+
 if (!Sessions::ready() || !Scanners::ready()) {
     api_err('Server treba aktualizovať (Správa systému → Aktualizácia systému).', 'server');
 }
@@ -117,6 +136,7 @@ if ($a === 'login') {
     if (!Auth::attempt($login, $pass, $byPin)) {
         api_err(Auth::$failReason ?: 'Nesprávne meno alebo heslo.', 'auth');
     }
+    Usage::bump('login_scan');
     if (!Auth::isSuperadmin() && ($devErr = Scanners::anyWarehouse(Auth::id())) !== '') {
         Sessions::end();
         api_err($devErr, 'auth');

@@ -105,3 +105,27 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   at       DATETIME     NOT NULL,
   PRIMARY KEY (id), KEY idx_la_ip (ip, at), KEY idx_la_user (username, at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Štatistika používania inštalácií po dňoch – len počty, nič citlivé
+-- (WMS ich posiela pri hlásení každých 5 minút)
+CREATE TABLE IF NOT EXISTS install_stats (
+  install_id   CHAR(32)     NOT NULL,
+  day          DATE         NOT NULL,
+  checkins     INT UNSIGNED NOT NULL DEFAULT 0,
+  web_views    INT UNSIGNED NOT NULL DEFAULT 0,
+  scan_req_app INT UNSIGNED NOT NULL DEFAULT 0,
+  scan_req_web INT UNSIGNED NOT NULL DEFAULT 0,
+  scans        INT UNSIGNED NOT NULL DEFAULT 0,
+  login_pc     INT UNSIGNED NOT NULL DEFAULT 0,
+  login_scan   INT UNSIGNED NOT NULL DEFAULT 0,
+  docs         INT UNSIGNED NOT NULL DEFAULT 0,
+  peak_users   INT UNSIGNED NOT NULL DEFAULT 0,
+  peak_scanners INT UNSIGNED NOT NULL DEFAULT 0,
+  peak_app     INT UNSIGNED NOT NULL DEFAULT 0,
+  peak_web     INT UNSIGNED NOT NULL DEFAULT 0,
+  active_min   INT UNSIGNED NOT NULL DEFAULT 0,
+  products     INT UNSIGNED NOT NULL DEFAULT 0,
+  last_at      DATETIME         NULL,
+  PRIMARY KEY (install_id, day),
+  KEY idx_stats_day (day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
