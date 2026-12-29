@@ -107,6 +107,13 @@ function csrf_field(): string
     return '<input type="hidden" name="csrf" value="' . h(csrf_token()) . '">';
 }
 
+/** Názov cookie relácie: z config.php + odtlačok cesty inštalácie na serveri. */
+function wms_session_name(): string
+{
+    $base = preg_replace('/[^A-Za-z0-9_]/', '', (string)cfg('app.session_name', 'WMSSESSID')) ?: 'WMSSESSID';
+    return $base . '_' . substr(hash('sha256', dirname(__DIR__)), 0, 8);
+}
+
 function csrf_verify(): void
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

@@ -206,7 +206,11 @@ if (defined('WMS_API')) {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.use_trans_sid', '0');
-    session_name($CONFIG['app']['session_name']);
+    /* Názov cookie je jedinečný pre každú inštaláciu – dve inštalácie na
+       jednej doméne (napr. /wms a /wms-demo) by si inak zdieľali reláciu:
+       prihlásenie z jednej by sa prenieslo do druhej a formuláre by
+       hlásili neplatný token. */
+    session_name(wms_session_name());
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',

@@ -34,26 +34,34 @@ function inst_token(): string
     if (defined('WMS_BOOTSTRAPPED')) {
         return csrf_token();
     }
-    if (session_status() !== PHP_SESSION_ACTIVE) {
-        session_start();
+    /* Pred spustením systému bez relácie PHP: token je v cookie len pre
+       priečinok inštalátora (double-submit). Relácia by sa na hostingu
+       s viacerými aplikáciami na jednej doméne mohla prepísať. */
+    static $t = null;
+    if ($t !== null) {
+        return $t;
     }
-    if (empty($_SESSION['inst_csrf'])) {
-        $_SESSION['inst_csrf'] = bin2hex(random_bytes(16));
+    $c = (string)($_COOKIE['wms_inst_csrf'] ?? '');
+    $t = preg_match('/^[a-f0-9]{32}$/', $c) ? $c : bin2hex(random_bytes(16));
+    if ($c !== $t && !headers_sent()) {
+        $path = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))), '/') . '/';
+        setcookie('wms_inst_csrf', $t, ['expires' => time() + 86400, 'path' => $path, 'httponly' => true, 'samesite' => 'Strict',
+                                        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     }
-    return $_SESSION['inst_csrf'];
+    return $t;
 }
 
-function inst_check(): void
+/** false = formulár bez platného tokenu (stránka sa ukáže znova aj s vyplnenými údajmi) */
+function inst_check(): bool
 {
     if (defined('WMS_BOOTSTRAPPED')) {
         csrf_verify();
-        return;
+        return true;
     }
-    if (!hash_equals(inst_token(), (string)($_POST['csrf'] ?? ''))) {
-        http_response_code(400);
-        exit('Formulár vypršal – obnovte stránku a skúste znova.');
-    }
+    $c = (string)($_COOKIE['wms_inst_csrf'] ?? '');
+    return $c !== '' && hash_equals($c, (string)($_POST['csrf'] ?? ''));
 }
+inst_token();      /* cookie s tokenom sa musí poslať skôr, než začne výpis stránky */
 
 /**
  * Kto inštaláciu začal, ten ju dokončí. Po zápise config.php dostane
@@ -125,8 +133,11 @@ if (!is_file($CONFIG_FILE) || $cfgBroken !== '') {
            'smtp_name' => $pv('smtp_name', 'WMS'), 'admin_mail' => $pv('admin_mail'),
            'op_name' => $pv('op_name'), 'op_email' => $pv('op_email')];
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-        inst_check();
         try {
+            if (!inst_check()) {
+                throw new RuntimeException('Bezpečnostný kód formulára vypršal (alebo prehliadač neposlal cookie). '
+                    . 'Údaje ostali vyplnené – doplňte heslá a kliknite znova.');
+            }
             if (!preg_match('/^[A-Za-z0-9.\-]{1,253}$/', (string)$db['host']) || (int)$db['port'] < 1 || (int)$db['port'] > 65535) {
                 throw new RuntimeException('Server databázy zadajte ako meno alebo IP adresu (napr. localhost) a port 1–65535.');
             }
@@ -204,7 +215,7 @@ if (!is_file($CONFIG_FILE) || $cfgBroken !== '') {
                 exit;
             }
         } catch (Throwable $e) {
-            $err = 'Pripojenie k databáze zlyhalo: ' . ih($e->getMessage());
+            $err = ($e instanceof PDOException ? 'Pripojenie k databáze zlyhalo: ' : '') . ih($e->getMessage());
         }
     }
     if ($err === '' && $cfgBroken !== '') {

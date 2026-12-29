@@ -29,7 +29,7 @@ $opAddr  = $op['address'] !== '' ? h($op['address']) : $na;
 $opIco   = $op['ico'] !== '' ? h($op['ico']) : '';
 $opMail  = $op['email'] !== '' ? '<a href="mailto:' . h($op['email']) . '">' . h($op['email']) . '</a>' : $na;
 $opPhone = $op['phone'] !== '' ? h($op['phone']) : '';
-$sess    = (string)cfg('app.session_name', 'WMSSESSID');
+$sess    = wms_session_name();
 $idle    = (int)cfg('app.session_timeout', 0);
 $back    = Auth::check() ? url('dashboard') : 'login.php';
 $updated = '24. 12. 2026';
